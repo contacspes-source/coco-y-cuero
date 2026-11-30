@@ -52,7 +52,7 @@ export function transicionesDe(e: EstadoPedido): EstadoPedido[] {
 /** Lo que conviene revisar antes de avanzar (no bloquea; la persona decide). */
 export function advertenciaAlAvanzar(p: Pick<PedidoAdmin, "anticipo" | "saldo">, a: EstadoPedido): string | null {
   if (a === "apartado" && p.anticipo <= 0) return "Este pedido no tiene pagos registrados. Anota el anticipo en Pagos antes de marcarlo apartado.";
-  if (a === "entregado" && p.saldo > 0) return `Queda un saldo de $${p.saldo}. Regístralo en Pagos (botón "Pagó todo") para que el pedido cierre en ceros.`;
+  if (a === "entregado" && p.saldo > 0) return `Queda un saldo de ${pesos(p.saldo)}. Si ya te pagó, regístralo en Pagos ("Pagó todo"). Si no, al entregarlo queda como fiado y lo verás en "Me deben".`;
   return null;
 }
 
@@ -183,6 +183,7 @@ export function pagoInicialDe(n: NuevoPedido): number {
   const final = precioFinalDe(n);
   if (n.pagoInicial === "completo" || n.pagoInicial === "venta-directa") return final;
   if (n.pagoInicial === "anticipo") return n.anticipo;
+  if (n.pagoInicial === "fiado") return Number.isFinite(n.anticipo) ? n.anticipo : 0;
   return 0;
 }
 
@@ -198,7 +199,11 @@ export function validarNuevoPedido(n: NuevoPedido): ProblemaDeCampo[] {
     if (!Number.isFinite(n.anticipo) || n.anticipo <= 0) p.push({ campo: "anticipo", mensaje: "Escribe cuánto dejó de anticipo." });
     else if (final > 0 && n.anticipo >= final) p.push({ campo: "anticipo", mensaje: "Eso ya es el precio completo: elige \"Pagó completo\"." });
   }
-  if (n.pagoInicial !== "nada" && !n.formaPago) p.push({ campo: "forma", mensaje: "Elige cómo te pagó." });
+  if (n.pagoInicial === "fiado" && Number.isFinite(n.anticipo) && n.anticipo !== 0) {
+    if (n.anticipo < 0) p.push({ campo: "anticipo", mensaje: "No puede ser negativo." });
+    else if (final > 0 && n.anticipo >= final) p.push({ campo: "anticipo", mensaje: "Eso ya es el precio completo: elige \"Pagó y se lo llevó\"." });
+  }
+  if (pagoInicialDe(n) > 0 && !n.formaPago) p.push({ campo: "forma", mensaje: "Elige cómo te pagó." });
   return p;
 }
 
@@ -225,7 +230,7 @@ export function validarVentaRapida(n: NuevoPedido, c: ClienteDeVenta): ProblemaD
     }
   }
   if (c.tipo === "mostrador" && !PAGOS_SIN_DATOS.includes(n.pagoInicial)) {
-    p.push({ campo: "pago", mensaje: "Sin datos del cliente no hay a quién cobrarle después: debe quedar pagado. Para dejar saldo, escribe su nombre." });
+    p.push({ campo: "pago", mensaje: "Sin datos del cliente no hay a quién cobrarle después: debe quedar pagado. Para fiar o dejar saldo, escribe su nombre." });
   }
   return p;
 }
@@ -266,6 +271,8 @@ export function resumirPedidos(lista: PedidoAdmin[]) {
     apartados: de("apartado").length,
     comprados: de("comprado").length,
     porCobrar: activos.filter((p) => p.estado !== "consultado").reduce((s, p) => s + p.saldo, 0),
+    fiado: lista.filter(esFiado).reduce((s, p) => s + p.saldo, 0),
+    deudores: new Set(lista.filter(esFiado).map((p) => p.clienteId)).size,
     anticiposEnCurso: activos.reduce((s, p) => s + p.anticipo, 0),
     conteo: Object.fromEntries((["consultado", "apartado", "comprado", "entregado", "cancelado"] as EstadoPedido[]).map((e) => [e, de(e).length])) as Record<EstadoPedido, number>,
   };
@@ -278,6 +285,94 @@ export function filtrarClientes(lista: ClienteAdmin[], texto: string): ClienteAd
     const pajar = sinAcentos(`#${c.numeroCliente} ${c.numeroCliente} ${c.nombre} ${c.telefono ?? ""} ${c.correo ?? ""} ${c.ciudad ?? ""}`);
     return palabras.every((w) => pajar.includes(w));
   });
+}
+
+// ------------------------------------------------------------------
+// Fiados: ventas entregadas que todavía tienen saldo
+// ------------------------------------------------------------------
+
+/** Ya se lo llevó y todavía debe algo. */
+export const esFiado = (p: Pick<PedidoAdmin, "estado" | "saldo">) => p.estado === "entregado" && p.saldo > 0;
+
+export interface Deudor {
+  clienteId: number;
+  nombre: string;
+  numeroCliente: number | null;
+  telefono: string | null;
+  /** lo que debe en total */
+  debe: number;
+  /** sus fiados, del más viejo al más nuevo */
+  pedidos: PedidoAdmin[];
+  /** fecha del fiado más viejo (cuándo se llevó lo primero que debe) */
+  desde: string;
+  /** último abono que hizo a lo que debe, si hizo alguno */
+  ultimoAbono: { monto: number; fecha: string } | null;
+}
+
+/** Cuándo se entregó (cuenta desde ahí lo que lleva debiendo). */
+function fechaEntrega(p: PedidoAdmin): string {
+  return [...p.historial].reverse().find((e) => e.estado === "entregado")?.fecha ?? p.creadoEn;
+}
+
+/** Quién te debe, el que más debe primero. */
+export function deudores(pedidos: PedidoAdmin[]): Deudor[] {
+  const porCliente = new Map<number, PedidoAdmin[]>();
+  for (const p of pedidos) if (esFiado(p)) porCliente.set(p.clienteId, [...(porCliente.get(p.clienteId) ?? []), p]);
+  return [...porCliente.values()]
+    .map((ps): Deudor => {
+      const orden = [...ps].sort((a, b) => fechaEntrega(a).localeCompare(fechaEntrega(b)) || a.id - b.id);
+      const abonos = orden.flatMap((p) => p.pagos).sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const ultimo = abonos.at(-1);
+      const p0 = orden[0]!;
+      return {
+        clienteId: p0.clienteId,
+        nombre: p0.clienteNombre ?? "Cliente",
+        numeroCliente: p0.numeroCliente,
+        telefono: p0.clienteTelefono,
+        debe: orden.reduce((s, p) => s + p.saldo, 0),
+        pedidos: orden,
+        desde: fechaEntrega(p0),
+        ultimoAbono: ultimo ? { monto: ultimo.monto, fecha: ultimo.fecha } : null,
+      };
+    })
+    .sort((a, b) => b.debe - a.debe || a.desde.localeCompare(b.desde));
+}
+
+/** Días completos desde una fecha (para "lleva 12 días debiendo"). */
+export function diasDesde(fechaIso: string, hoy = new Date()): number {
+  return Math.max(0, Math.floor((hoy.getTime() - new Date(fechaIso).getTime()) / 86_400_000));
+}
+
+/**
+ * Un abono se reparte del fiado más viejo al más nuevo: primero se
+ * liquida lo que lleva más tiempo. Devuelve [pedido, monto] por pago.
+ */
+export function repartirAbono(pedidos: Pick<PedidoAdmin, "id" | "saldo">[], monto: number): [number, number][] {
+  const r: [number, number][] = [];
+  let resta = Math.round(monto * 100) / 100;
+  for (const p of pedidos) {
+    if (resta <= 0) break;
+    const parte = Math.min(p.saldo, resta);
+    if (parte > 0) r.push([p.id, parte]);
+    resta = Math.round((resta - parte) * 100) / 100;
+  }
+  return r;
+}
+
+export function validarAbono(d: Pick<Deudor, "debe">, monto: number, forma: FormaPago | null): ProblemaDeCampo[] {
+  const r: ProblemaDeCampo[] = [];
+  if (!Number.isFinite(monto) || monto <= 0) r.push({ campo: "monto", mensaje: "Escribe cuánto te pagó." });
+  else if (monto > d.debe) r.push({ campo: "monto", mensaje: `Es más de lo que debe (${pesos(d.debe)}).` });
+  if (!forma) r.push({ campo: "forma", mensaje: "Elige cómo te pagó." });
+  return r;
+}
+
+/** Recordatorio amable por WhatsApp con lo que debe. */
+export function mensajeRecordatorio(d: Deudor): string {
+  const nombre = d.nombre.split(" ")[0] ?? "";
+  const cosas = d.pedidos.map((p) => `${p.marca ?? ""} ${p.perfume ?? "perfume"}`.trim());
+  const lista = cosas.length === 1 ? `tu ${cosas[0]}` : `tus perfumes (${cosas.join(", ")})`;
+  return `Hola ${nombre}, ¿cómo estás? Te escribo de Coco & Cuero para recordarte que quedan ${pesos(d.debe)} pendientes de ${lista}. Cuando puedas me avisas y te paso los datos para transferir, o me dices si prefieres pagar en efectivo. ¡Gracias!`;
 }
 
 // ------------------------------------------------------------------
@@ -324,7 +419,7 @@ export class ServicioVentas {
     return this.repo.crearPedido({
       ...n,
       anticipo: pagoInicialDe(n),
-      formaPago: n.pagoInicial === "nada" ? null : n.formaPago,
+      formaPago: pagoInicialDe(n) > 0 ? n.formaPago : null,
       ciudadEntrega: n.ciudadEntrega.trim(),
       notas: n.notas.trim(),
     });
@@ -362,6 +457,21 @@ export class ServicioVentas {
   liquidar = (p: PedidoAdmin, forma: FormaPago | null) => this.registrarPago(p, p.saldo, forma);
 
   eliminarPago = (pagoId: number) => this.repo.eliminarPago(pagoId);
+
+  /**
+   * Abono de un deudor: se reparte del fiado más viejo al más nuevo y se
+   * registra un pago por pedido. Devuelve cuántos pedidos quedaron saldados.
+   */
+  async abonar(d: Deudor, monto: number, forma: FormaPago | null, nota = ""): Promise<number> {
+    const problemas = validarAbono(d, monto, forma);
+    if (problemas.length) throw new ErrorDeValidacion(problemas);
+    let saldados = 0;
+    for (const [id, parte] of repartirAbono(d.pedidos, monto)) {
+      await this.repo.registrarPago(id, parte, forma!, nota.trim());
+      if (parte >= (d.pedidos.find((p) => p.id === id)?.saldo ?? 0)) saldados++;
+    }
+    return saldados;
+  }
 
   async guardarCambios(p: PedidoAdmin, c: CambiosDePedido, notaInterna?: string | null): Promise<void> {
     const problemas = validarCambios(p, c);

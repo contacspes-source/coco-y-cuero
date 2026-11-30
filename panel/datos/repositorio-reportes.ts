@@ -68,7 +68,7 @@ export function aReporte(d: Crudo): Reporte {
       entregado: n(emb.entregado),
       cancelado: n(emb.cancelado),
     },
-    pendiente: { enCurso: n(pen.en_curso), porCobrar: n(pen.por_cobrar), anticipos: n(pen.anticipos), invertido: n(pen.invertido) },
+    pendiente: { enCurso: n(pen.en_curso), porCobrar: n(pen.por_cobrar), anticipos: n(pen.anticipos), invertido: n(pen.invertido), fiado: n(pen.fiado), deudores: n(pen.deudores) },
   };
 }
 

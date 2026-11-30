@@ -814,3 +814,36 @@ form.panel .campos-3 { margin-top: 0; }
   .venta-barra-total { font-size: 22px; margin: 0 auto 0 0; }
   .vista-venta .barra-guardar .boton-fantasma { display: none; }
 }
+
+/* ---------------------------------------------------------- fiados / me deben */
+.vista-venta .opciones-pago { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.chip-estado.e-fiado { background: var(--bajo-fondo); color: var(--bajo); margin-left: 6px; }
+a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
+.tarjetas-resumen.tarjetas-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+.deudor {
+  background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.deudor-viejo { border-left: 4px solid var(--bajo); }
+.deudor-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.deudor-quien { min-width: 0; }
+.deudor-quien .renglon-detalle { margin: 4px 0 0; }
+.deudor-debe { margin: 0; display: flex; flex-direction: column; align-items: flex-end; font-family: var(--display); font-size: 30px; line-height: 1; color: var(--bajo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deudor-debe span { font-family: var(--util); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); margin-bottom: 4px; }
+.deudor-pedidos { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
+.deudor-pedidos li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linea); font-size: 14px; }
+.deudor-pedidos a { color: var(--tinta); text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+.deudor-pedidos a:hover { color: var(--cuero); }
+.deudor-pedidos span { color: var(--tinta-suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deudor-acciones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.boton-con-icono { display: inline-flex; align-items: center; gap: 6px; }
+.boton-con-icono svg { width: 16px; height: 16px; fill: currentColor; }
+.deudor-abono { padding-top: 12px; border-top: 1px dashed var(--linea-fuerte); }
+.deudor-abono .campos-3 { margin-top: 0; }
+.deudor-abono-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 680px) {
+  .deudor { padding: 14px; }
+  .deudor-debe { font-size: 24px; }
+  .deudor-acciones .boton { flex: 1; justify-content: center; }
+  .deudor-abono-pie .boton { flex: 1; }
+}

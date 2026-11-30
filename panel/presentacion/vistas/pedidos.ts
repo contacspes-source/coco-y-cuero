@@ -6,6 +6,7 @@ import {
   advertenciaAlAvanzar,
   enlaceWhatsApp,
   esActivo,
+  esFiado,
   filtrarPedidos,
   mensajeParaCliente,
   resumirPedidos,
@@ -94,13 +95,13 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
         h("a", { clase: "renglon-titulo", href: `#/pedidos/${p.id}` }, `${nombrePerfume(p)}${p.ml ? ` · ${p.ml} ml` : ""}`),
         h("p", { clase: "renglon-detalle" }, `#${p.numeroCliente ?? "—"} ${p.clienteNombre ?? "Cliente"}${p.ciudadEntrega ? ` · ${p.ciudadEntrega}` : ""}`),
       ),
-      h("div", { clase: "renglon-etiquetas" }, chipEstado(p.estado)),
+      h("div", { clase: "renglon-etiquetas" }, chipEstado(p.estado), esFiado(p) ? h("span", { clase: "chip-estado e-fiado" }, "Fiado") : null),
       h(
         "dl",
         { clase: "renglon-cifras" },
         h("div", null, h("dt", null, "Precio"), h("dd", { clase: "precio" }, fmtPesos(p.precioPactado))),
         h("div", null, h("dt", null, "Pagado"), h("dd", null, fmtPesos(p.anticipo))),
-        h("div", null, h("dt", null, "Saldo"), h("dd", { clase: p.saldo > 0 && esActivo(p.estado) ? "saldo" : undefined }, fmtPesos(p.saldo))),
+        h("div", null, h("dt", null, "Saldo"), h("dd", { clase: p.saldo > 0 && p.estado !== "cancelado" ? "saldo" : undefined }, fmtPesos(p.saldo))),
       ),
       h(
         "div",
@@ -159,6 +160,17 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
       tarjeta("Por entregar", String(r.comprados), "ya los tienes", "comprado"),
       tarjeta("Por cobrar", fmtPesos(r.porCobrar), `${fmtPesos(r.anticiposEnCurso)} en anticipos`),
     );
+    if (r.fiado > 0) {
+      resumen.append(
+        h(
+          "a",
+          { clase: "tarjeta-resumen alerta tarjeta-fiado", href: "#/deudores" },
+          h("p", { clase: "tarjeta-titulo" }, "Te deben (fiado)"),
+          h("p", { clase: "tarjeta-valor" }, fmtPesos(r.fiado)),
+          h("p", { clase: "tarjeta-nota" }, `${r.deudores} ${r.deudores === 1 ? "persona" : "personas"} · ver quién →`),
+        ),
+      );
+    }
     const opciones: [VistaPedidos, string][] = [
       ["activos", `En curso (${r.solicitados + r.apartados + r.comprados})`],
       ["consultado", "Solicitados"],

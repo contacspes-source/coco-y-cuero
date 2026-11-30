@@ -189,7 +189,8 @@ export interface PagoPedido {
 }
 
 /** Cómo llega el pedido al registrarlo en el panel. */
-export type PagoInicial = "nada" | "anticipo" | "completo" | "venta-directa";
+/** "fiado": se lo llevó y paga después (queda Entregado con saldo). */
+export type PagoInicial = "nada" | "anticipo" | "completo" | "venta-directa" | "fiado";
 
 export interface NuevoPedido {
   clienteId: number | null;
@@ -199,7 +200,7 @@ export interface NuevoPedido {
   /** Pesos que se descuentan (p. ej. 10 % de bienvenida). */
   descuento: number;
   pagoInicial: PagoInicial;
-  /** Solo cuenta con pagoInicial = "anticipo". */
+  /** Cuenta con pagoInicial = "anticipo" o "fiado" (lo que dejó a cuenta). */
   anticipo: number;
   formaPago: FormaPago | null;
   ciudadEntrega: string;
@@ -253,5 +254,6 @@ export interface Reporte {
   clientes: { nuevos: number; compradores: number; recurrentes: number };
   embudo: { creados: number; consultado: number; apartado: number; comprado: number; entregado: number; cancelado: number };
   /** foto de hoy, sin importar el periodo */
-  pendiente: { enCurso: number; porCobrar: number; anticipos: number; invertido: number };
+  /** fiado: saldo de ventas ya entregadas; deudores: cuántos clientes lo deben */
+  pendiente: { enCurso: number; porCobrar: number; anticipos: number; invertido: number; fiado: number; deudores: number };
 }

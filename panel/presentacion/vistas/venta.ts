@@ -42,6 +42,7 @@ export type ModoAlta = "venta" | "pedido";
 const OPCIONES_PAGO: Record<ModoAlta, { valor: PagoInicial; titulo: string; ayuda: string }[]> = {
   venta: [
     { valor: "venta-directa", titulo: "Pagó y se lo llevó", ayuda: "Venta cerrada: queda Entregado." },
+    { valor: "fiado", titulo: "Se lo llevó y me debe", ayuda: "Fiado: queda Entregado con saldo y lo ves en \"Me deben\"." },
     { valor: "anticipo", titulo: "Dejó anticipo", ayuda: "Queda Apartado; el resto se cobra al entregar." },
     { valor: "completo", titulo: "Pagó, falta entregar", ayuda: "Queda Apartado y pagado." },
     { valor: "nada", titulo: "Aún no paga", ayuda: "Queda como Solicitado." },
@@ -51,6 +52,7 @@ const OPCIONES_PAGO: Record<ModoAlta, { valor: PagoInicial; titulo: string; ayud
     { valor: "anticipo", titulo: "Dejó anticipo", ayuda: "Queda Apartado; el resto se cobra al entregar." },
     { valor: "completo", titulo: "Pagó completo", ayuda: "Queda Apartado y pagado; falta comprarlo o entregarlo." },
     { valor: "venta-directa", titulo: "Pagó y se lo llevó", ayuda: "Venta cerrada: queda Entregado." },
+    { valor: "fiado", titulo: "Se lo llevó y me debe", ayuda: "Fiado: queda Entregado con saldo y lo ves en \"Me deben\"." },
   ],
 };
 
@@ -174,12 +176,13 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     refrescar();
   }
   nombreNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.nombre = nombreNuevo.value; });
-  telNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.telefono = telNuevo.value; });
+  telNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.telefono = telNuevo.value; refrescar(); });
 
   // ---------------------------------------------------------- 3. pago
   const anticipo = h("input", { type: "number", min: 0, step: 10, inputmode: "numeric" });
   const ayudaAnticipo = h("p", { clase: "campo-ayuda" });
-  const filaAnticipo = h("div", { clase: "campo", dataset: { campo: "anticipo" } }, h("label", null, "¿Cuánto dejó?"), anticipo, ayudaAnticipo, h("p", { clase: "campo-error", role: "alert" }));
+  const etiquetaAnticipo = h("label", null, "¿Cuánto dejó?");
+  const filaAnticipo = h("div", { clase: "campo", dataset: { campo: "anticipo" } }, etiquetaAnticipo, anticipo, ayudaAnticipo, h("p", { clase: "campo-error", role: "alert" }));
   const radios = new Map<PagoInicial, HTMLInputElement>();
   const tarjetasPago = OPCIONES_PAGO[modo].map((o) => {
     const radio = h("input", {
@@ -276,13 +279,15 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       g === null ? "Este perfume no tiene costo registrado: no se puede calcular la ganancia." :
       `Costo ${fmtPesos(presentacion.costo)} · Ganancia ${fmtPesos(g)} (${fmtPorcentaje(g / final)})`;
 
-    filaAnticipo.hidden = pagoInicial !== "anticipo";
-    filaForma.hidden = pagoInicial === "nada";
+    const fiado = pagoInicial === "fiado";
+    filaAnticipo.hidden = pagoInicial !== "anticipo" && !fiado;
+    etiquetaAnticipo.textContent = fiado ? "¿Dejó algo a cuenta? (opcional)" : "¿Cuánto dejó?";
+    filaForma.hidden = pagoInicial === "nada" || (fiado && !(Number(anticipo.value) > 0));
     for (const [v, b] of botonesForma) {
       b.classList.toggle("elegida", v === formaPago);
       b.setAttribute("aria-checked", v === formaPago ? "true" : "false");
     }
-    ayudaAnticipo.textContent = hay ? `Sugerido: ${fmtPesos(anticipoSugerido(final))}` : "";
+    ayudaAnticipo.textContent = fiado ? "Si no dejó nada, déjalo vacío." : hay ? `Sugerido: ${fmtPesos(anticipoSugerido(final))}` : "";
     const sinDatos = cliente.tipo === "mostrador";
     for (const [v, r] of radios) r.disabled = sinDatos && !PAGOS_SIN_DATOS.includes(v);
 
@@ -291,8 +296,9 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       !hay ? "" :
       pagoInicial === "nada" ? `Total ${fmtPesos(final)}. No se registra ningún pago.` :
       pagoInicial === "anticipo" ? (cobro > 0 ? `Se registra un pago de ${fmtPesos(cobro)}; quedan ${fmtPesos(Math.max(0, final - cobro))} por cobrar.` : "") :
+      fiado ? `Fiado: te queda debiendo ${fmtPesos(Math.max(0, final - cobro))}${cobro > 0 ? ` (dejó ${fmtPesos(cobro)})` : ""}.${cliente.tipo === "nuevo" && !telNuevo.value.trim() ? " Anota su WhatsApp para poder recordarle." : ""}` :
       `Se registra un pago de ${fmtPesos(final)}; no queda nada por cobrar.`;
-    boton.textContent = pagoInicial === "venta-directa" ? "Registrar venta" : "Registrar pedido";
+    boton.textContent = pagoInicial === "venta-directa" || fiado ? "Registrar venta" : "Registrar pedido";
   }
 
   // ---------------------------------------------------------- guardar
@@ -314,7 +320,11 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
               await recargarVentas();
               return r;
             });
-            avisar(pagoInicial === "venta-directa" ? `Venta #${r.pedidoId} registrada.` : `Pedido #${r.pedidoId} registrado.`, "exito");
+            avisar(
+              pagoInicial === "fiado" ? `Venta #${r.pedidoId} registrada como fiado.` :
+              pagoInicial === "venta-directa" ? `Venta #${r.pedidoId} registrada.` : `Pedido #${r.pedidoId} registrado.`,
+              "exito",
+            );
             navegar(`#/pedidos/${r.pedidoId}`);
           } catch (err) {
             if (cliente.tipo !== "nuevo") await recargarVentas().catch(() => {});

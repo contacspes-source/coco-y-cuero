@@ -124,10 +124,13 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
         p_descuento: p.descuento,
         p_pago: p.anticipo,
         p_forma: p.formaPago,
-        p_entregado: p.pagoInicial === "venta-directa",
+        p_entregado: p.pagoInicial === "venta-directa" || p.pagoInicial === "fiado",
         p_ciudad: p.ciudadEntrega || null,
         p_notas: p.notas || null,
         p_nota_interna: p.notaInterna.trim() || null,
+        // solo se manda si es fiado: así las ventas normales siguen
+        // funcionando aunque la migración 019 aún no esté aplicada
+        ...(p.pagoInicial === "fiado" ? { p_fiado: true } : {}),
       }),
     );
     return num(id);
