@@ -1,4 +1,5 @@
 import type {
+  CambioDeExistencia,
   CambioDePrecio,
   Catalogos,
   Perfume,
@@ -65,7 +66,7 @@ export class RepositorioCatalogoSupabase implements RepositorioCatalogo {
   async listarPerfumes(): Promise<Perfume[]> {
     const db = supabase();
     try {
-      const [perfumes, costos] = await Promise.all([
+      const [perfumes, costos, existencias] = await Promise.all([
         db
           .from("perfume")
           .select(
@@ -75,7 +76,13 @@ export class RepositorioCatalogoSupabase implements RepositorioCatalogo {
           .order("id"),
         // la vista solo trae costos si quien pregunta es administrador
         db.from("margen_actual").select("presentacion_id, costo"),
+        // inventario privado (solo admin). Si la migración 020 aún no se
+        // aplica, la tabla no existe: el catálogo carga igual, sin piezas.
+        db.from("existencia").select("presentacion_id, piezas"),
       ]);
+      const piezasPorPresentacion = new Map<number, number>(
+        existencias.error ? [] : (existencias.data ?? []).map((x: { presentacion_id: number; piezas: number }) => [x.presentacion_id, x.piezas]),
+      );
 
       const costoPorPresentacion = new Map<number, number | null>(
         revisar(costos).map((c: { presentacion_id: number; costo: number | null }) => [c.presentacion_id, c.costo]),
@@ -99,6 +106,7 @@ export class RepositorioCatalogoSupabase implements RepositorioCatalogo {
             ml: pr.ml,
             precioVenta: Number(pr.precio_venta),
             costo: costoPorPresentacion.get(pr.id) ?? null,
+            existencia: piezasPorPresentacion.get(pr.id) ?? null,
           }))
           .sort((a, b) => a.ml - b.ml),
       }));
@@ -158,6 +166,17 @@ export class RepositorioCatalogoSupabase implements RepositorioCatalogo {
       const r = await supabase().from("perfume").update({ imagen_url: url }).eq("id", perfumeId).select("id");
       const filas = revisar(r) as unknown[];
       if (filas.length === 0) throw traducirError({ code: "42501" });
+    } catch (e) {
+      throw traducirError(e);
+    }
+  }
+
+  async ajustarExistencias(cambios: CambioDeExistencia[]): Promise<number> {
+    try {
+      const r = await supabase().rpc("ajustar_existencias", {
+        p_cambios: cambios.map((c) => ({ presentacion_id: c.presentacionId, piezas: c.piezas })),
+      });
+      return Number(revisar(r));
     } catch (e) {
       throw traducirError(e);
     }

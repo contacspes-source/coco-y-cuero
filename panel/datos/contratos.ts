@@ -4,6 +4,7 @@
  * se le puede pasar un repositorio falso en memoria.
  */
 import type {
+  CambioDeExistencia,
   CambioDePrecio,
   CambiosDePedido,
   Catalogos,
@@ -31,6 +32,8 @@ export interface RepositorioCatalogo {
   cambiarFoto(perfumeId: number, url: string): Promise<void>;
   /** Todos o ninguno. Devuelve cuántos precios cambiaron. */
   actualizarPrecios(cambios: CambioDePrecio[]): Promise<number>;
+  /** Fija las piezas en existencia. Devuelve cuántas cambiaron. */
+  ajustarExistencias(cambios: CambioDeExistencia[]): Promise<number>;
 }
 
 export interface RepositorioFotos {

@@ -6,6 +6,7 @@
  */
 import type { ClienteAdmin, Perfume } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
+import { textoExistencia } from "./precios-costos";
 
 /** Lo que muestra el buscador por cada resultado. */
 export interface OpcionDeBusqueda<T = unknown> {
@@ -65,6 +66,8 @@ export interface PresentacionElegible {
   costo: number | null;
   imagenUrl: string | null;
   publicado: boolean;
+  /** piezas en existencia; null = sobre pedido (no se lleva inventario) */
+  existencia: number | null;
 }
 
 const pesos = (n: number) => `$${n.toLocaleString("es-MX")}`;
@@ -81,7 +84,7 @@ export function opcionesDePerfume(perfumes: Perfume[]): OpcionDeBusqueda<Present
       p.presentaciones.map((pr) => ({
         clave: String(pr.id),
         titulo: `${p.marca} ${p.nombre}`,
-        detalle: `${pr.ml} ml · ${pesos(pr.precioVenta)}${p.publicado ? "" : " · oculto en la página"}`,
+        detalle: `${pr.ml} ml · ${pesos(pr.precioVenta)}${pr.existencia == null ? "" : ` · ${textoExistencia(pr.existencia)}`}${p.publicado ? "" : " · oculto en la página"}`,
         pajar: sinAcentos(`${p.marca} ${p.nombre} ${p.nombre} ${pr.ml}ml ${pr.ml} ml`),
         tenue: !p.publicado,
         dato: {
@@ -94,6 +97,7 @@ export function opcionesDePerfume(perfumes: Perfume[]): OpcionDeBusqueda<Present
           costo: pr.costo,
           imagenUrl: p.imagenUrl,
           publicado: p.publicado,
+          existencia: pr.existencia ?? null,
         },
       })),
     );

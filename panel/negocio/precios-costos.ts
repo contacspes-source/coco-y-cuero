@@ -6,7 +6,7 @@
  * costo_proveedor: el historial de costos no se pierde.
  * Pruebas en pruebas/precios-costos.test.ts.
  */
-import type { Perfume, PerfumeEditable } from "../../compartido/tipos";
+import type { CambioDeExistencia, Perfume, PerfumeEditable } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
 import { aEditable } from "./catalogo";
 import type { ProblemaDeCampo } from "./errores";
@@ -24,6 +24,8 @@ export interface RenglonPrecio {
   publicado: boolean;
   precio: number;
   costo: number | null;
+  /** piezas en existencia; null = sobre pedido */
+  piezas: number | null;
 }
 
 export function renglonesDePrecio(perfumes: Perfume[]): RenglonPrecio[] {
@@ -42,25 +44,32 @@ export function renglonesDePrecio(perfumes: Perfume[]): RenglonPrecio[] {
           publicado: p.publicado,
           precio: pr.precioVenta,
           costo: pr.costo,
+          piezas: pr.existencia ?? null,
         })),
     );
 }
 
-export type FiltroPrecio = "todos" | "sin-costo" | "bajo" | "editados";
+export type FiltroPrecio = "todos" | "sin-costo" | "bajo" | "en-existencia" | "editados";
 
 export const FILTROS_PRECIO: Record<FiltroPrecio, string> = {
   todos: "Todos",
   "sin-costo": "Sin costo",
   bajo: "Ganancia baja",
+  "en-existencia": "En existencia",
   editados: "Con cambios",
 };
 
 /** Lo que escribiste y aún no guardas, por id de presentación. */
-export type Ediciones = Map<number, { precio: number; costo: number | null }>;
+export interface ValoresPrecio {
+  precio: number;
+  costo: number | null;
+  piezas: number | null;
+}
+export type Ediciones = Map<number, ValoresPrecio>;
 
 /** Precio y costo que se ven en pantalla: lo editado o lo guardado. */
-export function valoresDe(r: RenglonPrecio, ed: Ediciones): { precio: number; costo: number | null } {
-  return ed.get(r.presentacionId) ?? { precio: r.precio, costo: r.costo };
+export function valoresDe(r: RenglonPrecio, ed: Ediciones): ValoresPrecio {
+  return ed.get(r.presentacionId) ?? { precio: r.precio, costo: r.costo, piezas: r.piezas };
 }
 
 export function semaforoDeRenglon(r: RenglonPrecio, ed: Ediciones): Semaforo {
@@ -74,6 +83,7 @@ export function filtrarRenglones(renglones: RenglonPrecio[], texto: string, filt
     if (filtro === "editados" && !ed.has(r.presentacionId)) return false;
     if (filtro === "sin-costo" && valoresDe(r, ed).costo !== null) return false;
     if (filtro === "bajo" && !["bajo", "perdida"].includes(semaforoDeRenglon(r, ed))) return false;
+    if (filtro === "en-existencia" && !((valoresDe(r, ed).piezas ?? 0) > 0)) return false;
     if (!palabras.length) return true;
     const pajar = sinAcentos(`${r.marca} ${r.nombre} ${r.ml}ml ${r.ml} ml`);
     return palabras.every((w) => pajar.includes(w));
@@ -87,8 +97,9 @@ export function leerNumero(texto: string): number | null {
   return Number(t);
 }
 
-export function validarPrecioCosto(precio: number | null, costo: number | null): ProblemaDeCampo[] {
+export function validarPrecioCosto(precio: number | null, costo: number | null, piezas: number | null = null): ProblemaDeCampo[] {
   const p: ProblemaDeCampo[] = [];
+  if (piezas !== null && (!Number.isInteger(piezas) || piezas < 0 || piezas > 100_000)) p.push({ campo: "piezas", mensaje: "Las piezas son un número entero desde 0 (vacío = sobre pedido)." });
   if (precio === null || !Number.isFinite(precio) || precio <= 0) p.push({ campo: "precio", mensaje: "El precio debe ser mayor que cero." });
   else if (precio > PRECIO_MAXIMO) p.push({ campo: "precio", mensaje: "Ese precio parece un error de dedo." });
   if (costo !== null && (!Number.isFinite(costo) || costo <= 0)) p.push({ campo: "costo", mensaje: "El costo debe ser mayor que cero." });
@@ -103,18 +114,22 @@ export function validarPrecioCosto(precio: number | null, costo: number | null):
  * contar como cambio. Un costo que ya existía no se puede borrar (la base
  * guarda historial): se trata como "sin cambio".
  */
-export function editar(ed: Ediciones, r: RenglonPrecio, precio: number, costo: number | null): Ediciones {
+export function editar(ed: Ediciones, r: RenglonPrecio, precio: number, costo: number | null, piezas: number | null = r.piezas): Ediciones {
   const nuevo = new Map(ed);
   const costoFinal = costo === null && r.costo !== null ? r.costo : costo;
-  if (precio === r.precio && costoFinal === r.costo) nuevo.delete(r.presentacionId);
-  else nuevo.set(r.presentacionId, { precio, costo: costoFinal });
+  if (precio === r.precio && costoFinal === r.costo && piezas === r.piezas) nuevo.delete(r.presentacionId);
+  else nuevo.set(r.presentacionId, { precio, costo: costoFinal, piezas });
   return nuevo;
 }
 
 /** Los perfumes que cambian, listos para guardar_perfume. */
 export function perfumesEditados(perfumes: Perfume[], ed: Ediciones): PerfumeEditable[] {
+  const cambiaPrecio = (id: number, precio: number, costo: number | null) => {
+    const e = ed.get(id);
+    return !!e && (e.precio !== precio || e.costo !== costo);
+  };
   return perfumes
-    .filter((p) => p.presentaciones.some((pr) => ed.has(pr.id)))
+    .filter((p) => p.presentaciones.some((pr) => cambiaPrecio(pr.id, pr.precioVenta, pr.costo)))
     .map((p) => {
       const e = aEditable(p);
       e.presentaciones = e.presentaciones.map((pr) => {
@@ -123,6 +138,22 @@ export function perfumesEditados(perfumes: Perfume[], ed: Ediciones): PerfumeEdi
       });
       return e;
     });
+}
+
+/** Las piezas que cambian (para ajustar_existencias). */
+export function existenciasEditadas(perfumes: Perfume[], ed: Ediciones): CambioDeExistencia[] {
+  return perfumes.flatMap((p) =>
+    p.presentaciones
+      .filter((pr) => ed.has(pr.id) && ed.get(pr.id)!.piezas !== (pr.existencia ?? null))
+      .map((pr) => ({ presentacionId: pr.id, piezas: ed.get(pr.id)!.piezas })),
+  );
+}
+
+/** Texto corto de existencia para mostrar junto al perfume. */
+export function textoExistencia(piezas: number | null | undefined): string {
+  if (piezas === null || piezas === undefined) return "sobre pedido";
+  if (piezas === 0) return "agotado";
+  return piezas === 1 ? "1 en existencia" : `${piezas} en existencia`;
 }
 
 /** Precio que deja cierto margen sobre el costo, redondeado a decenas hacia arriba. */

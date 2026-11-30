@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 112 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 120 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -724,6 +724,63 @@ begin
   begin perform public.crear_pedido_admin(beto, pres, 1200, 0, 0, null, true, null, null, null, true); r := 'CREO';
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (114,'cliente registra un fiado','bloqueado',r);
+end $$;
+
+-- ===== 020 · INVENTARIO =====
+do $$
+declare r text; pres bigint; beto bigint; i bigint;
+begin
+  select pr.id into pres from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id limit 1;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+
+  -- el admin fija 2 piezas; una venta en el momento descuenta una
+  set local role authenticated;
+  perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 2)));
+  i := public.crear_pedido_admin(beto, pres, 1200, 0, 1200, 'efectivo', true);
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (116,'venta en el momento descuenta una pieza','1',r);
+  select (cambio || ' ' || motivo || ' ' || (pedido_id = i)) into r from public.existencia_movimiento where presentacion_id = pres order by id desc limit 1;
+  insert into _p values (117,'la salida queda en el historial','-1 venta true',r);
+
+  -- un fiado también descuenta; con 0 piezas la venta se guarda y no baja de 0
+  set local role authenticated;
+  perform public.crear_pedido_admin(beto, pres, 1200, 0, 0, null, true, null, null, null, true);
+  perform public.crear_pedido_admin(beto, pres, 1200, 0, 1200, 'efectivo', true);
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (118,'nunca baja de cero','0',r);
+
+  -- un pedido normal (sin entregar) no toca el inventario
+  set local role authenticated;
+  perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 5)));
+  perform public.crear_pedido_admin(beto, pres, 1200, 0, 300, 'efectivo');
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (119,'apartado no descuenta','5',r);
+
+  -- piezas negativas: no
+  set local role authenticated;
+  begin perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', -1))); r := 'ACEPTO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (120,'piezas negativas','bloqueado',r);
+
+  -- el cliente no ve ni cambia el inventario
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*)::text into r from public.existencia;
+  reset role; insert into _p values (121,'cliente lee el inventario','0',r);
+  set local role authenticated;
+  begin perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 9))); r := 'CAMBIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (122,'cliente ajusta el inventario','bloqueado',r);
+
+  set local role anon;
+  begin select count(*)::text into r from public.existencia; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (123,'anon lee el inventario','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

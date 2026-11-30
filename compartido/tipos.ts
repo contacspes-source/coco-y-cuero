@@ -32,6 +32,8 @@ export interface Presentacion {
   precioVenta: number;
   /** null si todavía no se registra costo de proveedor */
   costo: number | null;
+  /** piezas en existencia; null o ausente = sobre pedido (no se lleva inventario) */
+  existencia?: number | null;
 }
 
 export interface Perfume {
@@ -69,6 +71,12 @@ export interface PresentacionEditable {
   ml: number;
   precioVenta: number;
   costo: number | null;
+}
+
+/** null = dejar de llevar inventario (sobre pedido). */
+export interface CambioDeExistencia {
+  presentacionId: number;
+  piezas: number | null;
 }
 
 export interface CambioDePrecio {

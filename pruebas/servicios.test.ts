@@ -20,6 +20,8 @@ class CatalogoFalso implements RepositorioCatalogo {
   fotos: [number, string][] = [];
   async cambiarFoto(id: number, url: string) { this.fotos.push([id, url]); }
   async actualizarPrecios(c: CambioDePrecio[]) { this.precios.push(c); return c.length; }
+  existencias: { presentacionId: number; piezas: number | null }[][] = [];
+  async ajustarExistencias(c: { presentacionId: number; piezas: number | null }[]) { this.existencias.push(c); return c.length; }
 }
 
 class FotosFalsas implements RepositorioFotos {
