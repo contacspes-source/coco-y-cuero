@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 106 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 112 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -673,6 +673,57 @@ begin
    ('e0e0e0e0-0000-0000-0000-000000000018','dani@prueba.mx','{"nombre":"Dani Otra Vez","telefono":"3399990000"}');
   insert into _p select 108,'el mismo correo se registra de nuevo','1',
     count(*)::text from public.cliente where auth_user_id = 'e0e0e0e0-0000-0000-0000-000000000018';
+end $$;
+
+-- ===== 019 · FIADOS =====
+do $$
+declare v bigint; r text; pres bigint; beto bigint; i bigint;
+begin
+  select pr.id into pres from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id limit 1;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+
+  -- se lo llevó sin pagar nada
+  set local role authenticated;
+  v := public.crear_pedido_admin(beto, pres, 1200, 0, 0, null, true, null, null, null, true);
+  reset role;
+  select (estado || ' ' || saldo::int) into r from public.pedido_detalle where id = v;
+  insert into _p values (109,'fiado sin abono queda entregado con saldo','entregado 1200',r);
+
+  -- con abono inicial
+  set local role authenticated;
+  i := public.crear_pedido_admin(beto, pres, 1200, 0, 300, 'efectivo', true, null, null, null, true);
+  reset role;
+  select (estado || ' ' || saldo::int || ' ' || json_array_length(pagos)) into r from public.pedido_detalle where id = i;
+  insert into _p values (110,'fiado con abono inicial','entregado 900 1',r);
+
+  -- abonos después de entregado
+  set local role authenticated;
+  perform public.registrar_pago(i, 400, 'transferencia');
+  reset role;
+  select saldo::int::text into r from public.pedido_detalle where id = i;
+  insert into _p values (111,'abono a un fiado baja el saldo','500',r);
+
+  -- "fiado" pagado completo no es fiado
+  set local role authenticated;
+  begin perform public.crear_pedido_admin(beto, pres, 1200, 0, 1200, 'efectivo', true, null, null, null, true); r := 'ACEPTO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (112,'fiado ya pagado completo','bloqueado',r);
+
+  -- el reporte suma lo fiado
+  set local role authenticated;
+  select (public.reporte_ventas(current_date, current_date) -> 'pendiente' ->> 'fiado') into r;
+  reset role;
+  insert into _p select 113,'reporte suma lo fiado', coalesce(sum(precio_pactado - anticipo), 0)::numeric::text, r
+    from public.pedido where estado = 'entregado' and anticipo < precio_pactado;
+
+  -- un cliente no puede registrar fiados
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.crear_pedido_admin(beto, pres, 1200, 0, 0, null, true, null, null, null, true); r := 'CREO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (114,'cliente registra un fiado','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

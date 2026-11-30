@@ -1,0 +1,108 @@
+import { describe, expect, test } from "vitest";
+import type { PerfumeEditable } from "../compartido/tipos";
+import {
+  editar,
+  filtrarRenglones,
+  leerNumero,
+  perfumesEditados,
+  precioConMargen,
+  renglonesDePrecio,
+  validarPrecioCosto,
+  valoresDe,
+  type Ediciones,
+} from "../panel/negocio/precios-costos";
+import { ServicioCatalogo } from "../panel/negocio/servicios";
+import type { RepositorioCatalogo, RepositorioFotos } from "../panel/datos/contratos";
+import { perfume } from "./fabrica";
+
+const perfumes = [
+  perfume({ id: 1, marca: "Lattafa", nombre: "Khamrah", presentaciones: [{ id: 12, ml: 100, precioVenta: 1200, costo: 700 }, { id: 11, ml: 50, precioVenta: 800, costo: null }] }),
+  perfume({ id: 2, marca: "Dior", nombre: "Sauvage", publicado: false, presentaciones: [{ id: 21, ml: 100, precioVenta: 3000, costo: 2700 }] }),
+];
+const vacio: Ediciones = new Map();
+
+describe("tabla de precios y costos", () => {
+  const rs = renglonesDePrecio(perfumes);
+
+  test("un renglón por tamaño, por marca y de menor a mayor ml", () => {
+    expect(rs.map((r) => r.presentacionId)).toEqual([21, 11, 12]);
+  });
+
+  test("filtros: búsqueda, sin costo, ganancia baja y con cambios", () => {
+    expect(filtrarRenglones(rs, "khamrah 50", "todos", vacio).map((r) => r.presentacionId)).toEqual([11]);
+    expect(filtrarRenglones(rs, "", "sin-costo", vacio).map((r) => r.presentacionId)).toEqual([11]);
+    expect(filtrarRenglones(rs, "", "bajo", vacio).map((r) => r.presentacionId)).toEqual([21]);
+    const ed = editar(vacio, rs[2]!, 1300, 700);
+    expect(filtrarRenglones(rs, "", "editados", ed).map((r) => r.presentacionId)).toEqual([12]);
+    // con el costo editado deja de estar "sin costo"
+    expect(filtrarRenglones(rs, "", "sin-costo", editar(vacio, rs[1]!, 800, 450))).toEqual([]);
+  });
+
+  test("volver al valor guardado ya no cuenta como cambio", () => {
+    let ed = editar(vacio, rs[2]!, 1300, 700);
+    expect(ed.size).toBe(1);
+    ed = editar(ed, rs[2]!, 1200, 700);
+    expect(ed.size).toBe(0);
+  });
+
+  test("un costo que ya existe no se borra al vaciarlo", () => {
+    const ed = editar(vacio, rs[2]!, 1300, null);
+    expect(valoresDe(rs[2]!, ed)).toEqual({ precio: 1300, costo: 700 });
+    expect(editar(vacio, rs[2]!, 1200, null).size).toBe(0);
+  });
+
+  test("lee números con $ y comas", () => {
+    expect(leerNumero(" $1,250 ")).toBe(1250);
+    expect(leerNumero("")).toBeNull();
+    expect(leerNumero("abc")).toBeNaN();
+  });
+
+  test("validación", () => {
+    expect(validarPrecioCosto(1200, 700)).toEqual([]);
+    expect(validarPrecioCosto(1200, null)).toEqual([]);
+    expect(validarPrecioCosto(600, 700).map((p) => p.campo)).toEqual(["precio"]);
+    expect(validarPrecioCosto(null, 700).map((p) => p.campo)).toEqual(["precio"]);
+    expect(validarPrecioCosto(Number.NaN, 0).map((p) => p.campo)).toEqual(["precio", "costo"]);
+  });
+
+  test("solo los perfumes con cambios, con todos sus tamaños", () => {
+    const ed = editar(vacio, rs[1]!, 850, 450);
+    const ps = perfumesEditados(perfumes, ed);
+    expect(ps).toHaveLength(1);
+    expect(ps[0]!.presentaciones).toEqual([{ id: 12, ml: 100, precioVenta: 1200, costo: 700 }, { id: 11, ml: 50, precioVenta: 850, costo: 450 }]);
+    expect(ps[0]!.notas).toEqual(perfumes[0]!.notas);
+  });
+
+  test("precio para un margen", () => {
+    expect(precioConMargen(700, 0.35)).toBe(1080);
+  });
+});
+
+describe("guardar precios y costos", () => {
+  test("uno que falla no detiene a los demás", async () => {
+    const guardados: PerfumeEditable[] = [];
+    const repo = {
+      guardarPerfume: async (p: PerfumeEditable) => {
+        if (p.nombre === "Sauvage") throw new Error("la base dijo que no");
+        guardados.push(p);
+        return p.id!;
+      },
+    } as unknown as RepositorioCatalogo;
+    const s = new ServicioCatalogo(repo, {} as RepositorioFotos);
+    const rs = renglonesDePrecio(perfumes);
+    let ed = editar(vacio, rs[0]!, 3100, 2700);
+    ed = editar(ed, rs[2]!, 1300, 700);
+    const r = await s.guardarPreciosYCostos(perfumesEditados(perfumes, ed));
+    expect(r.guardados).toBe(1);
+    expect(r.fallidos.map((f) => f.nombre)).toEqual(["Dior Sauvage"]);
+    expect(guardados[0]!.presentaciones.find((p) => p.id === 12)!.precioVenta).toBe(1300);
+  });
+
+  test("valida antes de mandar", async () => {
+    const repo = { guardarPerfume: async () => 1 } as unknown as RepositorioCatalogo;
+    const s = new ServicioCatalogo(repo, {} as RepositorioFotos);
+    const rs = renglonesDePrecio(perfumes);
+    const r = await s.guardarPreciosYCostos(perfumesEditados(perfumes, editar(vacio, rs[2]!, 500, 700)));
+    expect([r.guardados, r.fallidos.length]).toEqual([0, 1]);
+  });
+});

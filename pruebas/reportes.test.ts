@@ -102,7 +102,7 @@ const crudo = {
   por_canal: [{ nombre: "=HYPERLINK(1)", clientes_nuevos: 3, ventas: 2, ingresos: 2620 }],
   clientes: { nuevos: 3, compradores: 2, recurrentes: 0 },
   embudo: { creados: 4, consultado: 1, apartado: 0, comprado: 1, entregado: 2, cancelado: 0 },
-  pendiente: { en_curso: 2, por_cobrar: 650, anticipos: 650, invertido: 690 },
+  pendiente: { en_curso: 2, por_cobrar: 650, anticipos: 650, invertido: 690, fiado: 900, deudores: 1 },
 };
 
 describe("traducción del reporte", () => {
@@ -111,7 +111,7 @@ describe("traducción del reporte", () => {
     expect(r.resumen).toEqual({ ventas: 2, ingresos: 2620, costo: 1380, margen: 1240, descuentos: 130, costoEstimado: 1 });
     expect(r.topPerfumes[0]).toEqual({ perfumeId: 5, marca: "Lattafa", nombre: 'Asad, "Bourbon"', ventas: 2, ingresos: 2620, margen: 1240 });
     expect(r.porCiudad[0]!.margen).toBeNull();
-    expect(r.pendiente).toEqual({ enCurso: 2, porCobrar: 650, anticipos: 650, invertido: 690 });
+    expect(r.pendiente).toEqual({ enCurso: 2, porCobrar: 650, anticipos: 650, invertido: 690, fiado: 900, deudores: 1 });
   });
   test("tolera secciones vacías", () => {
     const r = aReporte({ desde: "2026-10-01", hasta: "2026-10-26" });

@@ -252,7 +252,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
               ? null
               : h("button", { type: "button", clase: c.activo ? "boton boton-peligro" : "boton boton-fantasma", al: { click: () => void cambiarActivo() } }, c.activo ? "Dar de baja" : "Reactivar"),
             sePuedeBorrar ? h("button", { type: "button", clase: "boton boton-peligro", al: { click: () => void borrar() } }, "Borrar para siempre") : null,
-            c.activo ? h("a", { clase: "boton boton-primario", href: `#/pedidos/nuevo?cliente=${c.id}` }, "+ Pedido para este cliente") : null,
+            c.activo ? h("a", { clase: "boton boton-primario", href: `#/venta?cliente=${c.id}` }, "+ Venta para este cliente") : null,
           )
         : null,
     ),

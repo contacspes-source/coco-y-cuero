@@ -1,12 +1,12 @@
 /** Pedidos: lista por estado, ficha con historial y alta manual. */
-import type { EstadoPedido, FormaPago, NuevoPedido, PagoInicial, PedidoAdmin } from "../../../compartido/tipos";
+import type { EstadoPedido, FormaPago, PedidoAdmin } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
   ESTADOS,
   advertenciaAlAvanzar,
-  anticipoSugerido,
   enlaceWhatsApp,
   esActivo,
+  esFiado,
   filtrarPedidos,
   mensajeParaCliente,
   resumirPedidos,
@@ -17,10 +17,8 @@ import {
   FORMAS_PAGO,
   descuentoBienvenida,
   esPrimeraCompra,
-  pagoInicialDe,
-  precioFinalDe,
 } from "../../negocio/ventas";
-import { estado, recargar, recargarVentas, servicios } from "../estado";
+import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
 
@@ -97,13 +95,13 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
         h("a", { clase: "renglon-titulo", href: `#/pedidos/${p.id}` }, `${nombrePerfume(p)}${p.ml ? ` · ${p.ml} ml` : ""}`),
         h("p", { clase: "renglon-detalle" }, `#${p.numeroCliente ?? "—"} ${p.clienteNombre ?? "Cliente"}${p.ciudadEntrega ? ` · ${p.ciudadEntrega}` : ""}`),
       ),
-      h("div", { clase: "renglon-etiquetas" }, chipEstado(p.estado)),
+      h("div", { clase: "renglon-etiquetas" }, chipEstado(p.estado), esFiado(p) ? h("span", { clase: "chip-estado e-fiado" }, "Fiado") : null),
       h(
         "dl",
         { clase: "renglon-cifras" },
         h("div", null, h("dt", null, "Precio"), h("dd", { clase: "precio" }, fmtPesos(p.precioPactado))),
         h("div", null, h("dt", null, "Pagado"), h("dd", null, fmtPesos(p.anticipo))),
-        h("div", null, h("dt", null, "Saldo"), h("dd", { clase: p.saldo > 0 && esActivo(p.estado) ? "saldo" : undefined }, fmtPesos(p.saldo))),
+        h("div", null, h("dt", null, "Saldo"), h("dd", { clase: p.saldo > 0 && p.estado !== "cancelado" ? "saldo" : undefined }, fmtPesos(p.saldo))),
       ),
       h(
         "div",
@@ -162,6 +160,17 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
       tarjeta("Por entregar", String(r.comprados), "ya los tienes", "comprado"),
       tarjeta("Por cobrar", fmtPesos(r.porCobrar), `${fmtPesos(r.anticiposEnCurso)} en anticipos`),
     );
+    if (r.fiado > 0) {
+      resumen.append(
+        h(
+          "a",
+          { clase: "tarjeta-resumen alerta tarjeta-fiado", href: "#/deudores" },
+          h("p", { clase: "tarjeta-titulo" }, "Te deben (fiado)"),
+          h("p", { clase: "tarjeta-valor" }, fmtPesos(r.fiado)),
+          h("p", { clase: "tarjeta-nota" }, `${r.deudores} ${r.deudores === 1 ? "persona" : "personas"} · ver quién →`),
+        ),
+      );
+    }
     const opciones: [VistaPedidos, string][] = [
       ["activos", `En curso (${r.solicitados + r.apartados + r.comprados})`],
       ["consultado", "Solicitados"],
@@ -191,7 +200,7 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
       "header",
       { clase: "vista-cabecera" },
       h("div", null, h("p", { clase: "rotulo" }, "Ventas"), h("h1", null, "Pedidos")),
-      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-primario", href: "#/pedidos/nuevo" }, "+ Registrar pedido")),
+      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-fantasma", href: "#/pedidos/nuevo" }, "+ Pedido"), h("a", { clase: "boton boton-primario", href: "#/venta" }, "+ Venta")),
     ),
     resumen,
     pestanas,
@@ -205,7 +214,7 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
 
 // ------------------------------------------------------------ piezas
 /** Descuento: ninguno, 10 % de bienvenida u otra cantidad. */
-function controlDescuento(opciones: { lista: () => number; inicial: number; primeraCompra: boolean; desactivado?: boolean; alCambiar: () => void }) {
+export function controlDescuento(opciones: { lista: () => number; inicial: number; primeraCompra: boolean; desactivado?: boolean; alCambiar: () => void }) {
   const { lista, inicial, primeraCompra, desactivado, alCambiar } = opciones;
   const modoInicial = inicial <= 0 ? "ninguno" : inicial === descuentoBienvenida(lista()) ? "bienvenida" : "otro";
   const monto = h("input", { type: "number", min: 0, step: 10, value: modoInicial === "otro" ? inicial : "", placeholder: "Pesos", disabled: desactivado, "aria-label": "Descuento en pesos" });
@@ -234,7 +243,7 @@ function controlDescuento(opciones: { lista: () => number; inicial: number; prim
   return { elemento, valor };
 }
 
-function selectorForma(valor: FormaPago | "" = ""): HTMLSelectElement {
+export function selectorForma(valor: FormaPago | "" = ""): HTMLSelectElement {
   return selector(
     [{ valor: "", texto: "¿Cómo te pagó?" }, ...(Object.entries(FORMAS_PAGO) as [FormaPago, string][]).map(([v, t]) => ({ valor: v, texto: t }))],
     valor,
@@ -567,173 +576,3 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
   );
 }
 
-// ------------------------------------------------------------ alta
-const OPCIONES_PAGO: { valor: PagoInicial; titulo: string; ayuda: string }[] = [
-  { valor: "nada", titulo: "Aún no paga", ayuda: "Queda como Solicitado." },
-  { valor: "anticipo", titulo: "Dejó anticipo", ayuda: "Queda Apartado; el resto se cobra al entregar." },
-  { valor: "completo", titulo: "Pagó completo", ayuda: "Queda Apartado y pagado; falta comprarlo o entregarlo." },
-  { valor: "venta-directa", titulo: "Venta en el momento", ayuda: "Se lo entregaste y te pagó: queda Entregado." },
-];
-
-export function vistaNuevoPedido(clienteInicial: number | null, navegar: (r: string) => void, alSesionVencida: () => void): HTMLElement {
-  let clienteId = clienteInicial;
-  let presentacionId: number | null = null;
-
-  const lista = h("input", { type: "number", min: 0, step: 10 });
-  const precioFinal = h("strong", null, "—");
-  const anticipo = h("input", { type: "number", min: 0, step: 10 });
-  const ayudaAnticipo = h("p", { clase: "campo-ayuda" });
-  const forma = selectorForma();
-  const ciudad = h("input", { maxlength: 60, value: estado.clientes.find((x) => x.id === clienteInicial)?.ciudad ?? "" });
-  const notas = h("textarea", { rows: 2, maxlength: 500 });
-  const notaInterna = h("textarea", { rows: 2, maxlength: 1000 });
-  const boton = h("button", { clase: "boton boton-primario", type: "submit" }, "Registrar pedido");
-  const resumenCobro = h("p", { clase: "resumen-cobro", "aria-live": "polite" });
-
-  let pagoInicial: PagoInicial = "nada";
-  const radios = OPCIONES_PAGO.map((o) =>
-    h(
-      "label",
-      { clase: "opcion-pago" },
-      h("input", {
-        type: "radio",
-        name: "pago-inicial",
-        value: o.valor,
-        checked: o.valor === "nada",
-        al: { change: () => { pagoInicial = o.valor; refrescar(); } },
-      }),
-      h("span", { clase: "opcion-pago-titulo" }, o.titulo),
-      h("span", { clase: "opcion-pago-ayuda" }, o.ayuda),
-    ),
-  );
-  const filaAnticipo = h("div", { clase: "campo", dataset: { campo: "anticipo" } }, h("label", null, "¿Cuánto dejó?"), anticipo, ayudaAnticipo, h("p", { clase: "campo-error", role: "alert" }));
-  const filaForma = campo("Forma de pago", forma, { nombre: "forma" });
-
-  // el descuento se arma cada vez que cambia el cliente (para saber si es su primera compra)
-  const cajaDescuento = h("div", { clase: "campo", dataset: { campo: "descuento" } });
-  let descuento = controlDescuento({ lista: () => Number(lista.value) || 0, inicial: 0, primeraCompra: false, alCambiar: () => refrescar() });
-  const armarDescuento = () => {
-    const primera = esPrimeraCompra(clienteId, estado.pedidos);
-    descuento = controlDescuento({
-      lista: () => Number(lista.value) || 0,
-      inicial: primera && Number(lista.value) > 0 ? descuentoBienvenida(Number(lista.value)) : 0,
-      primeraCompra: primera,
-      alCambiar: () => refrescar(),
-    });
-    vaciar(cajaDescuento, h("label", null, "Descuento"), descuento.elemento, h("p", { clase: "campo-error", role: "alert" }));
-  };
-
-  const datos = (): NuevoPedido => ({
-    clienteId,
-    presentacionId,
-    precioLista: lista.value === "" ? Number.NaN : Number(lista.value),
-    descuento: descuento.valor(),
-    pagoInicial,
-    anticipo: anticipo.value === "" ? Number.NaN : Number(anticipo.value),
-    formaPago: (forma.value || null) as FormaPago | null,
-    ciudadEntrega: ciudad.value,
-    notas: notas.value,
-    notaInterna: notaInterna.value,
-  });
-
-  function refrescar() {
-    const d = datos();
-    const final = precioFinalDe(d);
-    precioFinal.textContent = Number.isFinite(final) && final > 0 ? fmtPesos(final) : "—";
-    filaAnticipo.hidden = pagoInicial !== "anticipo";
-    filaForma.hidden = pagoInicial === "nada";
-    ayudaAnticipo.textContent = final > 0 ? `Sugerido: ${fmtPesos(anticipoSugerido(final))}` : "";
-    const cobro = Number.isFinite(final) && final > 0 ? pagoInicialDe(d) : 0;
-    resumenCobro.textContent =
-      !(final > 0) ? "" :
-      pagoInicial === "nada" ? `Total ${fmtPesos(final)}. No se registra ningún pago.` :
-      pagoInicial === "anticipo" ? (cobro > 0 ? `Se registra un pago de ${fmtPesos(cobro)}; quedan ${fmtPesos(Math.max(0, final - cobro))} por cobrar.` : "") :
-      `Se registra un pago de ${fmtPesos(final)}; no queda nada por cobrar.`;
-    boton.textContent = pagoInicial === "venta-directa" ? "Registrar venta" : "Registrar pedido";
-  }
-
-  const cliente = selector(
-    [
-      { valor: "", texto: "Elige un cliente…" },
-      ...[...estado.clientes]
-        .filter((c) => c.activo)
-        .sort((a, b) => a.nombre.localeCompare(b.nombre))
-        .map((c) => ({ valor: String(c.id), texto: `${c.nombre} · #${c.numeroCliente}${c.telefono ? ` · ${c.telefono}` : ""}` })),
-    ],
-    clienteInicial ? String(clienteInicial) : "",
-    (v) => {
-      clienteId = v ? Number(v) : null;
-      const c = estado.clientes.find((x) => x.id === clienteId);
-      if (c?.ciudad && !ciudad.value) ciudad.value = c.ciudad;
-      armarDescuento();
-      refrescar();
-    },
-  );
-
-  const opcionesPerfume = [...estado.perfumes]
-    .filter((p) => p.publicado)
-    .sort((a, b) => `${a.marca} ${a.nombre}`.localeCompare(`${b.marca} ${b.nombre}`))
-    .flatMap((p) => p.presentaciones.map((pr) => ({ valor: String(pr.id), texto: `${p.marca} ${p.nombre} · ${pr.ml} ml · ${fmtPesos(pr.precioVenta)}`, precio: pr.precioVenta })));
-  const presentacion = selector([{ valor: "", texto: "Elige perfume y tamaño…" }, ...opcionesPerfume], "", (v) => {
-    presentacionId = v ? Number(v) : null;
-    const o = opcionesPerfume.find((x) => x.valor === v);
-    if (o) lista.value = String(o.precio);
-    armarDescuento();
-    refrescar();
-  });
-  lista.addEventListener("input", () => { armarDescuento(); refrescar(); });
-  anticipo.addEventListener("input", refrescar);
-
-  const form: HTMLFormElement = h(
-    "form",
-    {
-      clase: "vista formulario",
-      novalidate: true,
-      al: {
-        submit: async (e) => {
-          e.preventDefault();
-          marcarErrores(form, []);
-          try {
-            const id = await conBotonOcupado(boton, "Guardando…", async () => {
-              const id = await servicios.ventas.crearPedido(datos());
-              await recargarVentas();
-              return id;
-            });
-            avisar(pagoInicial === "venta-directa" ? `Venta #${id} registrada.` : `Pedido #${id} registrado.`, "exito");
-            navegar(`#/pedidos/${id}`);
-          } catch (err) {
-            if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
-            else avisar(mensajeDe(err), "error");
-            if (esDeSesion(err)) alSesionVencida();
-          }
-        },
-      },
-    },
-    h("header", { clase: "vista-cabecera" }, h("div", null, h("a", { clase: "volver", href: "#/pedidos" }, "← Pedidos"), h("h1", null, "Registrar pedido"))),
-    h(
-      "section",
-      { clase: "panel panel-angosto" },
-      h("p", { clase: "panel-ayuda" }, "Para pedidos que llegan por WhatsApp, Instagram o en persona. Los que se apartan en la página llegan solos."),
-      campo("Cliente", cliente, { nombre: "cliente", ayuda: "¿No está? Dalo de alta primero en Clientes." }),
-      campo("Perfume y tamaño", presentacion, { nombre: "presentacion" }),
-      h(
-        "div",
-        { clase: "campos-3" },
-        campo("Precio de lista", lista, { nombre: "precio" }),
-        cajaDescuento,
-        h("div", { clase: "campo campo-saldo" }, h("label", null, "Precio final"), precioFinal),
-      ),
-      h("fieldset", { clase: "opciones-pago", dataset: { campo: "pago" } }, h("legend", null, "¿Cómo va el pago?"), ...radios),
-      h("div", { clase: "campos-2" }, filaAnticipo, filaForma),
-      resumenCobro,
-      campo("Ciudad de entrega", ciudad),
-      campo("Notas del cliente", notas, { ayuda: "El cliente las ve en su cuenta." }),
-      campo("Nota interna", notaInterna, { ayuda: "Privada." }),
-    ),
-    h("div", { clase: "barra-guardar" }, h("a", { clase: "boton boton-fantasma", href: "#/pedidos" }, "Cancelar"), boton),
-  );
-  armarDescuento();
-  refrescar();
-  if (estado.perfumes.length === 0) void recargar();
-  return form;
-}

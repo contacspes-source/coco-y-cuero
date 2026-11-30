@@ -740,3 +740,146 @@ form.panel .campos-3 { margin-top: 0; }
 }
 
 .etiqueta-aviso { background: var(--justo-fondo); color: var(--justo); }
+
+/* ---------------------------------------------------------- venta rápida */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.boton-venta { justify-content: center; font-size: 15px; padding: 11px 16px; }
+.vista-venta .venta-paso { margin-bottom: 14px; }
+.venta-paso-titulo { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+.venta-num {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--cuero); color: var(--crema); font-family: var(--util); font-size: 13px; font-weight: 500;
+}
+.venta-precio .campos-3 { margin-top: 0; }
+.venta-ganancia { margin: 8px 0 0; font-size: 13.5px; color: var(--sano); }
+.venta-ganancia.perdida { color: var(--bajo); font-weight: 500; }
+.venta-ganancia:empty { display: none; }
+.venta-busca-cliente { display: flex; gap: 8px; align-items: flex-start; }
+.venta-busca-cliente .autocompletar { flex: 1 1 auto; }
+.venta-sin-datos { flex: none; height: 44px; }
+.venta-sin-datos[hidden] { display: none; }
+.venta-etiqueta { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cuero); font-weight: 500; }
+.venta-cliente-nuevo { padding: 14px; border: 1px dashed var(--caramelo); border-radius: var(--radio-chico); background: #fbf4ec; }
+.venta-cliente-nuevo .campos-2 { margin-top: 0; }
+.venta-mostrador, .autocompletar-elegido {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--cuero); border-radius: var(--radio-chico); background: #fbf4ec;
+}
+.venta-mostrador > span:first-child { display: flex; flex-direction: column; flex: 1; }
+.venta-mostrador[hidden], .autocompletar-elegido[hidden], .venta-cliente-nuevo[hidden], .venta-precio[hidden] { display: none; }
+.venta-mas { margin-top: 6px; }
+.venta-mas summary { cursor: pointer; color: var(--cuero); font-size: 14px; padding: 6px 0; }
+.venta-mas[open] summary { margin-bottom: 10px; }
+.venta-mas .campo + .campo { margin-top: 12px; }
+.venta-barra-total { margin: 0 8px; font-family: var(--display); font-size: 26px; font-variant-numeric: tabular-nums; }
+.chips-forma { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-forma {
+  min-height: 40px; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--linea-fuerte); background: var(--papel); color: var(--tinta); font: inherit; font-size: 14px;
+}
+.chip-forma:hover { border-color: var(--caramelo); }
+.chip-forma.elegida { background: var(--cuero); border-color: var(--cuero); color: var(--crema); }
+.opcion-pago:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.campo[hidden] { display: none; }
+
+/* buscador con resultados en vivo (presentacion/buscador.ts) */
+.autocompletar { position: relative; }
+.autocompletar-entrada { width: 100%; min-height: 46px; font-size: 16px !important; } /* 16px: iPhone no hace zoom */
+.autocompletar-entrada[hidden] { display: none; }
+.autocompletar-lista {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30;
+  list-style: none; margin: 0; padding: 4px; max-height: min(380px, 55vh); overflow-y: auto;
+  background: var(--papel); border: 1px solid var(--linea-fuerte); border-radius: var(--radio-chico); box-shadow: 0 12px 32px rgba(46, 31, 22, 0.14);
+}
+.autocompletar-lista[hidden] { display: none; }
+.ac-opcion { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; cursor: pointer; min-height: 48px; }
+.ac-opcion.activa, .ac-opcion:hover { background: var(--crema); }
+.ac-opcion.tenue .ac-titulo { color: var(--tinta-suave); }
+.ac-extra { border-top: 1px solid var(--linea); margin-top: 2px; color: var(--cuero); }
+.ac-mas { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; background: var(--arena); font-size: 18px; flex: none; }
+.ac-textos { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ac-titulo { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-detalle { font-size: 12.5px; color: var(--tinta-tenue); }
+.ac-vacio { padding: 12px; font-size: 13.5px; color: var(--tinta-tenue); }
+.ac-foto { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; background: #fff; flex: none; font-size: 0; }
+
+@media (max-width: 900px) {
+  .barra-lateral .boton-venta { order: 2; margin-left: auto; padding: 8px 14px; font-size: 14px; }
+  .barra-lateral .usuario { order: 2; margin-left: 12px; }
+}
+@media (max-width: 680px) {
+  .venta-busca-cliente { flex-direction: column; align-items: stretch; }
+  .venta-sin-datos { height: 40px; }
+  .vista-venta .vista-acciones { display: flex; }
+  .venta-barra-total { font-size: 22px; margin: 0 auto 0 0; }
+  .vista-venta .barra-guardar .boton-fantasma { display: none; }
+}
+
+/* ---------------------------------------------------------- fiados / me deben */
+.vista-venta .opciones-pago { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.chip-estado.e-fiado { background: var(--bajo-fondo); color: var(--bajo); margin-left: 6px; }
+a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
+.tarjetas-resumen.tarjetas-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+.deudor {
+  background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.deudor-viejo { border-left: 4px solid var(--bajo); }
+.deudor-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.deudor-quien { min-width: 0; }
+.deudor-quien .renglon-detalle { margin: 4px 0 0; }
+.deudor-debe { margin: 0; display: flex; flex-direction: column; align-items: flex-end; font-family: var(--display); font-size: 30px; line-height: 1; color: var(--bajo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deudor-debe span { font-family: var(--util); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); margin-bottom: 4px; }
+.deudor-pedidos { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linea); }
+.deudor-pedidos li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linea); font-size: 14px; }
+.deudor-pedidos a { color: var(--tinta); text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+.deudor-pedidos a:hover { color: var(--cuero); }
+.deudor-pedidos span { color: var(--tinta-suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deudor-acciones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.boton-con-icono { display: inline-flex; align-items: center; gap: 6px; }
+.boton-con-icono svg { width: 16px; height: 16px; fill: currentColor; }
+.deudor-abono { padding-top: 12px; border-top: 1px dashed var(--linea-fuerte); }
+.deudor-abono .campos-3 { margin-top: 0; }
+.deudor-abono-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 680px) {
+  .deudor { padding: 14px; }
+  .deudor-debe { font-size: 24px; }
+  .deudor-acciones .boton { flex: 1; justify-content: center; }
+  .deudor-abono-pie .boton { flex: 1; }
+}
+
+/* ---------------------------------------------------------- precios y costos (uno por uno) */
+.vista-precios-costos > .panel-ayuda { margin: -12px 0 16px; max-width: 760px; }
+.pc-lista { display: flex; flex-direction: column; gap: 6px; }
+.pc-renglon {
+  display: grid; grid-template-columns: 48px minmax(0, 1.6fr) 120px 120px 150px; align-items: center; gap: 6px 14px;
+  padding: 10px 14px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-chico);
+}
+.pc-renglon.editado { border-color: var(--caramelo); background: #fdf8f1; box-shadow: inset 3px 0 0 var(--cuero); }
+.pc-renglon.con-error { border-color: var(--bajo); box-shadow: inset 3px 0 0 var(--bajo); }
+.pc-foto { width: 48px; height: 48px; }
+.pc-nombre { min-width: 0; }
+.pc-nombre .renglon-titulo { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-nombre .renglon-detalle { margin: 2px 0 0; }
+.pc-campo { display: flex; flex-direction: column; gap: 3px; }
+.pc-campo span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta-tenue); }
+.pc-campo input { width: 100%; font-size: 16px; padding: 8px 10px; font-variant-numeric: tabular-nums; }
+.pc-campo input.invalido { border-color: var(--bajo); background: #fff8f5; }
+.pc-ganancia { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; }
+.pc-ganancia-pesos { font-size: 15px; }
+.pc-error { grid-column: 2 / -1; margin: 0; font-size: 12.5px; color: var(--bajo); }
+.pc-error:empty { display: none; }
+.pc-mas { align-self: center; margin-top: 8px; }
+.barra-guardar[hidden] { display: none; }
+@media (max-width: 680px) {
+  .pc-renglon { grid-template-columns: 44px repeat(3, minmax(0, 1fr)); grid-template-areas: "foto nombre nombre nombre" "costo costo precio precio" "gan gan gan gan"; padding: 10px 12px; }
+  .pc-foto { grid-area: foto; width: 44px; height: 44px; }
+  .pc-nombre { grid-area: nombre; }
+  .pc-renglon .pc-campo:nth-of-type(1) { grid-area: costo; }
+  .pc-renglon .pc-campo:nth-of-type(2) { grid-area: precio; }
+  .pc-ganancia { grid-area: gan; justify-content: space-between; }
+  .pc-ganancia::before { content: "Ganancia"; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta-tenue); margin-right: auto; }
+  .pc-error { grid-column: 1 / -1; }
+}
+.vista-precios-costos .barra-guardar-estado { margin: 0 8px 0 0; }
+@media (max-width: 680px) { .vista-precios-costos .vista-cabecera .vista-acciones { display: flex; } }

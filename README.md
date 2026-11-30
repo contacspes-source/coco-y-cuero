@@ -50,7 +50,7 @@ Requiere Node.js 22 o más nuevo.
 npm install          # una sola vez
 npm run dev          # sitio en http://localhost:5174/
 npm run dev:panel    # panel en http://localhost:5173/panel/
-npm test             # 324 pruebas
+npm test             # 393 pruebas
 npm run build        # revisa tipos, corre pruebas, compila y arma dist/
 ```
 
@@ -61,9 +61,13 @@ Fusiona un PR a `main` (con la regla de GitHub activa ya no se puede hacer `git 
 ## Calidad
 
 - **TypeScript estricto**: errores de tipos frenan la compilación.
-- **324 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
+- **393 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
 - **74 pruebas de seguridad en la base** (`supabase/pruebas/seguridad.sql`).
 - **GitHub Actions** corre todo en cada push; si algo falla, el commit sale en rojo.
+
+## Precios y costos (Panel → Precios)
+
+Una tabla con buscador: escribes lo que te cuesta cada perfume y en cuánto lo vendes, y la ganancia (en pesos y en %) se calcula al momento. Filtros "Sin costo", "Ganancia baja" y "Con cambios". Puedes editar varios y guardar juntos; si uno falla, los demás sí se guardan y el que falló queda marcado en rojo con el motivo. Cada costo nuevo queda en el historial de costos. El ajuste por porcentaje a muchos perfumes sigue en "Ajuste masivo (%)".
 
 ## Agregar o cambiar perfumes
 
@@ -97,6 +101,8 @@ Tú lo registras en el panel ─┘        (anticipo)   (ya lo tienes)  (saldo c
                                   └──────────── Cancelado ─────────┘
 ```
 
+- **＋ Venta** (botón siempre visible, también en el teléfono): registra una venta en 3 pasos. Escribes unas letras para buscar el perfume y el cliente; si el cliente no existe se crea ahí mismo con su nombre, o eliges "Sin datos (mostrador)" si no quieres pedir datos (esa venta debe quedar pagada). Muestra el costo y la ganancia de la venta.
+- **Fiados** ("Se lo llevó y me debe" al registrar la venta, con o sin algo a cuenta): la venta queda Entregada con saldo. **Panel → Me deben** muestra quién te debe, cuánto, desde cuándo y su último abono; ahí registras abonos (se aplican primero a lo más viejo) y le mandas un recordatorio por WhatsApp ya redactado. La ganancia cuenta el día que se lo llevó; lo que falta cobrar aparece en Reportes → Hoy como "Te deben".
 - **Panel → Pedidos**: lo pendiente arriba (por confirmar, por comprar, por entregar, por cobrar). Cada pedido trae un mensaje de WhatsApp ya redactado según su estado.
 - **Panel → Clientes**: número de cliente, cómo te conocieron (útil para saber qué anuncio funciona), pedidos y total comprado.
 - **Mi cuenta (sitio)**: el cliente ve su número, sus pedidos con fechas y puede cancelar una solicitud mientras no la hayas apartado.

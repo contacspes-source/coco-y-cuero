@@ -453,6 +453,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
         h("div", null, h("dt", null, "Anticipos recibidos"), h("dd", null, fmtPesos(r.pendiente.anticipos))),
         h("div", null, h("dt", null, "Por cobrar al entregar"), h("dd", null, fmtPesos(r.pendiente.porCobrar))),
         h("div", null, h("dt", null, "Invertido en mercancía"), h("dd", null, fmtPesos(r.pendiente.invertido))),
+        h("div", null, h("dt", null, `Te deben (fiado${r.pendiente.deudores ? `, ${r.pendiente.deudores} ${r.pendiente.deudores === 1 ? "persona" : "personas"}` : ""})`), h("dd", null, fmtPesos(r.pendiente.fiado))),
       ),
       h("a", { clase: "enlace", href: "#/pedidos" }, "Ir a pedidos →"),
     );

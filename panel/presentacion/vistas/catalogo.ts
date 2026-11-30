@@ -380,7 +380,7 @@ export function vistaCatalogo(alSesionVencida: () => void): HTMLElement {
         "div",
         { clase: "vista-acciones" },
         botonFotos,
-        h("a", { clase: "boton boton-fantasma", href: "#/precios" }, "Ajustar precios"),
+        h("a", { clase: "boton boton-fantasma", href: "#/precios" }, "Precios y costos"),
         h("a", { clase: "boton boton-primario", href: "#/perfume/nuevo" }, "+ Nuevo perfume"),
       ),
     ),
