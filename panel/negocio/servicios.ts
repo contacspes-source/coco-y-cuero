@@ -83,6 +83,24 @@ export class ServicioCatalogo {
     return { ajustadas, fallidas };
   }
 
+  /**
+   * Guarda los precios y costos editados en la tabla, un perfume a la vez.
+   * Uno que falle no detiene a los demás; se regresan los que fallaron.
+   */
+  async guardarPreciosYCostos(editados: PerfumeEditable[]): Promise<{ guardados: number; fallidos: { perfumeId: number; nombre: string; error: unknown }[] }> {
+    let guardados = 0;
+    const fallidos: { perfumeId: number; nombre: string; error: unknown }[] = [];
+    for (const p of editados) {
+      try {
+        await this.guardar(p);
+        guardados++;
+      } catch (error) {
+        fallidos.push({ perfumeId: p.id ?? 0, nombre: `${p.marca} ${p.nombre}`, error });
+      }
+    }
+    return { guardados, fallidos };
+  }
+
   /** Aplica solo los renglones que cambian. Todos o ninguno. */
   async aplicarAjuste(renglones: RenglonDeAjuste[]): Promise<number> {
     const cambios = cambiosDe(renglones);

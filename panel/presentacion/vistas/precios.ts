@@ -122,7 +122,7 @@ export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, h("a", { clase: "volver", href: "#/" }, "← Catálogo"), h("h1", null, "Ajustar precios")),
+      h("div", null, h("a", { clase: "volver", href: "#/precios" }, "← Precios y costos"), h("h1", null, "Ajuste masivo de precios")),
     ),
     h(
       "div",

@@ -11,6 +11,7 @@ import { vistaLogin, vistaNuevaContrasena } from "./vistas/acceso";
 import { vistaCatalogo } from "./vistas/catalogo";
 import { vistaFormulario } from "./vistas/formulario";
 import { vistaPrecios } from "./vistas/precios";
+import { vistaPreciosCostos } from "./vistas/precios-costos";
 import { vistaCliente, vistaClientes } from "./vistas/clientes";
 import { vistaPedido, vistaPedidos } from "./vistas/pedidos";
 import { vistaVenta } from "./vistas/venta";
@@ -169,8 +170,11 @@ function pintarRuta(ruta: string) {
     vista = vistaReportes(sesionVencida);
     titulo = "Reportes";
   } else if (ruta === "#/precios") {
+    vista = vistaPreciosCostos(sesionVencida);
+    titulo = "Precios y costos";
+  } else if (ruta === "#/precios/masivo") {
     vista = vistaPrecios(sesionVencida);
-    titulo = "Precios";
+    titulo = "Ajuste masivo de precios";
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
     titulo = "Me deben";
