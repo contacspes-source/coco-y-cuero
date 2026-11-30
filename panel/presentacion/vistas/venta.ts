@@ -21,6 +21,8 @@ import {
   type PresentacionElegible,
 } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
+import { editar, leerNumero, perfumesEditados, renglonesDePrecio, validarPrecioCosto } from "../../negocio/precios-costos";
+import { ganancia as gananciaDe } from "../../negocio/precios";
 import {
   FORMAS_PAGO,
   PAGOS_SIN_DATOS,
@@ -85,6 +87,105 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     ganancia,
   );
 
+  // ---- editar el costo y el precio del catálogo sin salir de la venta
+  const catCosto = h("input", { type: "text", inputmode: "decimal", placeholder: "—", autocomplete: "off" });
+  const catPrecio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off" });
+  const catGanancia = h("p", { clase: "venta-ganancia" });
+  const catError = h("p", { clase: "campo-error", role: "alert" });
+  const catGuardar = h("button", { type: "button", clase: "boton boton-primario boton-chico", al: { click: () => void guardarCatalogo() } }, "Guardar en catálogo");
+  const cajaCatalogo = h(
+    "div",
+    { clase: "venta-catalogo", hidden: true },
+    h("p", { clase: "venta-etiqueta" }, "Precio y costo en el catálogo"),
+    h(
+      "div",
+      { clase: "campos-2" },
+      campo("Lo que te cuesta", catCosto, { nombre: "cat-costo" }),
+      campo("Precio de venta (página)", catPrecio, { nombre: "cat-precio" }),
+    ),
+    catGanancia,
+    catError,
+    h(
+      "div",
+      { clase: "venta-catalogo-pie" },
+      h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cajaCatalogo.hidden = true; abrirCatalogo.hidden = false; } } }, "Cancelar"),
+      catGuardar,
+    ),
+  );
+  const abrirCatalogo = h(
+    "button",
+    {
+      type: "button",
+      clase: "enlace venta-catalogo-abrir",
+      al: {
+        click: () => {
+          if (!presentacion) return;
+          catCosto.value = presentacion.costo === null ? "" : String(presentacion.costo);
+          catPrecio.value = String(presentacion.precio);
+          cajaCatalogo.hidden = false;
+          abrirCatalogo.hidden = true;
+          refrescarCatalogo();
+          catCosto.focus();
+        },
+      },
+    },
+    "Cambiar costo o precio de venta",
+  );
+  detallePrecio.append(abrirCatalogo, cajaCatalogo);
+
+  function refrescarCatalogo() {
+    const p = leerNumero(catPrecio.value);
+    const c = leerNumero(catCosto.value);
+    const problemas = validarPrecioCosto(p, c);
+    catPrecio.classList.toggle("invalido", problemas.some((x) => x.campo === "precio"));
+    catCosto.classList.toggle("invalido", problemas.some((x) => x.campo === "costo"));
+    catError.textContent = problemas.map((x) => x.mensaje).join(" ");
+    const g = p !== null && Number.isFinite(p) && p > 0 && c !== null && Number.isFinite(c) ? gananciaDe(p, c) : null;
+    catGanancia.className = `venta-ganancia${g !== null && g < 0 ? " perdida" : ""}`;
+    catGanancia.textContent = g === null || p === null ? "" : `Ganancia vendiéndolo a ${fmtPesos(p)}: ${fmtPesos(g)} (${fmtPorcentaje(g / p)})`;
+    catGuardar.disabled = problemas.length > 0;
+  }
+  catCosto.addEventListener("input", refrescarCatalogo);
+  catPrecio.addEventListener("input", refrescarCatalogo);
+
+  async function guardarCatalogo() {
+    if (!presentacion) return;
+    const id = presentacion.presentacionId;
+    const renglon = renglonesDePrecio(estado.perfumes).find((r) => r.presentacionId === id);
+    if (!renglon) return;
+    const p = leerNumero(catPrecio.value);
+    const c = leerNumero(catCosto.value);
+    if (validarPrecioCosto(p, c).length || p === null) return refrescarCatalogo();
+    const editados = perfumesEditados(estado.perfumes, editar(new Map(), renglon, p, c));
+    if (!editados.length) {
+      cajaCatalogo.hidden = true;
+      abrirCatalogo.hidden = false;
+      return;
+    }
+    try {
+      const r = await conBotonOcupado(catGuardar, "Guardando…", async () => {
+        const r = await servicios.catalogo.guardarPreciosYCostos(editados);
+        if (r.guardados) await recargar();
+        return r;
+      });
+      if (r.fallidos.length) {
+        const err = r.fallidos[0]!.error;
+        catError.textContent = mensajeDe(err);
+        if (esDeSesion(err)) alSesionVencida();
+        return;
+      }
+      avisar("Precio y costo guardados en el catálogo.", "exito");
+      cajaCatalogo.hidden = true;
+      abrirCatalogo.hidden = false;
+      // vuelve a elegir el perfume con los datos nuevos (precio y costo al día)
+      const nueva = opcionesDePerfume(estado.perfumes).find((o) => o.dato.presentacionId === id);
+      if (nueva) buscaPerfume.elegir(nueva);
+    } catch (e) {
+      catError.textContent = mensajeDe(e);
+      if (esDeSesion(e)) alSesionVencida();
+    }
+  }
+
   const buscaPerfume = crearBuscador<PresentacionElegible>({
     placeholder: "Escribe marca o nombre: khamrah, 212, sauvage…",
     fuente: () => opcionesDePerfume(estado.perfumes),
@@ -93,6 +194,8 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     alElegir: (o) => {
       presentacion = o?.dato ?? null;
       if (presentacion) lista.value = String(presentacion.precio);
+      cajaCatalogo.hidden = true;
+      abrirCatalogo.hidden = false;
       detallePrecio.hidden = !presentacion;
       armarDescuento();
       refrescar();
