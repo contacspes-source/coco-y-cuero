@@ -11,12 +11,14 @@ import type {
   EstadoPedido,
   FormaPago,
   NuevoPedido,
+  PagoInicial,
   PedidoAdmin,
 } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
 import type { RepositorioVentas } from "../datos/contratos";
 import { RepositorioVentasSupabase } from "../datos/repositorio-ventas";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
+import { NOMBRE_MOSTRADOR } from "./busqueda";
 import { redondearADecenas } from "./precios";
 
 // ------------------------------------------------------------------
@@ -200,6 +202,34 @@ export function validarNuevoPedido(n: NuevoPedido): ProblemaDeCampo[] {
   return p;
 }
 
+// ------------------------------------------------------------------
+// Venta rápida: el cliente se elige, se crea ahí mismo o es "mostrador"
+// ------------------------------------------------------------------
+
+export type ClienteDeVenta =
+  | { tipo: "existente"; id: number | null }
+  | { tipo: "nuevo"; nombre: string; telefono: string }
+  /** id null si todavía no existe el cliente genérico: se crea al guardar */
+  | { tipo: "mostrador"; id: number | null };
+
+/** Con "mostrador" no hay a quién cobrarle después: debe quedar pagado. */
+export const PAGOS_SIN_DATOS: readonly PagoInicial[] = ["venta-directa", "completo"];
+
+export function validarVentaRapida(n: NuevoPedido, c: ClienteDeVenta): ProblemaDeCampo[] {
+  // el cliente se revisa aquí; el resto, con las reglas de siempre
+  const p = validarNuevoPedido({ ...n, clienteId: 1 });
+  if (c.tipo === "existente" && !c.id) p.unshift({ campo: "cliente", mensaje: "Busca al cliente, créalo o elige \"Sin datos\"." });
+  if (c.tipo === "nuevo") {
+    for (const x of validarCliente({ nombre: c.nombre, telefono: c.telefono, direccion: "", ciudad: "", canalId: null })) {
+      p.unshift({ campo: x.campo === "nombre" ? "cliente-nombre" : "cliente-telefono", mensaje: x.mensaje });
+    }
+  }
+  if (c.tipo === "mostrador" && !PAGOS_SIN_DATOS.includes(n.pagoInicial)) {
+    p.push({ campo: "pago", mensaje: "Sin datos del cliente no hay a quién cobrarle después: debe quedar pagado. Para dejar saldo, escribe su nombre." });
+  }
+  return p;
+}
+
 export function validarCambios(p: Pick<PedidoAdmin, "precioPactado" | "anticipo">, c: CambiosDePedido): ProblemaDeCampo[] {
   const r: ProblemaDeCampo[] = [];
   const precio = c.precioPactado ?? p.precioPactado;
@@ -298,6 +328,28 @@ export class ServicioVentas {
       ciudadEntrega: n.ciudadEntrega.trim(),
       notas: n.notas.trim(),
     });
+  }
+
+  /**
+   * Venta rápida en un paso: crea al cliente si hace falta (nuevo o el
+   * genérico de mostrador) y luego registra la venta. Todo se valida
+   * antes de guardar nada. Si el cliente se creó pero la venta falla,
+   * `alCrearCliente` avisa su id para no duplicarlo al reintentar.
+   */
+  async registrarVenta(n: NuevoPedido, c: ClienteDeVenta, alCrearCliente?: (id: number) => void): Promise<{ pedidoId: number; clienteId: number }> {
+    const problemas = validarVentaRapida(n, c);
+    if (problemas.length) throw new ErrorDeValidacion(problemas);
+    let clienteId = c.tipo === "nuevo" ? null : c.id;
+    if (!clienteId) {
+      clienteId = await this.guardarCliente(
+        c.tipo === "nuevo"
+          ? { nombre: c.nombre, telefono: c.telefono, direccion: "", ciudad: n.ciudadEntrega, canalId: null }
+          : { nombre: NOMBRE_MOSTRADOR, telefono: "", direccion: "", ciudad: "", canalId: null },
+      );
+      alCrearCliente?.(clienteId);
+    }
+    const pedidoId = await this.crearPedido({ ...n, clienteId });
+    return { pedidoId, clienteId };
   }
 
   async registrarPago(p: PedidoAdmin, monto: number, forma: FormaPago | null, nota = ""): Promise<void> {

@@ -12,7 +12,8 @@ import { vistaCatalogo } from "./vistas/catalogo";
 import { vistaFormulario } from "./vistas/formulario";
 import { vistaPrecios } from "./vistas/precios";
 import { vistaCliente, vistaClientes } from "./vistas/clientes";
-import { vistaNuevoPedido, vistaPedido, vistaPedidos } from "./vistas/pedidos";
+import { vistaPedido, vistaPedidos } from "./vistas/pedidos";
+import { vistaVenta } from "./vistas/venta";
 import { vistaReportes } from "./vistas/reportes";
 
 const raiz = document.getElementById("app")!;
@@ -75,6 +76,8 @@ function pintarMarco() {
         h("img", { src: "/assets/img/logo-marca.png", alt: "", width: 38, height: 38 }),
         h("span", null, "Coco & Cuero", h("small", null, "Panel")),
       ),
+      // la acción más usada, siempre a la mano (en el teléfono queda arriba)
+      h("a", { clase: "boton boton-primario boton-venta", href: "#/venta", dataset: { ruta: "#/venta" } }, "＋ Venta"),
       h(
         "nav",
         { clase: "navegacion", "aria-label": "Secciones" },
@@ -128,12 +131,12 @@ function enrutar(forzar = false) {
 
   document.querySelectorAll<HTMLElement>(".navegacion a").forEach((a) => {
     const r = a.dataset.ruta!;
-    const seccion = /^#\/(pedidos|clientes|precios|reportes)/.exec(ruta)?.[0] ?? "#/";
+    const seccion = /^#\/(pedidos|clientes|precios|reportes|venta)/.exec(ruta)?.[0] ?? "#/";
     a.classList.toggle("activo", r === seccion);
   });
 
   // secciones de ventas: se recargan al entrar para ver siempre lo último
-  const ventas = /^#\/(pedidos|clientes)/.test(ruta);
+  const ventas = /^#\/(pedidos|clientes|venta)/.test(ruta);
   if (ventas) {
     vaciar(contenido, cargando());
     recargarVentas()
@@ -155,6 +158,7 @@ function pintarRuta(ruta: string) {
   const perfume = ruta.match(/^#\/perfume\/(nuevo|\d+)$/);
   const pedido = ruta.match(/^#\/pedidos\/(\d+)$/);
   const nuevoPedido = ruta.match(/^#\/pedidos\/nuevo(?:\?cliente=(\d+))?$/);
+  const venta = ruta.match(/^#\/venta(?:\?cliente=(\d+))?$/);
   const cliente = ruta.match(/^#\/clientes\/(nuevo|\d+)$/);
   if (perfume) {
     vista = vistaFormulario(perfume[1]!, navegar, sesionVencida);
@@ -165,8 +169,11 @@ function pintarRuta(ruta: string) {
   } else if (ruta === "#/precios") {
     vista = vistaPrecios(sesionVencida);
     titulo = "Precios";
+  } else if (venta) {
+    vista = vistaVenta("venta", venta[1] ? Number(venta[1]) : null, navegar, sesionVencida);
+    titulo = "Registrar venta";
   } else if (nuevoPedido) {
-    vista = vistaNuevoPedido(nuevoPedido[1] ? Number(nuevoPedido[1]) : null, navegar, sesionVencida);
+    vista = vistaVenta("pedido", nuevoPedido[1] ? Number(nuevoPedido[1]) : null, navegar, sesionVencida);
     titulo = "Nuevo pedido";
   } else if (pedido) {
     vista = vistaPedido(Number(pedido[1]), navegar, sesionVencida);

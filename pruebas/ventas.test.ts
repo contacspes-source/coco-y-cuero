@@ -285,6 +285,45 @@ describe("ServicioVentas", () => {
     expect(repo.creados.map((n) => [n.anticipo, n.formaPago, n.ciudadEntrega])).toEqual([[900, "tarjeta", "Zamora"], [0, null, "Zamora"]]);
   });
 
+  const venta: NuevoPedido = { clienteId: null, presentacionId: 10, precioLista: 1000, descuento: 0, pagoInicial: "venta-directa", anticipo: Number.NaN, formaPago: "efectivo", ciudadEntrega: "", notas: "", notaInterna: "" };
+
+  test("venta rápida con cliente nuevo: lo crea y usa su id", async () => {
+    const repo = new Falso();
+    const creados: number[] = [];
+    const r = await new ServicioVentas(repo).registrarVenta(venta, { tipo: "nuevo", nombre: " Mariana  Ruiz ", telefono: "33 1234 5678" }, (id) => creados.push(id));
+    expect(repo.clientes.map((c) => [c.nombre, c.telefono])).toEqual([["Mariana Ruiz", "3312345678"]]);
+    expect(repo.creados[0]!.clienteId).toBe(9);
+    expect(creados).toEqual([9]);
+    expect(r).toEqual({ pedidoId: 1, clienteId: 9 });
+  });
+
+  test("venta rápida sin datos: crea el cliente de mostrador una sola vez", async () => {
+    const repo = new Falso();
+    const s = new ServicioVentas(repo);
+    await s.registrarVenta(venta, { tipo: "mostrador", id: null });
+    await s.registrarVenta(venta, { tipo: "mostrador", id: 9 });
+    expect(repo.clientes.map((c) => c.nombre)).toEqual(["Venta de mostrador"]);
+    expect(repo.creados.map((n) => n.clienteId)).toEqual([9, 9]);
+  });
+
+  test("venta rápida: sin datos no puede quedar con saldo, y nada se guarda si algo está mal", async () => {
+    const repo = new Falso();
+    const s = new ServicioVentas(repo);
+    await expect(s.registrarVenta({ ...venta, pagoInicial: "nada" }, { tipo: "mostrador", id: null })).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.registrarVenta({ ...venta, presentacionId: null }, { tipo: "nuevo", nombre: "Ana", telefono: "" })).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.registrarVenta(venta, { tipo: "nuevo", nombre: "Ana", telefono: "123" })).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.registrarVenta(venta, { tipo: "existente", id: null })).rejects.toBeInstanceOf(ErrorDeValidacion);
+    expect(repo.clientes).toEqual([]);
+    expect(repo.creados).toEqual([]);
+  });
+
+  test("venta rápida con cliente existente no crea clientes", async () => {
+    const repo = new Falso();
+    await new ServicioVentas(repo).registrarVenta({ ...venta, pagoInicial: "nada", formaPago: null }, { tipo: "existente", id: 3 });
+    expect(repo.clientes).toEqual([]);
+    expect(repo.creados.map((n) => [n.clienteId, n.anticipo])).toEqual([[3, 0]]);
+  });
+
   test("el teléfono del cliente se guarda normalizado", async () => {
     const repo = new Falso();
     await new ServicioVentas(repo).guardarCliente({ nombre: " Ana   Martínez ", telefono: "+52 33 1234 5678", direccion: "", ciudad: "", canalId: null });

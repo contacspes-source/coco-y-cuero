@@ -1,0 +1,396 @@
+/**
+ * Registrar una venta o un pedido en una sola pantalla, pensada para el
+ * teléfono:
+ *
+ *   1. ¿Qué se llevó?  → buscador de perfumes (escribe unas letras)
+ *   2. ¿Quién?         → buscador de clientes; si no existe se crea ahí
+ *                        mismo, o "Sin datos" para ventas de mostrador
+ *   3. ¿Cómo pagó?     → tarjetas grandes + forma de pago con un toque
+ *
+ * #/venta      abre en "Pagó y se lo llevó" (venta en el momento)
+ * #/pedidos/nuevo abre en "Aún no paga" (pedido para conseguir)
+ */
+import type { ClienteAdmin, FormaPago, NuevoPedido, PagoInicial } from "../../../compartido/tipos";
+import {
+  clienteMostrador,
+  gananciaEstimada,
+  opcionesDeCliente,
+  opcionesDePerfume,
+  puedeCrearCliente,
+  type OpcionDeBusqueda,
+  type PresentacionElegible,
+} from "../../negocio/busqueda";
+import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
+import {
+  FORMAS_PAGO,
+  PAGOS_SIN_DATOS,
+  anticipoSugerido,
+  descuentoBienvenida,
+  esPrimeraCompra,
+  pagoInicialDe,
+  precioFinalDe,
+  type ClienteDeVenta,
+} from "../../negocio/ventas";
+import { crearBuscador } from "../buscador";
+import { estado, recargar, recargarVentas, servicios } from "../estado";
+import { avisar, campo, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
+import { miniatura } from "./catalogo";
+import { controlDescuento } from "./pedidos";
+
+export type ModoAlta = "venta" | "pedido";
+
+const OPCIONES_PAGO: Record<ModoAlta, { valor: PagoInicial; titulo: string; ayuda: string }[]> = {
+  venta: [
+    { valor: "venta-directa", titulo: "Pagó y se lo llevó", ayuda: "Venta cerrada: queda Entregado." },
+    { valor: "anticipo", titulo: "Dejó anticipo", ayuda: "Queda Apartado; el resto se cobra al entregar." },
+    { valor: "completo", titulo: "Pagó, falta entregar", ayuda: "Queda Apartado y pagado." },
+    { valor: "nada", titulo: "Aún no paga", ayuda: "Queda como Solicitado." },
+  ],
+  pedido: [
+    { valor: "nada", titulo: "Aún no paga", ayuda: "Queda como Solicitado." },
+    { valor: "anticipo", titulo: "Dejó anticipo", ayuda: "Queda Apartado; el resto se cobra al entregar." },
+    { valor: "completo", titulo: "Pagó completo", ayuda: "Queda Apartado y pagado; falta comprarlo o entregarlo." },
+    { valor: "venta-directa", titulo: "Pagó y se lo llevó", ayuda: "Venta cerrada: queda Entregado." },
+  ],
+};
+
+export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navegar: (r: string) => void, alSesionVencida: () => void): HTMLElement {
+  let presentacion: PresentacionElegible | null = null;
+  let cliente: ClienteDeVenta = { tipo: "existente", id: clienteInicial };
+  let pagoInicial: PagoInicial = OPCIONES_PAGO[modo][0]!.valor;
+  let formaPago: FormaPago | null = modo === "venta" ? "efectivo" : null;
+
+  const clienteActual = (): ClienteAdmin | null => {
+    const id = cliente.tipo === "nuevo" ? null : cliente.id;
+    return id ? estado.clientes.find((c) => c.id === id) ?? null : null;
+  };
+
+  // ---------------------------------------------------------- 1. perfume
+  const lista = h("input", { type: "number", min: 0, step: 10, inputmode: "numeric" });
+  const precioFinal = h("strong", { clase: "venta-total-cifra" }, "—");
+  const ganancia = h("p", { clase: "venta-ganancia", "aria-live": "polite" });
+  const cajaDescuento = h("div", { clase: "campo", dataset: { campo: "descuento" } });
+  const detallePrecio = h(
+    "div",
+    { clase: "venta-precio", hidden: true },
+    h(
+      "div",
+      { clase: "campos-3" },
+      campo("Precio", lista, { nombre: "precio" }),
+      cajaDescuento,
+      h("div", { clase: "campo campo-saldo" }, h("label", null, "Precio final"), precioFinal),
+    ),
+    ganancia,
+  );
+
+  const buscaPerfume = crearBuscador<PresentacionElegible>({
+    placeholder: "Escribe marca o nombre: khamrah, 212, sauvage…",
+    fuente: () => opcionesDePerfume(estado.perfumes),
+    foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
+    sinResultados: "No está en el catálogo. Dalo de alta primero en Catálogo.",
+    alElegir: (o) => {
+      presentacion = o?.dato ?? null;
+      if (presentacion) lista.value = String(presentacion.precio);
+      detallePrecio.hidden = !presentacion;
+      armarDescuento();
+      refrescar();
+      if (presentacion && !clienteListo()) setTimeout(() => buscaCliente.enfocar(), 0);
+    },
+  });
+
+  // ---------------------------------------------------------- 2. cliente
+  const nombreNuevo = h("input", { maxlength: 80, autocomplete: "off", autocapitalize: "words" });
+  const telNuevo = h("input", { type: "tel", inputmode: "tel", maxlength: 16, placeholder: "Opcional, 10 dígitos", autocomplete: "off" });
+  const cajaNuevo = h(
+    "div",
+    { clase: "venta-cliente-nuevo", hidden: true },
+    h("p", { clase: "venta-etiqueta" }, "Cliente nuevo"),
+    h(
+      "div",
+      { clase: "campos-2" },
+      campo("Nombre", nombreNuevo, { nombre: "cliente-nombre" }),
+      campo("WhatsApp", telNuevo, { nombre: "cliente-telefono", ayuda: "Para mandarle mensajes desde el panel." }),
+    ),
+    h("button", { type: "button", clase: "enlace", al: { click: () => usarExistente(null) } }, "Mejor buscar un cliente que ya existe"),
+  );
+  const cajaMostrador = h(
+    "div",
+    { clase: "venta-mostrador", hidden: true },
+    h("span", null, h("strong", null, "Sin datos del cliente"), h("span", { clase: "ac-detalle" }, "Venta de mostrador. Debe quedar pagada.")),
+    h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => usarExistente(null) } }, "Cambiar"),
+  );
+
+  const buscaCliente = crearBuscador<ClienteAdmin>({
+    placeholder: "Nombre, teléfono o número de cliente…",
+    fuente: () => opcionesDeCliente(estado.clientes),
+    sinResultados: "Nadie con ese nombre todavía.",
+    extra: (texto) =>
+      puedeCrearCliente(texto, estado.clientes)
+        ? { titulo: `Nuevo cliente: «${texto.trim()}»`, detalle: "Se da de alta al guardar la venta", al: () => usarNuevo(texto.trim()) }
+        : null,
+    alElegir: (o) => {
+      if (cliente.tipo === "existente" || o) cliente = { tipo: "existente", id: o ? o.dato.id : null };
+      alCambiarCliente();
+    },
+  });
+  const botonSinDatos = h(
+    "button",
+    { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => usarMostrador() } },
+    "Sin datos (mostrador)",
+  );
+  const cajaBuscaCliente = h("div", { clase: "venta-busca-cliente" }, buscaCliente.elemento, botonSinDatos);
+  const campoCliente = h("div", { clase: "campo", dataset: { campo: "cliente" } }, cajaBuscaCliente, h("p", { clase: "campo-error", role: "alert" }));
+
+  function usarExistente(c: OpcionDeBusqueda<ClienteAdmin> | null) {
+    cliente = { tipo: "existente", id: c ? c.dato.id : null };
+    buscaCliente.elegir(c);
+    alCambiarCliente();
+    if (!c) setTimeout(() => buscaCliente.enfocar(), 0);
+  }
+  function usarNuevo(nombre: string) {
+    cliente = { tipo: "nuevo", nombre, telefono: "" };
+    nombreNuevo.value = nombre;
+    telNuevo.value = "";
+    alCambiarCliente();
+    setTimeout(() => telNuevo.focus(), 0);
+  }
+  function usarMostrador() {
+    cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
+    // sin datos solo tiene sentido si queda pagada
+    if (!PAGOS_SIN_DATOS.includes(pagoInicial)) elegirPago("venta-directa");
+    alCambiarCliente();
+  }
+  const clienteListo = () =>
+    cliente.tipo === "mostrador" || (cliente.tipo === "existente" && !!cliente.id) || (cliente.tipo === "nuevo" && cliente.nombre.trim().length > 1);
+
+  function alCambiarCliente() {
+    campoCliente.hidden = cliente.tipo !== "existente";
+    botonSinDatos.hidden = cliente.tipo !== "existente" || !!cliente.id;
+    cajaNuevo.hidden = cliente.tipo !== "nuevo";
+    cajaMostrador.hidden = cliente.tipo !== "mostrador";
+    const c = clienteActual();
+    if (c?.ciudad && !ciudad.value) ciudad.value = c.ciudad;
+    armarDescuento();
+    refrescar();
+  }
+  nombreNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.nombre = nombreNuevo.value; });
+  telNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.telefono = telNuevo.value; });
+
+  // ---------------------------------------------------------- 3. pago
+  const anticipo = h("input", { type: "number", min: 0, step: 10, inputmode: "numeric" });
+  const ayudaAnticipo = h("p", { clase: "campo-ayuda" });
+  const filaAnticipo = h("div", { clase: "campo", dataset: { campo: "anticipo" } }, h("label", null, "¿Cuánto dejó?"), anticipo, ayudaAnticipo, h("p", { clase: "campo-error", role: "alert" }));
+  const radios = new Map<PagoInicial, HTMLInputElement>();
+  const tarjetasPago = OPCIONES_PAGO[modo].map((o) => {
+    const radio = h("input", {
+      type: "radio",
+      name: "pago-inicial",
+      value: o.valor,
+      checked: o.valor === pagoInicial,
+      al: { change: () => elegirPago(o.valor) },
+    });
+    radios.set(o.valor, radio);
+    return h("label", { clase: "opcion-pago" }, radio, h("span", { clase: "opcion-pago-titulo" }, o.titulo), h("span", { clase: "opcion-pago-ayuda" }, o.ayuda));
+  });
+  function elegirPago(v: PagoInicial) {
+    pagoInicial = v;
+    const r = radios.get(v);
+    if (r) r.checked = true;
+    refrescar();
+  }
+
+  const botonesForma = new Map<FormaPago, HTMLButtonElement>();
+  const filaForma = h(
+    "div",
+    { clase: "campo", dataset: { campo: "forma" } },
+    h("label", null, "¿Cómo te pagó?"),
+    h(
+      "div",
+      { clase: "chips-forma", role: "radiogroup", "aria-label": "Forma de pago" },
+      (Object.entries(FORMAS_PAGO) as [FormaPago, string][]).map(([v, t]) => {
+        const b = h(
+          "button",
+          { type: "button", clase: "chip-forma", role: "radio", al: { click: () => { formaPago = v; refrescar(); } } },
+          t,
+        );
+        botonesForma.set(v, b);
+        return b;
+      }),
+    ),
+    h("p", { clase: "campo-error", role: "alert" }),
+  );
+
+  // ---------------------------------------------------------- detalles
+  const ciudad = h("input", { maxlength: 60, list: "ciudades-venta" });
+  const notas = h("textarea", { rows: 2, maxlength: 500 });
+  const notaInterna = h("textarea", { rows: 2, maxlength: 1000 });
+
+  // ---------------------------------------------------------- descuento
+  let descuento = controlDescuento({ lista: () => Number(lista.value) || 0, inicial: 0, primeraCompra: false, alCambiar: () => refrescar() });
+  function armarDescuento() {
+    const c = clienteActual();
+    // "mostrador" no es una persona: no tiene primera compra
+    const primera = cliente.tipo === "nuevo" || (cliente.tipo === "existente" && esPrimeraCompra(c?.id ?? null, estado.pedidos));
+    const precio = Number(lista.value) || 0;
+    descuento = controlDescuento({
+      lista: () => Number(lista.value) || 0,
+      // en un pedido se aplica sola (como en la página); en mostrador solo se sugiere
+      inicial: modo === "pedido" && primera && precio > 0 ? descuentoBienvenida(precio) : 0,
+      primeraCompra: primera,
+      alCambiar: () => refrescar(),
+    });
+    vaciar(cajaDescuento, h("label", null, "Descuento"), descuento.elemento, h("p", { clase: "campo-error", role: "alert" }));
+  }
+  lista.addEventListener("input", () => { armarDescuento(); refrescar(); });
+  anticipo.addEventListener("input", refrescar);
+
+  // ---------------------------------------------------------- resumen
+  const boton = h("button", { clase: "boton boton-primario", type: "submit" });
+  const resumenCobro = h("p", { clase: "resumen-cobro", "aria-live": "polite" });
+  const totalBarra = h("span", { clase: "venta-barra-total" });
+
+  const datos = (): NuevoPedido => ({
+    clienteId: cliente.tipo === "nuevo" ? null : cliente.id,
+    presentacionId: presentacion?.presentacionId ?? null,
+    precioLista: lista.value === "" ? Number.NaN : Number(lista.value),
+    descuento: descuento.valor(),
+    pagoInicial,
+    anticipo: anticipo.value === "" ? Number.NaN : Number(anticipo.value),
+    formaPago,
+    ciudadEntrega: ciudad.value,
+    notas: notas.value,
+    notaInterna: notaInterna.value,
+  });
+
+  function refrescar() {
+    const d = datos();
+    const final = precioFinalDe(d);
+    const hay = Number.isFinite(final) && final > 0;
+    precioFinal.textContent = hay ? fmtPesos(final) : "—";
+    totalBarra.textContent = hay ? fmtPesos(final) : "";
+
+    const g = presentacion && hay ? gananciaEstimada(final, presentacion.costo) : null;
+    ganancia.className = `venta-ganancia${g !== null && g < 0 ? " perdida" : ""}`;
+    ganancia.textContent =
+      !presentacion ? "" :
+      g === null ? "Este perfume no tiene costo registrado: no se puede calcular la ganancia." :
+      `Costo ${fmtPesos(presentacion.costo)} · Ganancia ${fmtPesos(g)} (${fmtPorcentaje(g / final)})`;
+
+    filaAnticipo.hidden = pagoInicial !== "anticipo";
+    filaForma.hidden = pagoInicial === "nada";
+    for (const [v, b] of botonesForma) {
+      b.classList.toggle("elegida", v === formaPago);
+      b.setAttribute("aria-checked", v === formaPago ? "true" : "false");
+    }
+    ayudaAnticipo.textContent = hay ? `Sugerido: ${fmtPesos(anticipoSugerido(final))}` : "";
+    const sinDatos = cliente.tipo === "mostrador";
+    for (const [v, r] of radios) r.disabled = sinDatos && !PAGOS_SIN_DATOS.includes(v);
+
+    const cobro = hay ? pagoInicialDe(d) : 0;
+    resumenCobro.textContent =
+      !hay ? "" :
+      pagoInicial === "nada" ? `Total ${fmtPesos(final)}. No se registra ningún pago.` :
+      pagoInicial === "anticipo" ? (cobro > 0 ? `Se registra un pago de ${fmtPesos(cobro)}; quedan ${fmtPesos(Math.max(0, final - cobro))} por cobrar.` : "") :
+      `Se registra un pago de ${fmtPesos(final)}; no queda nada por cobrar.`;
+    boton.textContent = pagoInicial === "venta-directa" ? "Registrar venta" : "Registrar pedido";
+  }
+
+  // ---------------------------------------------------------- guardar
+  const form: HTMLFormElement = h(
+    "form",
+    {
+      clase: "vista formulario vista-venta",
+      novalidate: true,
+      al: {
+        submit: async (e) => {
+          e.preventDefault();
+          marcarErrores(form, []);
+          try {
+            const r = await conBotonOcupado(boton, "Guardando…", async () => {
+              const r = await servicios.ventas.registrarVenta(datos(), cliente, (id) => {
+                // ya existe: si la venta falla y reintentas, no se duplica
+                cliente = cliente.tipo === "mostrador" ? { tipo: "mostrador", id } : { tipo: "existente", id };
+              });
+              await recargarVentas();
+              return r;
+            });
+            avisar(pagoInicial === "venta-directa" ? `Venta #${r.pedidoId} registrada.` : `Pedido #${r.pedidoId} registrado.`, "exito");
+            navegar(`#/pedidos/${r.pedidoId}`);
+          } catch (err) {
+            if (cliente.tipo !== "nuevo") await recargarVentas().catch(() => {});
+            // si el cliente nuevo ya se creó, se muestra elegido
+            if (cliente.tipo === "existente" && cliente.id && !buscaCliente.elegido()) {
+              const id = cliente.id;
+              const o = opcionesDeCliente(estado.clientes).find((x) => x.dato.id === id);
+              if (o) usarExistente(o);
+            }
+            if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
+            else avisar(mensajeDe(err), "error");
+            if (esDeSesion(err)) alSesionVencida();
+          }
+        },
+      },
+    },
+    h(
+      "header",
+      { clase: "vista-cabecera" },
+      h(
+        "div",
+        null,
+        h("a", { clase: "volver", href: "#/pedidos" }, "← Pedidos"),
+        h("h1", null, modo === "venta" ? "Registrar venta" : "Registrar pedido"),
+      ),
+      h(
+        "div",
+        { clase: "vista-acciones" },
+        modo === "venta"
+          ? h("a", { clase: "enlace", href: "#/pedidos/nuevo" }, "¿Es un pedido para conseguir?")
+          : h("a", { clase: "enlace", href: "#/venta" }, "¿Es una venta en el momento?"),
+      ),
+    ),
+    h(
+      "section",
+      { clase: "panel panel-angosto venta-paso" },
+      h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "1"), "¿Qué se llevó?"),
+      h("div", { clase: "campo", dataset: { campo: "presentacion" } }, buscaPerfume.elemento, h("p", { clase: "campo-error", role: "alert" })),
+      detallePrecio,
+    ),
+    h(
+      "section",
+      { clase: "panel panel-angosto venta-paso" },
+      h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "2"), "¿Quién lo compró?"),
+      campoCliente,
+      cajaNuevo,
+      cajaMostrador,
+    ),
+    h(
+      "section",
+      { clase: "panel panel-angosto venta-paso" },
+      h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "3"), "¿Cómo va el pago?"),
+      h("fieldset", { clase: "opciones-pago", dataset: { campo: "pago" } }, h("legend", { clase: "sr-only" }, "Pago"), ...tarjetasPago, h("p", { clase: "campo-error", role: "alert" })),
+      filaForma,
+      filaAnticipo,
+      resumenCobro,
+      h(
+        "details",
+        { clase: "venta-mas" },
+        h("summary", null, "Más detalles (ciudad, notas)"),
+        campo("Ciudad de entrega", ciudad),
+        h("datalist", { id: "ciudades-venta" }, ["Guadalajara", "Zamora", "Morelia"].map((x) => h("option", { value: x }))),
+        campo("Notas del cliente", notas, { ayuda: "Si tiene cuenta, las ve en la página." }),
+        campo("Nota interna", notaInterna, { ayuda: "Privada, solo tú la ves." }),
+      ),
+    ),
+    h("div", { clase: "barra-guardar" }, h("a", { clase: "boton boton-fantasma", href: "#/pedidos" }, "Cancelar"), totalBarra, boton),
+  );
+
+  // cliente que viene de su ficha (#/venta?cliente=12)
+  const inicial = clienteInicial ? opcionesDeCliente(estado.clientes).find((o) => o.dato.id === clienteInicial) ?? null : null;
+  if (inicial) usarExistente(inicial);
+  else alCambiarCliente();
+  if (estado.perfumes.length === 0) void recargar();
+  // en computadora el cursor ya queda en el buscador; en el teléfono no,
+  // para que el teclado no tape la pantalla al entrar
+  if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => buscaPerfume.enfocar(), 0);
+  return form;
+}
