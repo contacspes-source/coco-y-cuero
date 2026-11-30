@@ -318,6 +318,8 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
                 cliente = cliente.tipo === "mostrador" ? { tipo: "mostrador", id } : { tipo: "existente", id };
               });
               await recargarVentas();
+              // se entregó: la base descontó una pieza, se refresca el catálogo
+              if (pagoInicial === "venta-directa" || pagoInicial === "fiado") await recargar().catch(() => {});
               return r;
             });
             avisar(

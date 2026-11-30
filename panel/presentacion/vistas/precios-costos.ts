@@ -7,6 +7,7 @@ import { esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
   FILTROS_PRECIO,
   editar,
+  existenciasEditadas,
   filtrarRenglones,
   leerNumero,
   perfumesEditados,
@@ -50,7 +51,7 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
 
   function actualizarBarra() {
     const n = ediciones.size;
-    const conError = [...ediciones.entries()].filter(([, v]) => validarPrecioCosto(v.precio, v.costo).length > 0).length;
+    const conError = [...ediciones.entries()].filter(([, v]) => validarPrecioCosto(v.precio, v.costo, v.piezas).length > 0).length;
     barra.hidden = n === 0;
     estado.sucio = n > 0;
     estadoBarra.className = `barra-guardar-estado${n ? " pendiente" : ""}`;
@@ -63,6 +64,7 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
     const v = valoresDe(r, ediciones);
     const costo = h("input", { type: "text", inputmode: "decimal", value: v.costo ?? "", placeholder: "—", "aria-label": `Costo de ${r.marca} ${r.nombre} ${r.ml} ml` });
     const precio = h("input", { type: "text", inputmode: "decimal", value: Number.isFinite(v.precio) ? v.precio : "", "aria-label": `Precio de ${r.marca} ${r.nombre} ${r.ml} ml` });
+    const piezas = h("input", { type: "text", inputmode: "numeric", value: v.piezas ?? "", placeholder: "—", title: "Vacío = sobre pedido (no llevas inventario)", "aria-label": `Piezas de ${r.marca} ${r.nombre} ${r.ml} ml` });
     const gan = h("div", { clase: "pc-ganancia" });
     const error = h("p", { clase: "pc-error", role: "alert" });
     const fila = h(
@@ -77,6 +79,7 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
       ),
       h("label", { clase: "pc-campo" }, h("span", null, "Costo"), costo),
       h("label", { clase: "pc-campo" }, h("span", null, "Precio"), precio),
+      h("label", { clase: "pc-campo pc-campo-piezas" }, h("span", null, "Piezas"), piezas),
       gan,
       error,
     );
@@ -84,14 +87,16 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
     const refrescar = () => {
       const p = leerNumero(precio.value);
       const c = leerNumero(costo.value);
-      const problemas = validarPrecioCosto(p, c);
+      const pz = leerNumero(piezas.value);
+      const problemas = validarPrecioCosto(p, c, pz);
       // aunque tenga error se guarda la edición, para que se vea en "Con cambios"
-      ediciones = editar(ediciones, r, p ?? Number.NaN, c);
+      ediciones = editar(ediciones, r, p ?? Number.NaN, c, pz);
       const editado = ediciones.has(r.presentacionId);
       fila.classList.toggle("editado", editado);
       fila.classList.toggle("con-error", problemas.length > 0 || erroresBase.has(r.perfumeId));
       precio.classList.toggle("invalido", problemas.some((x) => x.campo === "precio"));
       costo.classList.toggle("invalido", problemas.some((x) => x.campo === "costo"));
+      piezas.classList.toggle("invalido", problemas.some((x) => x.campo === "piezas"));
       error.textContent = problemas.map((x) => x.mensaje).join(" ") || erroresBase.get(r.perfumeId) || "";
       const vv = valoresDe(r, ediciones);
       const g = Number.isFinite(vv.precio) ? ganancia(vv.precio, vv.costo) : null;
@@ -104,8 +109,9 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
     };
     costo.addEventListener("input", refrescar);
     precio.addEventListener("input", refrescar);
+    piezas.addEventListener("input", refrescar);
     // Enter pasa al siguiente campo, como en una hoja de cálculo
-    for (const el of [costo, precio]) {
+    for (const el of [costo, precio, piezas]) {
       el.addEventListener("keydown", (e) => {
         if ((e as KeyboardEvent).key !== "Enter") return;
         e.preventDefault();
@@ -161,18 +167,30 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
 
   async function guardarTodo() {
     const editados = perfumesEditados(estado.perfumes, ediciones);
+    const existencias = existenciasEditadas(estado.perfumes, ediciones);
     erroresBase.clear();
     try {
       const r = await conBotonOcupado(guardar, "Guardando…", async () => {
-        const r = await servicios.catalogo.guardarPreciosYCostos(editados);
+        const r = await servicios.catalogo.guardarPreciosYCostos(editados, existencias);
         await recargar();
         return r;
       });
       // quedan solo las ediciones de los perfumes que fallaron
       const fallidos = new Set(r.fallidos.map((f) => f.perfumeId));
-      ediciones = new Map([...ediciones].filter(([id]) => estado.perfumes.some((p) => fallidos.has(p.id) && p.presentaciones.some((pr) => pr.id === id))));
+      // (y las piezas, si el inventario no se pudo guardar)
+      const piezasPendientes = new Set(r.errorPiezas ? existencias.map((x) => x.presentacionId) : []);
+      ediciones = new Map(
+        [...ediciones].filter(([id]) => piezasPendientes.has(id) || estado.perfumes.some((p) => fallidos.has(p.id) && p.presentaciones.some((pr) => pr.id === id))),
+      );
       for (const f of r.fallidos) erroresBase.set(f.perfumeId, mensajeDe(f.error));
       if (r.guardados) avisar(`${r.guardados} ${r.guardados === 1 ? "perfume actualizado" : "perfumes actualizados"}. Ya se ve en la página.`, "exito");
+      if (existencias.length && !r.errorPiezas) avisar(`Inventario actualizado (${existencias.length} ${existencias.length === 1 ? "cambio" : "cambios"}).`, "exito");
+      if (r.errorPiezas) {
+        avisar(`No se guardaron las piezas: ${mensajeDe(r.errorPiezas)}`, "error");
+        if (esDeSesion(r.errorPiezas)) alSesionVencida();
+        filtro = "editados";
+        pintarFiltros();
+      }
       if (r.fallidos.length) {
         avisar(`${r.fallidos.length} no se guardaron: ${r.fallidos.map((f) => f.nombre).join(", ")}. Revisa el mensaje en rojo.`, "error");
         if (r.fallidos.some((f) => esDeSesion(f.error))) alSesionVencida();
@@ -198,7 +216,7 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
     h(
       "p",
       { clase: "panel-ayuda" },
-      "Escribe lo que te cuesta y en cuánto lo vendes; la ganancia se calcula sola. Verde: 35 % o más · amarillo: 20 a 35 % · rojo: menos de 20 %. Nada se guarda hasta que tocas Guardar.",
+      "Escribe lo que te cuesta, en cuánto lo vendes y cuántas piezas tienes; la ganancia se calcula sola. Verde: 35 % o más · amarillo: 20 a 35 % · rojo: menos de 20 %. Piezas vacías = sobre pedido; cada venta entregada descuenta una. Nada se guarda hasta que tocas Guardar.",
     ),
     filtros,
     h("div", { clase: "barra barra-sola" }, buscador),

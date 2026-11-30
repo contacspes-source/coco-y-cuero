@@ -4,7 +4,7 @@
  * las pruebas son falsos en memoria.
  */
 import { problemaDeContrasena } from "../../compartido/contrasena";
-import type { Catalogos, Perfume, PerfumeEditable } from "../../compartido/tipos";
+import type { CambioDeExistencia, Catalogos, Perfume, PerfumeEditable } from "../../compartido/tipos";
 import type { RepositorioCatalogo, RepositorioFotos, RepositorioSesion, EventoDeSesion } from "../datos/contratos";
 import { RepositorioCatalogoSupabase } from "../datos/repositorio-catalogo";
 import { RepositorioFotosSupabase } from "../datos/repositorio-fotos";
@@ -87,9 +87,22 @@ export class ServicioCatalogo {
    * Guarda los precios y costos editados en la tabla, un perfume a la vez.
    * Uno que falle no detiene a los demás; se regresan los que fallaron.
    */
-  async guardarPreciosYCostos(editados: PerfumeEditable[]): Promise<{ guardados: number; fallidos: { perfumeId: number; nombre: string; error: unknown }[] }> {
+  async guardarPreciosYCostos(
+    editados: PerfumeEditable[],
+    existencias: CambioDeExistencia[] = [],
+  ): Promise<{ guardados: number; piezas: number; fallidos: { perfumeId: number; nombre: string; error: unknown }[]; errorPiezas: unknown }> {
     let guardados = 0;
+    let piezas = 0;
+    let errorPiezas: unknown = null;
     const fallidos: { perfumeId: number; nombre: string; error: unknown }[] = [];
+    // el inventario va en una sola llamada (todo o nada)
+    if (existencias.length) {
+      try {
+        piezas = await this.repo.ajustarExistencias(existencias);
+      } catch (e) {
+        errorPiezas = e;
+      }
+    }
     for (const p of editados) {
       try {
         await this.guardar(p);
@@ -98,7 +111,7 @@ export class ServicioCatalogo {
         fallidos.push({ perfumeId: p.id ?? 0, nombre: `${p.marca} ${p.nombre}`, error });
       }
     }
-    return { guardados, fallidos };
+    return { guardados, piezas, fallidos, errorPiezas };
   }
 
   /** Aplica solo los renglones que cambian. Todos o ninguno. */

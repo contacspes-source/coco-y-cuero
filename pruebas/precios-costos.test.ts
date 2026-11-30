@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import type { PerfumeEditable } from "../compartido/tipos";
 import {
   editar,
+  existenciasEditadas,
   filtrarRenglones,
   leerNumero,
   perfumesEditados,
   precioConMargen,
   renglonesDePrecio,
+  textoExistencia,
   validarPrecioCosto,
   valoresDe,
   type Ediciones,
@@ -47,7 +49,7 @@ describe("tabla de precios y costos", () => {
 
   test("un costo que ya existe no se borra al vaciarlo", () => {
     const ed = editar(vacio, rs[2]!, 1300, null);
-    expect(valoresDe(rs[2]!, ed)).toEqual({ precio: 1300, costo: 700 });
+    expect(valoresDe(rs[2]!, ed)).toEqual({ precio: 1300, costo: 700, piezas: null });
     expect(editar(vacio, rs[2]!, 1200, null).size).toBe(0);
   });
 
@@ -75,6 +77,64 @@ describe("tabla de precios y costos", () => {
 
   test("precio para un margen", () => {
     expect(precioConMargen(700, 0.35)).toBe(1080);
+  });
+});
+
+describe("inventario (piezas)", () => {
+  const conPiezas = [
+    perfume({ id: 3, marca: "Armaf", nombre: "Club de Nuit", presentaciones: [{ id: 31, ml: 105, precioVenta: 900, costo: 500, existencia: 2 }, { id: 32, ml: 200, precioVenta: 1500, costo: 900 }] }),
+  ];
+  const rs = renglonesDePrecio(conPiezas);
+
+  test("lee las piezas; sin dato es sobre pedido", () => {
+    expect(rs.map((r) => r.piezas)).toEqual([2, null]);
+  });
+
+  test("solo piezas: va a ajustar_existencias y no toca guardar_perfume", () => {
+    let ed = editar(vacio, rs[0]!, 900, 500, 5);
+    ed = editar(ed, rs[1]!, 1500, 900, 0);
+    expect(perfumesEditados(conPiezas, ed)).toEqual([]);
+    expect(existenciasEditadas(conPiezas, ed)).toEqual([{ presentacionId: 31, piezas: 5 }, { presentacionId: 32, piezas: 0 }]);
+    // vaciar = dejar de llevar inventario
+    expect(existenciasEditadas(conPiezas, editar(vacio, rs[0]!, 900, 500, null))).toEqual([{ presentacionId: 31, piezas: null }]);
+    // precio y piezas a la vez: van a los dos lados
+    const ambos = editar(vacio, rs[0]!, 950, 500, 1);
+    expect(perfumesEditados(conPiezas, ambos)).toHaveLength(1);
+    expect(existenciasEditadas(conPiezas, ambos)).toHaveLength(1);
+    // cambiar solo el precio no manda piezas
+    expect(existenciasEditadas(conPiezas, editar(vacio, rs[0]!, 950, 500))).toEqual([]);
+  });
+
+  test("filtro en existencia y validación de piezas", () => {
+    expect(filtrarRenglones(rs, "", "en-existencia", vacio).map((r) => r.presentacionId)).toEqual([31]);
+    expect(validarPrecioCosto(900, 500, 3)).toEqual([]);
+    expect(validarPrecioCosto(900, 500, -1).map((p) => p.campo)).toEqual(["piezas"]);
+    expect(validarPrecioCosto(900, 500, 1.5).map((p) => p.campo)).toEqual(["piezas"]);
+  });
+
+  test("texto de existencia", () => {
+    expect([null, 0, 1, 4].map(textoExistencia)).toEqual(["sobre pedido", "agotado", "1 en existencia", "4 en existencia"]);
+  });
+
+  test("el servicio guarda las piezas en una sola llamada", async () => {
+    const llamadas: unknown[] = [];
+    const repo = { ajustarExistencias: async (c: unknown[]) => { llamadas.push(c); return c.length; } } as unknown as RepositorioCatalogo;
+    const s = new ServicioCatalogo(repo, {} as RepositorioFotos);
+    const r = await s.guardarPreciosYCostos([], [{ presentacionId: 31, piezas: 5 }]);
+    expect([r.guardados, r.piezas, r.errorPiezas]).toEqual([0, 1, null]);
+    expect(llamadas).toHaveLength(1);
+  });
+
+  test("si falla el inventario, se avisa sin perder los precios", async () => {
+    const repo = {
+      ajustarExistencias: async () => { throw new Error("falta la migración"); },
+      guardarPerfume: async (p: PerfumeEditable) => p.id!,
+    } as unknown as RepositorioCatalogo;
+    const s = new ServicioCatalogo(repo, {} as RepositorioFotos);
+    const ed = editar(vacio, rs[0]!, 950, 500, 1);
+    const r = await s.guardarPreciosYCostos(perfumesEditados(conPiezas, ed), existenciasEditadas(conPiezas, ed));
+    expect(r.guardados).toBe(1);
+    expect(r.errorPiezas).toBeInstanceOf(Error);
   });
 });
 

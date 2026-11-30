@@ -852,7 +852,7 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .vista-precios-costos > .panel-ayuda { margin: -12px 0 16px; max-width: 760px; }
 .pc-lista { display: flex; flex-direction: column; gap: 6px; }
 .pc-renglon {
-  display: grid; grid-template-columns: 48px minmax(0, 1.6fr) 120px 120px 150px; align-items: center; gap: 6px 14px;
+  display: grid; grid-template-columns: 48px minmax(0, 1.6fr) 110px 110px 80px 150px; align-items: center; gap: 6px 14px;
   padding: 10px 14px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-chico);
 }
 .pc-renglon.editado { border-color: var(--caramelo); background: #fdf8f1; box-shadow: inset 3px 0 0 var(--cuero); }
@@ -872,11 +872,12 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .pc-mas { align-self: center; margin-top: 8px; }
 .barra-guardar[hidden] { display: none; }
 @media (max-width: 680px) {
-  .pc-renglon { grid-template-columns: 44px repeat(3, minmax(0, 1fr)); grid-template-areas: "foto nombre nombre nombre" "costo costo precio precio" "gan gan gan gan"; padding: 10px 12px; }
+  .pc-renglon { grid-template-columns: 44px repeat(5, minmax(0, 1fr)); grid-template-areas: "foto nombre nombre nombre nombre nombre" "costo costo precio precio piezas piezas" "gan gan gan gan gan gan"; padding: 10px 12px; }
   .pc-foto { grid-area: foto; width: 44px; height: 44px; }
   .pc-nombre { grid-area: nombre; }
   .pc-renglon .pc-campo:nth-of-type(1) { grid-area: costo; }
   .pc-renglon .pc-campo:nth-of-type(2) { grid-area: precio; }
+  .pc-renglon .pc-campo-piezas { grid-area: piezas; }
   .pc-ganancia { grid-area: gan; justify-content: space-between; }
   .pc-ganancia::before { content: "Ganancia"; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta-tenue); margin-right: auto; }
   .pc-error { grid-column: 1 / -1; }

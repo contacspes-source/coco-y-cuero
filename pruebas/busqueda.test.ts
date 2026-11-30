@@ -52,6 +52,14 @@ describe("buscador de perfumes", () => {
     expect(buscar(ops, "  ", 2)).toHaveLength(2);
   });
 
+  test("muestra las piezas solo si llevas inventario de ese tamaño", () => {
+    const ps = [perfume({ id: 5, marca: "Armaf", nombre: "Club de Nuit", presentaciones: [{ id: 51, ml: 105, precioVenta: 900, costo: 500, existencia: 3 }, { id: 52, ml: 200, precioVenta: 1500, costo: 900, existencia: 0 }] })];
+    const o = opcionesDePerfume(ps);
+    expect(o.map((x) => x.detalle)).toEqual(["105 ml · $900 · 3 en existencia", "200 ml · $1,500 · agotado"]);
+    expect(o[0]!.dato.existencia).toBe(3);
+    expect(ops[0]!.detalle).not.toContain("existencia");
+  });
+
   test("trae precio y costo para calcular la ganancia", () => {
     const o = buscar(ops, "khamrah")[0]!.dato;
     expect([o.precio, o.costo, o.ml]).toEqual([1200, 700, 100]);

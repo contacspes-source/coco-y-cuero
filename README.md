@@ -50,7 +50,7 @@ Requiere Node.js 22 o más nuevo.
 npm install          # una sola vez
 npm run dev          # sitio en http://localhost:5174/
 npm run dev:panel    # panel en http://localhost:5173/panel/
-npm test             # 393 pruebas
+npm test             # 400 pruebas
 npm run build        # revisa tipos, corre pruebas, compila y arma dist/
 ```
 
@@ -61,13 +61,24 @@ Fusiona un PR a `main` (con la regla de GitHub activa ya no se puede hacer `git 
 ## Calidad
 
 - **TypeScript estricto**: errores de tipos frenan la compilación.
-- **393 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
+- **400 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
 - **74 pruebas de seguridad en la base** (`supabase/pruebas/seguridad.sql`).
 - **GitHub Actions** corre todo en cada push; si algo falla, el commit sale en rojo.
 
 ## Precios y costos (Panel → Precios)
 
 Una tabla con buscador: escribes lo que te cuesta cada perfume y en cuánto lo vendes, y la ganancia (en pesos y en %) se calcula al momento. Filtros "Sin costo", "Ganancia baja" y "Con cambios". Puedes editar varios y guardar juntos; si uno falla, los demás sí se guardan y el que falló queda marcado en rojo con el motivo. Cada costo nuevo queda en el historial de costos. El ajuste por porcentaje a muchos perfumes sigue en "Ajuste masivo (%)".
+
+**Inventario (columna Piezas):** escribe cuántas piezas tienes de cada tamaño. Vacío = sobre pedido (no llevas inventario de ese). Cada venta que queda **Entregada** (venta directa o fiado) descuenta una pieza sola; nunca baja de 0. Al vender, el buscador muestra "3 en existencia" o "agotado". El filtro "En existencia" enseña lo que tienes en mano. Las piezas son privadas: los clientes no las ven.
+
+### Actualizar la base (una sola vez, en orden)
+
+Las ventas fiadas y el inventario necesitan dos archivos SQL. Sin ellos el panel funciona igual, pero no deja registrar fiados ni guardar piezas (avisa "Falta aplicar en Supabase la actualización más reciente").
+
+1. Entra a supabase.com → tu proyecto → **SQL Editor** → **New query**.
+2. Copia todo `supabase/migrations/20261130000000_019_fiados.sql`, pégalo y toca **Run**. Debe decir "Success".
+3. Nueva consulta con `supabase/migrations/20261130010000_020_inventario.sql` → **Run**. (Requiere la 019.)
+4. Recarga el panel.
 
 ## Agregar o cambiar perfumes
 
