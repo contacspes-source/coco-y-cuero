@@ -6,7 +6,7 @@
 import "../estilos.css";
 import { esDeSesion, mensajeDe } from "../negocio/errores";
 import { estado, recargar, recargarVentas, servicios } from "./estado";
-import { avisar, cargando, confirmar, h, vaciar } from "./ui";
+import { avisar, cargando, confirmar, h, icono, vaciar } from "./ui";
 import { vistaLogin, vistaNuevaContrasena } from "./vistas/acceso";
 import { vistaCatalogo } from "./vistas/catalogo";
 import { vistaFormulario } from "./vistas/formulario";
@@ -64,8 +64,8 @@ const contenido = h("main", { id: "contenido", clase: "contenido", tabindex: -1 
 
 /** Menú lateral (en teléfono se vuelve una barra arriba, ver estilos.css). */
 function pintarMarco() {
-  const enlace = (ruta: string, texto: string, icono: string) =>
-    h("a", { href: ruta, dataset: { ruta } }, h("span", { clase: "nav-icono", "aria-hidden": "true" }, icono), h("span", null, texto));
+  const enlace = (ruta: string, texto: string, nombreIcono: string) =>
+    h("a", { href: ruta, dataset: { ruta } }, h("span", { clase: "nav-icono", "aria-hidden": "true" }, icono(nombreIcono)), h("span", { clase: "nav-texto" }, texto));
   raiz.classList.add("con-marco");
   vaciar(
     raiz,
@@ -83,12 +83,12 @@ function pintarMarco() {
       h(
         "nav",
         { clase: "navegacion", "aria-label": "Secciones" },
-        enlace("#/pedidos", "Pedidos", "◷"),
-        enlace("#/deudores", "Me deben", "⚖"),
-        enlace("#/clientes", "Clientes", "☺"),
-        enlace("#/", "Catálogo", "✦"),
-        enlace("#/precios", "Precios", "$"),
-        enlace("#/reportes", "Reportes", "▤"),
+        enlace("#/pedidos", "Pedidos", "pedidos"),
+        enlace("#/deudores", "Me deben", "deudores"),
+        enlace("#/clientes", "Clientes", "clientes"),
+        enlace("#/", "Catálogo", "catalogo"),
+        enlace("#/precios", "Precios", "precios"),
+        enlace("#/reportes", "Reportes", "reportes"),
       ),
       h(
         "div",
