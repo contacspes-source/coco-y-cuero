@@ -754,6 +754,11 @@ form.panel .campos-3 { margin-top: 0; }
 .venta-ganancia { margin: 8px 0 0; font-size: 13.5px; color: var(--sano); }
 .venta-ganancia.perdida { color: var(--bajo); font-weight: 500; }
 .venta-ganancia:empty { display: none; }
+.venta-catalogo-abrir { margin-top: 10px; font-size: 14px; }
+.venta-catalogo { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--caramelo); border-radius: var(--radio-chico); background: #fdf8f1; }
+.venta-catalogo .venta-etiqueta { margin-top: 0; }
+.venta-catalogo .campo-error:empty { display: none; }
+.venta-catalogo-pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .venta-busca-cliente { display: flex; gap: 8px; align-items: flex-start; }
 .venta-busca-cliente .autocompletar { flex: 1 1 auto; }
 .venta-sin-datos { flex: none; height: 44px; }
