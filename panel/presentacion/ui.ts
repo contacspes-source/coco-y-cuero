@@ -76,6 +76,31 @@ export function cargando(texto = "Cargando…"): HTMLElement {
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** Ícono de WhatsApp (constante, no viene de datos). */
+/** Íconos de línea del menú (24×24, trazo). */
+const ICONOS: Record<string, string> = {
+  pedidos: "M6 8h12l-1 12H7L6 8z M9 8V7a3 3 0 0 1 6 0v1",
+  deudores: "M3 8h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8z M3 8l11-4v4 M16.5 14h.01",
+  clientes: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4.5 20.5c.8-3.6 3.8-6 7.5-6s6.7 2.4 7.5 6",
+  catalogo: "M9.5 3h5v3.5h-5z M8 9h8a2.5 2.5 0 0 1 2.5 2.5V19a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-7.5A2.5 2.5 0 0 1 8 9z M8.5 6.5h7",
+  precios: "M3.5 12.5V4h8.5l9 9-8.5 8.5-9-9z M8 8.5h.01",
+  reportes: "M5 20v-7 M10.5 20V5 M16 20v-10 M21 20H3",
+};
+
+export function icono(nombre: string): SVGSVGElement {
+  const el = document.createElementNS(SVG_NS, "svg");
+  el.setAttribute("viewBox", "0 0 24 24");
+  el.setAttribute("aria-hidden", "true");
+  el.setAttribute("fill", "none");
+  el.setAttribute("stroke", "currentColor");
+  el.setAttribute("stroke-width", "1.7");
+  el.setAttribute("stroke-linecap", "round");
+  el.setAttribute("stroke-linejoin", "round");
+  const p = document.createElementNS(SVG_NS, "path");
+  p.setAttribute("d", ICONOS[nombre] ?? "");
+  el.append(p);
+  return el;
+}
+
 export function iconoWhatsApp(): SVGSVGElement {
   const el = document.createElementNS(SVG_NS, "svg");
   el.setAttribute("viewBox", "0 0 24 24");

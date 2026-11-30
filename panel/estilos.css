@@ -188,14 +188,15 @@ input[type="number"] { font-variant-numeric: tabular-nums; }
 }
 .navegacion a:hover { color: var(--cuero); background: var(--crema); }
 .navegacion a.activo { background: var(--arena); color: var(--ebano); }
-.nav-icono { width: 22px; text-align: center; font-size: 15px; color: var(--caramelo); }
+.nav-icono { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--caramelo); }
+.nav-icono svg { width: 20px; height: 20px; }
 .navegacion a.activo .nav-icono { color: var(--cuero); }
 .usuario { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; padding: 14px 6px 0; border-top: 1px solid var(--linea); }
 .ver-sitio { color: var(--tinta-suave); text-decoration: none; }
 .ver-sitio:hover { color: var(--cuero); }
 .usuario-correo { color: var(--tinta-tenue); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.contenido { max-width: 1180px; margin: 0 auto; padding: 32px 28px 120px; outline: none; }
+.contenido { width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px 28px 120px; outline: none; }
 .vista-cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
 .vista-acciones { display: flex; gap: 10px; flex-wrap: wrap; }
 .volver { display: inline-block; margin-bottom: 8px; font-size: 13.5px; color: var(--tinta-suave); text-decoration: none; }
@@ -889,3 +890,34 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 }
 .vista-precios-costos .barra-guardar-estado { margin: 0 8px 0 0; }
 @media (max-width: 680px) { .vista-precios-costos .vista-cabecera .vista-acciones { display: flex; } }
+
+/* ---------------------------------------------------------- teléfono: menú abajo, como una app */
+@media (max-width: 680px) {
+  /* sin backdrop-filter: si no, el menú fijo queda atrapado dentro de la barra */
+  .barra-lateral { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(248, 241, 232, 0.98); }
+  .navegacion {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; order: 0;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0;
+    width: auto; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(255, 253, 250, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--linea); box-shadow: 0 -6px 24px rgba(60, 40, 20, 0.06); overflow: visible;
+  }
+  .navegacion a { flex-direction: column; gap: 3px; padding: 4px 0 2px; border-radius: 12px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.01em; color: var(--tinta-tenue); background: none; }
+  .navegacion a:hover { background: none; }
+  .nav-icono { display: inline-flex; width: 46px; height: 30px; border-radius: 999px; transition: background 0.15s; color: inherit; }
+  .nav-icono svg { width: 22px; height: 22px; }
+  .navegacion a.activo { background: none; color: var(--cuero); }
+  .navegacion a.activo .nav-icono { background: var(--arena); color: var(--cuero); }
+  .navegacion a.activo .nav-icono svg { stroke-width: 2; }
+  .nav-texto { white-space: nowrap; }
+  .contenido { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .barra-guardar { bottom: calc(62px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(60, 40, 20, 0.06); }
+  .avisos { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  body:has(.barra-guardar:not([hidden])) .avisos { bottom: calc(146px + env(safe-area-inset-bottom)); }
+  .barra-lateral .boton-venta { padding: 9px 16px; box-shadow: 0 4px 14px rgba(110, 68, 40, 0.25); }
+
+  /* tarjetas de resumen con un acento de color */
+  .tarjeta-resumen { position: relative; overflow: hidden; }
+  .tarjeta-resumen::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--caramelo); opacity: 0.55; }
+  .tarjeta-resumen.alerta::before { background: var(--bajo); opacity: 0.8; }
+}
