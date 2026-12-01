@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  perfumeRapido,
+  separarMarca,
   FILTROS_INICIALES,
   aEditable,
   cambiosDe,
@@ -142,4 +144,22 @@ describe("texto", () => {
   test("sinAcentos", () => expect(sinAcentos("Ámbar ÑANDÚ")).toBe("ambar nandu"));
   test("slug", () => expect(slug("Odyssey (Armaf)", "Mandarin Sky")).toBe("odyssey-armaf-mandarin-sky"));
   test("slug vacío", () => expect(slug("¡¡!!")).toBe("perfume"));
+});
+
+describe("alta rápida desde Compras", () => {
+  const marcas = ["Lattafa", "Armaf", "Maison Alhambra", "Al Haramain"];
+  test("separa la marca si el texto empieza con una que ya existe", () => {
+    expect(separarMarca("lattafa khamrah qahwa", marcas)).toEqual({ marca: "Lattafa", nombre: "Khamrah Qahwa" });
+    expect(separarMarca("  maison   alhambra  jean lowe ", marcas)).toEqual({ marca: "Maison Alhambra", nombre: "Jean Lowe" });
+  });
+  test("si no reconoce la marca, todo es el nombre", () => {
+    expect(separarMarca("odyssey mandarin sky", marcas)).toEqual({ marca: "", nombre: "Odyssey Mandarin Sky" });
+    // "Armafx" no es "Armaf"
+    expect(separarMarca("armafx club", marcas).marca).toBe("");
+  });
+  test("arma un perfume con un solo tamaño", () => {
+    const p = perfumeRapido(CATALOGOS, { marca: " Lattafa ", nombre: "Qahwa", tipo: "EDP", generoId: 2, categoriaId: 1, ml: 100, precio: 900, costo: 500, publicado: false });
+    expect(p).toMatchObject({ marca: "Lattafa", nombre: "Qahwa", publicado: false, generoId: 2, presentaciones: [{ ml: 100, precioVenta: 900, costo: 500 }] });
+    expect(p.id).toBeUndefined();
+  });
 });

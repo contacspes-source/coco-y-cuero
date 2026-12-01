@@ -9,6 +9,7 @@ import type {
   ClaveCategoria,
   Perfume,
   PerfumeEditable,
+  TipoPerfume,
 } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
 import { aplicarPorcentaje, margen, precioSugerido, semaforo, type Semaforo } from "./precios";
@@ -225,6 +226,40 @@ export function perfumeNuevo(catalogos: Catalogos): PerfumeEditable {
 
 export function hayCambios(a: PerfumeEditable, b: PerfumeEditable): boolean {
   return JSON.stringify(a) !== JSON.stringify(b);
+}
+
+/**
+ * "lattafa khamrah qahwa" → { marca: "Lattafa", nombre: "Khamrah Qahwa" }
+ * si empieza con una marca que ya existe (la más larga que coincida).
+ * Si no, todo es el nombre y la marca queda vacía.
+ */
+export function separarMarca(texto: string, marcas: string[]): { marca: string; nombre: string } {
+  const limpio = texto.trim().replace(/\s+/g, " ");
+  const norm = (x: string) => sinAcentos(x).toLowerCase();
+  const t = norm(limpio);
+  const marca = [...marcas]
+    .sort((a, b) => b.length - a.length)
+    .find((m) => t === norm(m) || t.startsWith(`${norm(m)} `));
+  const titulo = (x: string) => x.replace(/(^|\s)(\p{L})/gu, (_, e: string, l: string) => e + l.toUpperCase());
+  if (!marca) return { marca: "", nombre: titulo(limpio) };
+  return { marca, nombre: titulo(limpio.slice(marca.length).trim()) };
+}
+
+/** Alta rápida desde Compras: un perfume con un solo tamaño. */
+export function perfumeRapido(
+  catalogos: Catalogos,
+  d: { marca: string; nombre: string; tipo: TipoPerfume; generoId: number; categoriaId: number; ml: number; precio: number; costo: number | null; publicado: boolean },
+): PerfumeEditable {
+  return {
+    ...perfumeNuevo(catalogos),
+    marca: d.marca.trim(),
+    nombre: d.nombre.trim(),
+    tipo: d.tipo,
+    generoId: d.generoId,
+    categoriaId: d.categoriaId,
+    publicado: d.publicado,
+    presentaciones: [{ ml: d.ml, precioVenta: d.precio, costo: d.costo }],
+  };
 }
 
 export { sinAcentos, slug } from "../../compartido/texto";

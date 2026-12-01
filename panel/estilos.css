@@ -1108,3 +1108,22 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; text-align: left; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .campos-2 > *, .campos-3 > * { min-width: 0; }
+
+/* ---------------------------------------------------------- compras: alta rápida y lo recién agregado */
+.compra-alta {
+  margin-top: 12px; padding: 16px; border: 1px solid var(--caramelo); border-radius: var(--radio-chico);
+  background: var(--crema);
+}
+.compra-alta[hidden] { display: none; }
+.compra-alta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.compra-alta-cabecera strong { font-size: 16px; }
+.compra-alta .panel-ayuda { margin: 4px 0 4px; }
+.compra-alta .campos-2, .compra-alta .campos-3 { margin-top: 12px; }
+.compra-alta input, .compra-alta select { font-size: 16px; }
+.compra-alta-acciones { display: flex; justify-content: flex-end; margin-top: 14px; }
+@keyframes compra-recien { from { background: var(--arena); border-color: var(--caramelo); } to { background: var(--papel); border-color: var(--linea); } }
+.compra-renglon.recien { animation: compra-recien 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .compra-renglon.recien { animation: none; } }
+@media (max-width: 760px) {
+  .compra-alta .campos-3 { grid-template-columns: 1fr 1fr; }
+}
