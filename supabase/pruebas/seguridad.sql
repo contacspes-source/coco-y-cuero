@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 164 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 174 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1050,6 +1050,78 @@ begin
   exception when raise_exception then r := 'bloqueado'; end;
   reset role;
   insert into _p values (167,'no borra pedidos que no son decants','bloqueado',r);
+end $$;
+
+-- ------------------------------------------------------------- 025 rifas
+do $$
+declare rf bigint; r text; n int; g smallint; r173 text; r174 text; r175 text;
+begin
+  -- un cliente no crea rifas
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.guardar_rifa(null, 'Rifa falsa', 'Perfume', null, 0, 50, 10); r := 'CREO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (168,'cliente crea una rifa','bloqueado',r);
+
+  -- el admin crea una de 10 boletos y aparta dos (uno pagado)
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  rf := public.guardar_rifa(null, 'Rifa de prueba', 'Khamrah', null, 600, 50, 10, current_date + 7);
+  insert into public.rifa_boleto (rifa_id, numero, nombre, telefono, pagado) values (rf, 3, 'Ana', '3312345678', true), (rf, 7, 'Luis', null, false);
+  reset role;
+  insert into _p values (169,'admin crea rifa y aparta boletos','2 1',
+    (select count(*) || ' ' || count(*) filter (where pagado and pagado_en is not null) from public.rifa_boleto where rifa_id = rf));
+
+  -- un cliente no las ve ni aparta
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*) into n from public.rifa_boleto;
+  r := n::text;
+  select count(*) into n from public.rifa;
+  r := r || ' ' || n;
+  reset role;
+  insert into _p values (170,'cliente ve rifas o boletos','0 0',r);
+
+  set local role authenticated;
+  begin insert into public.rifa_boleto (rifa_id, numero, nombre) values (rf, 1, 'Beto'); r := 'APARTO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (171,'cliente aparta un boleto','bloqueado',r);
+
+  set local role anon;
+  begin select count(*) into n from public.rifa; r := 'LEYO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (172,'anónimo lee rifas','bloqueado',r);
+
+  -- reglas del admin
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  begin insert into public.rifa_boleto (rifa_id, numero, nombre) values (rf, 11, 'Fuera'); r := 'APARTO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  r173 := r;
+
+  begin perform public.guardar_rifa(rf, 'Rifa de prueba', 'Khamrah', null, 600, 50, 5); r := 'CAMBIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  r174 := r;
+
+  begin perform public.sortear_rifa(rf, 7); r := 'SORTEO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  r175 := r;
+
+  g := public.sortear_rifa(rf);
+
+  update public.rifa_boleto set pagado = true where rifa_id = rf and numero = 7;
+  get diagnostics n = row_count;
+  begin perform public.guardar_rifa(rf, 'Otra', 'Khamrah', null, 600, 50, 10); r := 'CAMBIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (173,'boleto fuera del rango','bloqueado',r173);
+  insert into _p values (174,'dejar menos boletos que los apartados','bloqueado',r174);
+  insert into _p values (175,'ganar con un boleto sin pagar','bloqueado',r175);
+  insert into _p values (176,'el sorteo al azar escoge un pagado','3',g::text);
+  insert into _p values (177,'tras el sorteo no se mueven boletos ni la rifa','0 bloqueado', n || ' ' || r);
 end $$;
 
 select n, prueba, esperado, obtenido,

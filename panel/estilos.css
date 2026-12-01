@@ -915,14 +915,14 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
   .barra-lateral { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(248, 241, 232, 0.98); }
   .navegacion {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; order: 0;
-    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0;
+    display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0;
     width: auto; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: rgba(255, 253, 250, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--linea); box-shadow: 0 -6px 24px rgba(60, 40, 20, 0.06); overflow: visible;
   }
-  .navegacion a { flex-direction: column; gap: 3px; min-height: 0; padding: 4px 0 2px; border-radius: 12px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.01em; color: var(--tinta-tenue); background: none; }
+  .navegacion a { flex-direction: column; gap: 3px; min-height: 0; padding: 4px 0 2px; border-radius: 12px; font-size: 10px; letter-spacing: -0.01em !important; font-weight: 500; letter-spacing: 0.01em; color: var(--tinta-tenue); background: none; }
   .navegacion a:hover { background: none; }
-  .nav-icono { display: inline-flex; width: 46px; height: 30px; border-radius: 999px; transition: background 0.15s; color: inherit; }
+  .nav-icono { display: inline-flex; width: 40px; height: 30px; border-radius: 999px; transition: background 0.15s; color: inherit; }
   .nav-icono svg { width: 22px; height: 22px; }
   .navegacion a.activo { background: none; color: var(--cuero); }
   .navegacion a.activo .nav-icono { background: var(--arena); color: var(--cuero); }
@@ -1141,3 +1141,116 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .compra-alta-foto .foto-vacia { font-size: 12.5px; }
 .compra-alta-foto-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .compra-alta-foto-texto .foto-acciones { margin-top: 6px; }
+
+/* ---------------------------------------------------------- rifas */
+.rifa-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.rifa-tarjeta {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  padding: 12px 16px 12px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.rifa-tarjeta:hover { border-color: var(--caramelo); transform: translateY(-1px); }
+.rifa-tarjeta.sorteada { background: transparent; border-style: dashed; }
+.rifa-tarjeta-texto { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rifa-tarjeta-texto .renglon-titulo { white-space: normal; }
+.rifa-tarjeta-cifras { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12.5px; color: var(--tinta-suave); white-space: nowrap; }
+.rifa-tarjeta-cifras strong { font-family: var(--display); font-size: 24px; font-weight: 500; color: var(--tinta); font-variant-numeric: lining-nums; }
+.rifa-icono { display: grid; place-items: center; font-size: 28px; background: var(--crema); }
+.rifa-barra { display: flex; height: 6px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: var(--linea); }
+.rifa-barra-pagado { background: var(--cuero); }
+.rifa-barra-apartado { background: var(--caramelo); }
+
+.rifa-cabecera { justify-content: flex-start; align-items: center; gap: 16px; }
+.rifa-kpis { margin-bottom: 16px; }
+
+.rifa-form .campos-2, .rifa-form .campos-3 { margin-top: 14px; }
+.rifa-premio-elegido { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border-radius: var(--radio-chico); background: var(--crema); font-size: 14px; }
+.rifa-premio-elegido span { flex: 1; min-width: 0; }
+.rifa-premio-elegido[hidden] { display: none; }
+.rifa-calculo { margin: 12px 0 0; padding: 10px 14px; border-radius: var(--radio-chico); background: var(--sano-fondo); color: var(--sano); font-size: 14px; }
+.rifa-calculo:empty { display: none; }
+
+.rifa-numeros-cabecera { flex-wrap: wrap; margin-bottom: 8px; }
+.rifa-leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--tinta-suave); }
+.rifa-leyenda li { display: flex; align-items: center; gap: 6px; }
+.rifa-leyenda .rifa-numero { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 5px; }
+.rifa-compartir { display: flex; gap: 8px; flex-wrap: wrap; }
+.rifa-compartir .boton-con-icono svg { width: 16px; height: 16px; fill: currentColor; }
+
+.rifa-numeros { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; }
+.rifa-numero {
+  display: inline-grid; place-items: center; min-height: 52px; padding: 0 4px;
+  font: 500 17px/1 var(--util); font-variant-numeric: tabular-nums; cursor: pointer;
+  border-radius: var(--radio-chico); border: 1px solid var(--linea-fuerte);
+  background: var(--papel); color: var(--tinta);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.rifa-numero:active { transform: scale(0.95); }
+.rifa-numero.apartado { background: var(--justo-fondo); border-color: #e2cfa4; color: var(--justo); }
+.rifa-numero.pagado { background: var(--cuero); border-color: var(--cuero); color: #fff; }
+.rifa-numero.ganador { background: var(--sano); border-color: var(--sano); color: #fff; box-shadow: 0 0 0 3px #d9c27a; }
+.rifa-numero.elegido { background: var(--ebano); border-color: var(--ebano); color: #fff; box-shadow: 0 0 0 3px var(--caramelo); }
+.rifa-numero.viendo { box-shadow: 0 0 0 3px var(--ebano); }
+
+.rifa-detalle { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 0 14px; padding: 12px 16px; border-radius: var(--radio-chico); background: var(--crema); }
+.rifa-detalle[hidden] { display: none; }
+.rifa-detalle-numero { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 500; line-height: 1; color: var(--cuero); font-variant-numeric: lining-nums; }
+.rifa-detalle-texto { flex: 1; min-width: 160px; }
+.rifa-detalle-texto .renglon-titulo { white-space: normal; }
+.rifa-detalle-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.rifa-apartar {
+  position: sticky; bottom: 0; z-index: 5; margin-top: 14px; padding: 16px 18px;
+  background: var(--papel); border: 1px solid var(--caramelo); border-radius: var(--radio);
+  box-shadow: 0 -8px 28px rgba(46, 31, 22, 0.12);
+}
+.rifa-apartar[hidden] { display: none; }
+.rifa-apartar-resumen { margin: 0 0 4px; font-size: 15px; }
+.rifa-apartar-resumen .campo-error { display: block; }
+.rifa-apartar-resumen.con-error { color: var(--bajo); }
+.rifa-apartar-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rifa-apartar-campos > * { min-width: 0; }
+.rifa-apartar-pie { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.rifa-apartar-pie .casilla { margin-right: auto; font-size: 15px; }
+.rifa-apartar-pie .casilla input { width: 22px; height: 22px; }
+
+.rifa-comprador {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 14px 16px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio);
+}
+.rifa-comprador-texto { min-width: 0; flex: 1; }
+.rifa-comprador-texto .renglon-titulo { white-space: normal; }
+.rifa-comprador-numeros { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.rifa-chip { padding: 3px 9px; border-radius: 999px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rifa-chip.apartado { background: var(--justo-fondo); color: var(--justo); }
+.rifa-chip.pagado { background: var(--cuero); color: #fff; }
+.rifa-chip.ganador { background: var(--sano); color: #fff; }
+.rifa-comprador-acciones { display: flex; align-items: center; gap: 12px; }
+.rifa-comprador-debe { margin: 0; font-weight: 500; color: var(--sano); white-space: nowrap; }
+.rifa-comprador-debe.debe { color: var(--bajo); }
+
+.rifa-sorteo { display: flex; flex-direction: column; gap: 16px; }
+.rifa-ganador { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 28px 24px; }
+.rifa-ganador .panel-ayuda { margin: 6px 0 12px; max-width: 460px; }
+.rifa-ganador-numero { margin: 4px 0; font-family: var(--display); font-size: 104px; font-weight: 500; line-height: 1; color: var(--cuero); font-variant-numeric: lining-nums tabular-nums; }
+.rifa-girando { color: var(--caramelo); }
+.rifa-ganador-nombre { margin: 0; font-family: var(--display); font-size: 30px; min-height: 1em; }
+.rifa-ganador .boton-con-icono svg { width: 18px; height: 18px; fill: currentColor; }
+.rifa-fuera { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.rifa-fuera .campo { flex: 1; min-width: 140px; max-width: 220px; }
+.rifa-fuera .boton { margin-top: 26px; }
+.rifa-datos { display: flex; flex-direction: column; gap: 16px; }
+
+@media (max-width: 600px) {
+  .rifa-lista { grid-template-columns: 1fr; }
+  .rifa-tarjeta { grid-template-columns: 52px minmax(0, 1fr); }
+  .rifa-tarjeta .mini { width: 52px; height: 52px; }
+  .rifa-tarjeta-cifras { grid-column: 2; flex-direction: row; align-items: baseline; gap: 10px; }
+  .rifa-numeros { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+  .rifa-numero { min-height: 48px; font-size: 16px; }
+  .rifa-apartar { margin-left: -4px; margin-right: -4px; padding: 14px; }
+  .rifa-apartar-campos { grid-template-columns: 1fr; gap: 0; }
+  .rifa-ganador-numero { font-size: 80px; }
+}
