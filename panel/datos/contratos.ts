@@ -13,15 +13,18 @@ import type {
   NuevaCompra,
   NuevoGasto,
   ResumenGastos,
+  DatosDecants,
   FormaPago,
   ClienteAdmin,
   ClienteEditable,
+  NuevaVentaDecant,
   NuevoPedido,
   PedidoAdmin,
   Perfume,
   PerfumeEditable,
   Reporte,
   Rol,
+  TamanoDecant,
   Usuario,
 } from "../../compartido/tipos";
 
@@ -96,4 +99,44 @@ export interface RepositorioGastos {
   registrarGasto(g: NuevoGasto): Promise<number>;
   borrarGasto(id: number): Promise<void>;
   resumen(desde: string, hasta: string): Promise<ResumenGastos>;
+}
+
+export interface RepositorioDecants {
+  /** Tamaños, precios fijos y frascos abiertos. Solo admin. */
+  cargar(): Promise<DatosDecants>;
+  guardarTamano(t: TamanoDecant): Promise<void>;
+  borrarTamano(ml: number): Promise<void>;
+  borrarPrecio(perfumeId: number, ml: number): Promise<void>;
+  /** Devuelve el id del frasco. `descontar` saca una pieza del inventario. */
+  abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean): Promise<number>;
+  /** mlRestante null = no cambiarlo. */
+  ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void>;
+  /** `abono` ya trae lo que se cobra al registrar. Devuelve el id del pedido. */
+  venderDecant(v: NuevaVentaDecant): Promise<number>;
+}
+
+/** Bitmap de 1 bit: 1 = punto negro. `filas` × `ancho` pixeles, renglón por renglón. */
+export interface Bitmap {
+  ancho: number;
+  alto: number;
+  pixeles: Uint8Array;
+}
+
+/** Un paso del trabajo de impresión: un paquete y, si aplica, la respuesta a esperar. */
+export interface PasoDeImpresion {
+  paquete: Uint8Array;
+  /** tipo de paquete que contesta la impresora; null = no contesta */
+  respuesta: number | null;
+  /** repetir hasta que el primer byte de la respuesta sea 1 (máx. intentos) */
+  repetirHastaOk?: number;
+}
+
+export interface ImpresoraEtiquetas {
+  /** ¿Este navegador puede hablar con impresoras Bluetooth? (Safari en iPhone/iPad no) */
+  disponible(): boolean;
+  /** Abre el selector del navegador. Devuelve el nombre de la impresora. */
+  conectar(): Promise<string>;
+  conectada(): string | null;
+  enviar(pasos: PasoDeImpresion[]): Promise<void>;
+  desconectar(): void;
 }

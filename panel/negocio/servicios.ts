@@ -15,6 +15,8 @@ import { normalizar, validarPerfume } from "./validacion";
 import { crearServicioGastos } from "./gastos";
 import { crearServicioReportes } from "./reportes";
 import { crearServicioVentas } from "./ventas";
+import { crearServicioDecants } from "./decants";
+import { crearServicioEtiquetas } from "./etiquetas";
 
 export class ServicioCatalogo {
   constructor(
@@ -184,12 +186,15 @@ export class ServicioSesion {
  * concreta se usa. La pantalla llama a esto y nunca ve a Supabase.
  */
 export function crearServicios() {
+  const ventas = crearServicioVentas();
   return {
     catalogo: new ServicioCatalogo(new RepositorioCatalogoSupabase(), new RepositorioFotosSupabase()),
     sesion: new ServicioSesion(new RepositorioSesionSupabase()),
-    ventas: crearServicioVentas(),
+    ventas,
     reportes: crearServicioReportes(),
     gastos: crearServicioGastos(),
+    decants: crearServicioDecants(ventas),
+    etiquetas: crearServicioEtiquetas(),
   };
 }
 

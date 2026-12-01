@@ -1,0 +1,192 @@
+/**
+ * Etiquetas para los decants (impresora Niimbot D11 por Bluetooth).
+ *
+ * Qué lleva la etiqueta (lo pidió Jorge): nombre del perfume, ml y fecha.
+ *
+ * El protocolo de Niimbot no es público. Esto sigue el que documentó la
+ * comunidad (proyecto niimprint) para la D11:
+ *   densidad → tipo de etiqueta → inicio → inicio de página → tamaño →
+ *   un paquete por renglón de puntos → fin de página → fin.
+ * Cada paquete: 55 55 | tipo | largo | datos | suma XOR | AA AA.
+ * No se probó con una impresora real: si algo falla, la etiqueta se
+ * puede guardar como imagen e imprimir desde la app de Niimbot.
+ *
+ * La cabeza de la D11 mide 12 mm (96 puntos, 8 puntos por mm). La
+ * etiqueta se dibuja acostada (largo × 12 mm) y se gira para imprimir.
+ * Pruebas en pruebas/etiquetas.test.ts.
+ */
+import type { Bitmap, ImpresoraEtiquetas, PasoDeImpresion } from "../datos/contratos";
+import { ImpresoraNiimbotBluetooth } from "../datos/impresora-niimbot";
+import { fmtMl } from "./decants";
+
+export type { Bitmap } from "../datos/contratos";
+
+export const PUNTOS_POR_MM = 8;
+/** Ancho de la cabeza de impresión de la D11, en puntos. */
+export const ANCHO_CABEZA = 96;
+
+export interface TamanoEtiqueta {
+  clave: string;
+  nombre: string;
+  /** largo de la etiqueta (lo que avanza el papel) */
+  largoMm: number;
+  /** alto (lo ancho del rollo); la D11 imprime hasta 12 mm */
+  altoMm: number;
+}
+
+/** Rollos comunes de la D11. */
+export const TAMANOS_ETIQUETA: TamanoEtiqueta[] = [
+  { clave: "40x12", nombre: "40 × 12 mm", largoMm: 40, altoMm: 12 },
+  { clave: "30x12", nombre: "30 × 12 mm", largoMm: 30, altoMm: 12 },
+  { clave: "22x12", nombre: "22 × 12 mm", largoMm: 22, altoMm: 12 },
+  { clave: "30x15", nombre: "30 × 15 mm", largoMm: 30, altoMm: 15 },
+];
+
+export const tamanoEtiqueta = (clave: string | null | undefined) => TAMANOS_ETIQUETA.find((t) => t.clave === clave) ?? TAMANOS_ETIQUETA[0]!;
+
+/** Medidas en puntos del dibujo acostado. El alto nunca pasa de la cabeza. */
+export function medidasEtiqueta(t: TamanoEtiqueta): { ancho: number; alto: number } {
+  return { ancho: t.largoMm * PUNTOS_POR_MM, alto: Math.min(ANCHO_CABEZA, t.altoMm * PUNTOS_POR_MM) };
+}
+
+export interface TextoEtiqueta {
+  nombre: string;
+  detalle: string;
+}
+
+/** "Khamrah" / "5 ml · 30/11/2026". */
+export function textoDeEtiqueta(d: { nombre: string; ml: number }, fecha: Date = new Date()): TextoEtiqueta {
+  const dia = fecha.toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "2-digit", year: "numeric" });
+  return { nombre: d.nombre.trim().replace(/\s+/g, " "), detalle: `${fmtMl(d.ml)} · ${dia}` };
+}
+
+// ------------------------------------------------------------------
+// Bitmap
+// ------------------------------------------------------------------
+
+/** Gira 90° a la derecha: el renglón de arriba del dibujo queda como la columna derecha. */
+export function girar90(b: Bitmap): Bitmap {
+  const r: Bitmap = { ancho: b.alto, alto: b.ancho, pixeles: new Uint8Array(b.ancho * b.alto) };
+  for (let y = 0; y < b.alto; y++) {
+    for (let x = 0; x < b.ancho; x++) {
+      // (x, y) → (alto - 1 - y, x)
+      r.pixeles[x * r.ancho + (b.alto - 1 - y)] = b.pixeles[y * b.ancho + x]!;
+    }
+  }
+  return r;
+}
+
+export function girar180(b: Bitmap): Bitmap {
+  return { ancho: b.ancho, alto: b.alto, pixeles: Uint8Array.from(b.pixeles).reverse() };
+}
+
+/** Centra el bitmap en un ancho fijo (la cabeza de 96 puntos). */
+export function centrarEnAncho(b: Bitmap, ancho: number): Bitmap {
+  if (b.ancho === ancho) return b;
+  const r: Bitmap = { ancho, alto: b.alto, pixeles: new Uint8Array(ancho * b.alto) };
+  const desde = Math.floor((ancho - b.ancho) / 2);
+  for (let y = 0; y < b.alto; y++) {
+    for (let x = 0; x < b.ancho; x++) {
+      const nx = x + desde;
+      if (nx >= 0 && nx < ancho) r.pixeles[y * ancho + nx] = b.pixeles[y * b.ancho + x]!;
+    }
+  }
+  return r;
+}
+
+/** Un renglón empacado: 8 puntos por byte, el primero en el bit más alto. */
+export function empacarRenglon(b: Bitmap, y: number): Uint8Array {
+  const bytes = new Uint8Array(Math.ceil(b.ancho / 8));
+  for (let x = 0; x < b.ancho; x++) {
+    if (b.pixeles[y * b.ancho + x]) bytes[x >> 3]! |= 0x80 >> (x & 7);
+  }
+  return bytes;
+}
+
+// ------------------------------------------------------------------
+// Protocolo Niimbot
+// ------------------------------------------------------------------
+
+export const NIIMBOT = {
+  DENSIDAD: 0x21,
+  TIPO_ETIQUETA: 0x23,
+  INICIO: 0x01,
+  INICIO_PAGINA: 0x03,
+  TAMANO: 0x13,
+  RENGLON: 0x85,
+  FIN_PAGINA: 0xe3,
+  FIN: 0xf3,
+} as const;
+
+export function paquete(tipo: number, datos: ArrayLike<number> = []): Uint8Array {
+  const p = new Uint8Array(datos.length + 7);
+  p[0] = 0x55;
+  p[1] = 0x55;
+  p[2] = tipo;
+  p[3] = datos.length;
+  let suma = tipo ^ datos.length;
+  for (let i = 0; i < datos.length; i++) {
+    p[4 + i] = datos[i]!;
+    suma ^= datos[i]!;
+  }
+  p[4 + datos.length] = suma;
+  p[5 + datos.length] = 0xaa;
+  p[6 + datos.length] = 0xaa;
+  return p;
+}
+
+const u16 = (n: number) => [(n >> 8) & 0xff, n & 0xff];
+
+/**
+ * Pasos para imprimir un bitmap ya girado (ancho = cabeza, alto = largo
+ * de la etiqueta). Densidad de 1 (clara) a 5 (oscura).
+ */
+export function trabajoNiimbot(b: Bitmap, densidad = 3): PasoDeImpresion[] {
+  const d = Math.max(1, Math.min(5, Math.round(densidad)));
+  const pasos: PasoDeImpresion[] = [
+    { paquete: paquete(NIIMBOT.DENSIDAD, [d]), respuesta: NIIMBOT.DENSIDAD + 0x10 },
+    // 1 = etiqueta con separación (los rollos normales de la D11)
+    { paquete: paquete(NIIMBOT.TIPO_ETIQUETA, [1]), respuesta: NIIMBOT.TIPO_ETIQUETA + 0x10 },
+    { paquete: paquete(NIIMBOT.INICIO, [1]), respuesta: NIIMBOT.INICIO + 1 },
+    { paquete: paquete(NIIMBOT.INICIO_PAGINA, [1]), respuesta: NIIMBOT.INICIO_PAGINA + 1 },
+    // renglones (largo) y luego puntos por renglón (ancho)
+    { paquete: paquete(NIIMBOT.TAMANO, [...u16(b.alto), ...u16(b.ancho)]), respuesta: NIIMBOT.TAMANO + 1 },
+  ];
+  for (let y = 0; y < b.alto; y++) {
+    // número de renglón, tres conteos (pueden ir en cero) y repeticiones = 1
+    pasos.push({ paquete: paquete(NIIMBOT.RENGLON, [...u16(y), 0, 0, 0, 1, ...empacarRenglon(b, y)]), respuesta: null });
+  }
+  pasos.push(
+    { paquete: paquete(NIIMBOT.FIN_PAGINA, [1]), respuesta: NIIMBOT.FIN_PAGINA + 1, repetirHastaOk: 20 },
+    { paquete: paquete(NIIMBOT.FIN, [1]), respuesta: NIIMBOT.FIN + 1, repetirHastaOk: 30 },
+  );
+  return pasos;
+}
+
+/** Prepara el dibujo acostado para la impresora: lo gira y lo centra en la cabeza. */
+export function bitmapParaImprimir(acostado: Bitmap, voltear = false): Bitmap {
+  const parado = centrarEnAncho(girar90(acostado), ANCHO_CABEZA);
+  return voltear ? girar180(parado) : parado;
+}
+
+// ------------------------------------------------------------------
+// Casos de uso
+// ------------------------------------------------------------------
+
+export class ServicioEtiquetas {
+  constructor(private readonly impresora: ImpresoraEtiquetas) {}
+
+  disponible = () => this.impresora.disponible();
+  conectada = () => this.impresora.conectada();
+  conectar = () => this.impresora.conectar();
+  desconectar = () => this.impresora.desconectar();
+
+  async imprimir(acostado: Bitmap, opciones: { densidad?: number; voltear?: boolean; copias?: number } = {}): Promise<void> {
+    const pasos = trabajoNiimbot(bitmapParaImprimir(acostado, opciones.voltear), opciones.densidad);
+    for (let i = 0; i < Math.max(1, Math.min(10, opciones.copias ?? 1)); i++) await this.impresora.enviar(pasos);
+  }
+}
+
+export function crearServicioEtiquetas() {
+  return new ServicioEtiquetas(new ImpresoraNiimbotBluetooth());
+}
