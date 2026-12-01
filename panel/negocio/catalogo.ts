@@ -248,7 +248,7 @@ export function separarMarca(texto: string, marcas: string[]): { marca: string; 
 /** Alta rápida desde Compras: un perfume con un solo tamaño. */
 export function perfumeRapido(
   catalogos: Catalogos,
-  d: { marca: string; nombre: string; tipo: TipoPerfume; generoId: number; categoriaId: number; ml: number; precio: number; costo: number | null; publicado: boolean },
+  d: { marca: string; nombre: string; tipo: TipoPerfume; generoId: number; categoriaId: number; ml: number; precio: number; costo: number | null; publicado: boolean; imagenUrl?: string | null },
 ): PerfumeEditable {
   return {
     ...perfumeNuevo(catalogos),
@@ -258,6 +258,7 @@ export function perfumeRapido(
     generoId: d.generoId,
     categoriaId: d.categoriaId,
     publicado: d.publicado,
+    imagenUrl: d.imagenUrl ?? null,
     presentaciones: [{ ml: d.ml, precioVenta: d.precio, costo: d.costo }],
   };
 }

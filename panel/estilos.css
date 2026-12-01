@@ -1127,3 +1127,17 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 @media (max-width: 760px) {
   .compra-alta .campos-3 { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------------------------------------------------------- fotos: arrastrar y soltar */
+.zona-arrastre { transition: outline-color 0.15s, background 0.15s; outline: 2px dashed transparent; outline-offset: -6px; }
+.zona-arrastre.arrastrando { outline-color: var(--caramelo); background: var(--arena); }
+.zona-arrastre:focus-visible { outline-color: var(--cuero); }
+.compra-alta-foto-fila { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.compra-alta-foto {
+  flex: none; width: 120px; height: 120px; border: 1px dashed var(--linea-fuerte); border-radius: var(--radio-chico);
+  background: #fff; display: grid; place-items: center; text-align: center; padding: 8px; overflow: hidden;
+}
+.compra-alta-foto img { width: 100%; height: 100%; object-fit: contain; }
+.compra-alta-foto .foto-vacia { font-size: 12.5px; }
+.compra-alta-foto-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.compra-alta-foto-texto .foto-acciones { margin-top: 6px; }
