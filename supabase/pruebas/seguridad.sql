@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 120 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 141 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -660,6 +660,7 @@ begin
   begin perform public.borrar_cliente(beto); r := 'BORRO';
   exception when others then r := 'rechazado'; end;
   reset role; insert into _p values (106,'borrar cliente de baja con pedidos','rechazado',r);
+  update public.cliente set activo = true where id = beto;  -- las pruebas siguientes le venden a Beto
 
   -- Dani de baja y sin pedidos: se borra con su cuenta y el correo queda libre
   update public.cliente set activo = false where id = dani;
@@ -781,6 +782,111 @@ begin
   begin select count(*)::text into r from public.existencia; r := 'LEYO ' || r;
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (123,'anon lee el inventario','bloqueado',r);
+end $$;
+
+-- ===== 022 · COMPRAS DE MERCANCÍA, GASTOS Y EXISTENCIA PÚBLICA =====
+do $$
+declare r text; pres bigint; pres2 bigint; precio numeric; v_compra bigint; antes int;
+begin
+  select pr.id, pr.precio_venta into pres, precio from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc limit 1;
+  select pr.id into pres2 from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado and pr.id <> pres order by pr.id desc limit 1;
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 2),
+                                                       jsonb_build_object('presentacion_id', pres2, 'piezas', null)));
+  -- compra: 3 piezas de uno (ya tenía 2) y 4 de otro sin inventario; proveedor nuevo
+  v_compra := public.registrar_compra(jsonb_build_array(
+              jsonb_build_object('presentacion_id', pres,  'piezas', 3, 'costo', round(precio * 0.5)),
+              jsonb_build_object('presentacion_id', pres2, 'piezas', 4, 'costo', 100)),
+            'Proveedor Prueba 022', null, 'primera compra');
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (135,'la compra suma piezas','5',r);
+  select piezas::text into r from public.existencia where presentacion_id = pres2;
+  insert into _p values (136,'la compra empieza inventario','4',r);
+  select (cambio || ' ' || motivo || ' ' || (compra_id = v_compra)) into r from public.existencia_movimiento where presentacion_id = pres order by id desc limit 1;
+  insert into _p values (137,'la entrada queda en el historial','3 compra true',r);
+  select (piezas || ' ' || total::numeric(12,2)) into r from public.compra where id = v_compra;
+  insert into _p values (138,'total de la compra', '7 ' || (round(precio * 0.5) * 3 + 400)::numeric(12,2), r);
+  select privado.costo_vigente(pres)::numeric(10,2)::text into r;
+  insert into _p values (139,'el costo de la compra queda en el catálogo', round(precio * 0.5)::numeric(10,2)::text, r);
+  select count(*)::text into r from public.proveedor where nombre = 'Proveedor Prueba 022';
+  insert into _p values (140,'proveedor nuevo se da de alta','1',r);
+
+  -- sin perfumes o con piezas en 0: no
+  set local role authenticated;
+  begin perform public.registrar_compra('[]'::jsonb); r := 'ACEPTO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (141,'compra vacía','bloqueado',r);
+  set local role authenticated;
+  begin perform public.registrar_compra(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 0, 'costo', 10))); r := 'ACEPTO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (142,'compra con 0 piezas','bloqueado',r);
+
+  -- borrar la compra regresa el inventario (sin bajar de 0)
+  set local role authenticated;
+  perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres2, 'piezas', 1)));
+  perform public.borrar_compra(v_compra);
+  reset role;
+  select (select piezas from public.existencia where presentacion_id = pres) || ' ' || (select piezas from public.existencia where presentacion_id = pres2) into r;
+  insert into _p values (143,'borrar compra resta sus piezas','2 0',r);
+  select count(*)::text into r from public.compra_renglon where compra_id = v_compra;
+  insert into _p values (144,'borrar compra borra sus renglones','0',r);
+
+  -- gastos
+  set local role authenticated;
+  insert into public.gasto (categoria, concepto, monto, forma) values ('transporte', 'Uber al proveedor', 120, 'efectivo');
+  insert into public.gasto (categoria, concepto, monto) values ('decants', 'Jeringas y atomizadores', 300);
+  select (public.resumen_gastos(current_date - 1, current_date + 1) ->> 'total') into r;
+  reset role; insert into _p values (145,'resumen suma los gastos','420.00',r);
+  set local role authenticated;
+  begin insert into public.gasto (categoria, concepto, monto) values ('otro', 'negativo', -5); r := 'ACEPTO';
+  exception when check_violation then r := 'bloqueado'; end;
+  reset role; insert into _p values (146,'gasto negativo','bloqueado',r);
+
+  -- el sitio ve las piezas de lo publicado, pero no costos, compras ni gastos
+  set local role anon;
+  select (x ->> 'piezas') into r from public.catalogo_publico c, json_array_elements(c.presentaciones) x where (x ->> 'id')::bigint = pres;
+  reset role; insert into _p values (147,'anon ve piezas en el catálogo','2',r);
+  set local role anon;
+  begin select count(*)::text into r from public.gasto; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (148,'anon lee gastos','bloqueado',r);
+  set local role anon;
+  begin select count(*)::text into r from public.compra_renglon; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (149,'anon lee compras','bloqueado',r);
+  set local role anon;
+  begin perform public.registrar_compra(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 1, 'costo', 1))); r := 'COMPRO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (150,'anon registra compra','bloqueado',r);
+
+  -- un perfume despublicado no enseña sus piezas
+  update public.perfume set publicado = false where id = (select perfume_id from public.presentacion where id = pres);
+  set local role anon;
+  select coalesce(public.piezas_publicas(pres)::text, 'null') into r;
+  reset role; insert into _p values (151,'piezas de un despublicado','null',r);
+  update public.perfume set publicado = true where id = (select perfume_id from public.presentacion where id = pres);
+
+  -- un cliente no ve ni registra gastos o compras
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*)::text into r from public.gasto;
+  reset role; insert into _p values (152,'cliente lee gastos','0',r);
+  set local role authenticated;
+  begin insert into public.gasto (categoria, concepto, monto) values ('otro', 'colado', 5); r := 'INSERTO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (153,'cliente agrega un gasto','bloqueado',r);
+  set local role authenticated;
+  begin perform public.registrar_compra(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 1, 'costo', 1))); r := 'COMPRO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (154,'cliente registra compra','bloqueado',r);
+  set local role authenticated;
+  begin perform public.resumen_gastos(current_date, current_date); r := 'VIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (155,'cliente ve el resumen de gastos','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

@@ -8,6 +8,11 @@ import type {
   CambioDePrecio,
   CambiosDePedido,
   Catalogos,
+  Compra,
+  Gasto,
+  NuevaCompra,
+  NuevoGasto,
+  ResumenGastos,
   FormaPago,
   ClienteAdmin,
   ClienteEditable,
@@ -77,4 +82,18 @@ export interface RepositorioVentas {
 export interface RepositorioReportes {
   /** Fechas "AAAA-MM-DD", hora de México. Solo admin. */
   reporte(desde: string, hasta: string): Promise<Reporte>;
+}
+
+export interface RepositorioGastos {
+  /** Compras con fecha entre desde y hasta ("AAAA-MM-DD"), la más nueva primero. */
+  listarCompras(desde: string, hasta: string): Promise<Compra[]>;
+  /** Suma las piezas a la existencia. Devuelve el id de la compra. */
+  registrarCompra(c: NuevaCompra): Promise<number>;
+  /** Resta sus piezas del inventario (sin bajar de 0) y la borra. */
+  borrarCompra(id: number): Promise<void>;
+  proveedores(): Promise<string[]>;
+  listarGastos(desde: string, hasta: string): Promise<Gasto[]>;
+  registrarGasto(g: NuevoGasto): Promise<number>;
+  borrarGasto(id: number): Promise<void>;
+  resumen(desde: string, hasta: string): Promise<ResumenGastos>;
 }

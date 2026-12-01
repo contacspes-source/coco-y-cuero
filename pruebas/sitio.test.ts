@@ -98,6 +98,7 @@ describe("filtros en la URL", () => {
       precio: "1000-2000",
       tipos: ["edp", "parfum"],
       marca: "paco-rabanne",
+      disponible: true,
     };
     expect(leerFiltros(escribirFiltros(f))).toEqual(f);
   });

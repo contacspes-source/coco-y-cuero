@@ -12,6 +12,7 @@ import { RepositorioSesionSupabase } from "../datos/repositorio-sesion";
 import { cambiosDe, slug, type RenglonDeAjuste } from "./catalogo";
 import { ErrorDeAcceso, ErrorDeValidacion } from "./errores";
 import { normalizar, validarPerfume } from "./validacion";
+import { crearServicioGastos } from "./gastos";
 import { crearServicioReportes } from "./reportes";
 import { crearServicioVentas } from "./ventas";
 
@@ -188,6 +189,7 @@ export function crearServicios() {
     sesion: new ServicioSesion(new RepositorioSesionSupabase()),
     ventas: crearServicioVentas(),
     reportes: crearServicioReportes(),
+    gastos: crearServicioGastos(),
   };
 }
 

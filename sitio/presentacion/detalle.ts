@@ -12,6 +12,8 @@ import {
   notasPorFamilia,
   precioDesde,
   similares,
+  textoDisponibilidad,
+  disponibilidad,
 } from "../negocio/catalogo";
 import { precioConBienvenida } from "../negocio/cuenta";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO, GARANTIA, PASOS_DE_COMPRA } from "../negocio/tienda";
@@ -46,7 +48,8 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
   const foto = urlDeFoto(p.imagenUrl);
   const categoria = CATEGORIAS.find((c) => c.clave === p.categoria);
   const genero = GENEROS.find((g) => g.clave === p.genero)?.nombre;
-  let elegida = p.presentaciones[0] ?? null;
+  // abre en el primer tamaño que hay en existencia (si hay alguno)
+  let elegida = p.presentaciones.find((x) => (x.piezas ?? 0) > 0) ?? p.presentaciones[0] ?? null;
 
   const precio = h("p", { clase: "det-precio" });
   const bienvenida = h("p", { clase: "det-bienvenida" });
@@ -64,6 +67,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
     "Apartar",
   );
 
+  const aviso = h("p", { clase: "det-aviso" });
   const tamanos = h("div", { clase: "det-tamanos", role: "radiogroup", "aria-label": "Tamaño" });
   function elegir(pr: typeof elegida) {
     elegida = pr;
@@ -82,6 +86,9 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
       );
     }
     whatsapp.setAttribute("href", linkWhatsApp(mensajeWhatsAppTamano(p, pr?.ml ?? 0)));
+    const disp = disponibilidad(pr?.piezas);
+    aviso.textContent = textoDisponibilidad(pr?.piezas);
+    aviso.className = `det-aviso${disp === "disponible" || disp === "ultimas" ? " det-aviso-disponible" : ""}`;
     apartar.disabled = !pr;
     for (const b of tamanos.querySelectorAll<HTMLButtonElement>("button")) {
       const activo = Number(b.dataset.ml) === pr?.ml;
@@ -96,6 +103,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
         { type: "button", role: "radio", clase: "det-tamano", dataset: { ml: String(pr.ml) }, al: { click: () => elegir(pr) } },
         h("strong", null, `${pr.ml} ml`),
         h("span", null, pesos.format(pr.precio)),
+        (pr.piezas ?? 0) > 0 ? h("small", { clase: "det-tamano-existencia" }, "Disponible") : null,
       ),
     );
   }
@@ -168,7 +176,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
       bienvenida,
       p.presentaciones.length > 1 ? tamanos : p.presentaciones[0] ? h("p", { clase: "det-un-tamano" }, `Presentación de ${p.presentaciones[0].ml} ml`) : null,
       h("div", { clase: "det-acciones" }, apartar, whatsapp),
-      h("p", { clase: "det-aviso" }, "Sobre pedido. Te confirmamos disponibilidad antes de cobrarte."),
+      aviso,
 
       h("section", { clase: "det-seccion" }, h("h3", null, "Descripción"), h("p", { clase: "det-descripcion" }, descripcionDe(p))),
 

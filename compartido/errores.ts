@@ -65,7 +65,9 @@ export function traducirError(e: unknown): ErrorDeDatos {
     case "P0002":
       return new ErrorDeDatos("no-existe", msg);
     case "PGRST202":
-      // la función con esos parámetros no existe: el panel es más nuevo que la base
+    case "PGRST205":
+    case "42P01":
+      // la función o la tabla con esos parámetros no existe: el panel es más nuevo que la base
       return new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la actualización más reciente de la base (ver el PR). Mientras, esta opción no funciona.", "falta_migracion");
     case "PGRST301":
     case "PGRST303":

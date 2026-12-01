@@ -17,6 +17,7 @@ import { vistaPedido, vistaPedidos } from "./vistas/pedidos";
 import { vistaVenta } from "./vistas/venta";
 import { vistaDeudores } from "./vistas/deudores";
 import { vistaReportes } from "./vistas/reportes";
+import { vistaCompras } from "./vistas/compras";
 
 const raiz = document.getElementById("app")!;
 
@@ -88,6 +89,7 @@ function pintarMarco() {
         enlace("#/clientes", "Clientes", "clientes"),
         enlace("#/", "Catálogo", "catalogo"),
         enlace("#/precios", "Precios", "precios"),
+        enlace("#/compras", "Compras", "compras"),
         enlace("#/reportes", "Reportes", "reportes"),
       ),
       h(
@@ -134,7 +136,7 @@ function enrutar(forzar = false) {
 
   document.querySelectorAll<HTMLElement>(".navegacion a").forEach((a) => {
     const r = a.dataset.ruta!;
-    const seccion = /^#\/(pedidos|clientes|precios|reportes|venta|deudores)/.exec(ruta)?.[0] ?? "#/";
+    const seccion = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores)/.exec(ruta)?.[0] ?? "#/";
     a.classList.toggle("activo", r === seccion);
   });
 
@@ -169,6 +171,9 @@ function pintarRuta(ruta: string) {
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);
     titulo = "Reportes";
+  } else if (ruta === "#/compras" || ruta === "#/compras/gastos") {
+    vista = vistaCompras(ruta === "#/compras" ? "mercancia" : "gastos", sesionVencida);
+    titulo = ruta === "#/compras" ? "Compras de mercancía" : "Gastos operativos";
   } else if (ruta === "#/precios") {
     vista = vistaPreciosCostos(sesionVencida);
     titulo = "Precios y costos";

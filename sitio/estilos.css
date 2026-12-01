@@ -1237,3 +1237,20 @@ html.encabezado-oculto .barra-fija{top:0}
 .ver-mas{display:flex;flex-direction:column;align-items:center;gap:10px;margin:34px 0 10px}
 .ver-mas[hidden]{display:none}
 .ver-mas small{font-size:13px;color:var(--tinta-suave)}
+
+/* ---------------------------------------------------------- existencia (lo que hay en mano) */
+.ficha-existencia{
+  display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;
+  font-size:12px;font-weight:500;letter-spacing:.04em;color:#3f6b45;
+}
+.ficha-existencia::before{content:"";width:7px;height:7px;border-radius:50%;background:#4f8a57;flex:none}
+.solo-disponibles{
+  padding:7px 14px;border:1px solid var(--linea);border-radius:999px;background:var(--papel);
+  font:inherit;font-size:13px;color:#3f6b45;cursor:pointer;
+}
+.solo-disponibles:hover{border-color:#4f8a57}
+.solo-disponibles.activo{background:#3f6b45;border-color:#3f6b45;color:#fff}
+.solo-disponibles[hidden]{display:none}
+.det-tamano-existencia{font-size:11px;font-weight:500;color:#3f6b45}
+.det-aviso-disponible{color:#3f6b45;font-weight:500}
+.det-aviso-disponible::before{content:"● ";color:#4f8a57}
