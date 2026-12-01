@@ -48,6 +48,7 @@ function aPedido(f: Record<string, unknown>): PedidoAdmin {
     marca: texto(f.marca),
     imagenUrl: texto(f.imagen_url),
     historial: (f.historial as PedidoAdmin["historial"] | null) ?? [],
+    decantMl: f.decant_ml === null || f.decant_ml === undefined ? null : num(f.decant_ml),
     pagos: ((f.pagos as Record<string, unknown>[] | null) ?? []).map(
       (x): PagoPedido => ({ id: num(x.id), monto: num(x.monto), forma: x.forma as FormaPago, nota: texto(x.nota), fecha: String(x.fecha) }),
     ),

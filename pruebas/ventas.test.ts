@@ -52,6 +52,7 @@ function pedido(p: Partial<PedidoAdmin> & { id: number }): PedidoAdmin {
     imagenUrl: null,
     historial: [],
     pagos: [],
+    decantMl: null,
     ...p,
   };
 }

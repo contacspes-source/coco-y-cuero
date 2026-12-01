@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 120 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 131 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -660,6 +660,7 @@ begin
   begin perform public.borrar_cliente(beto); r := 'BORRO';
   exception when others then r := 'rechazado'; end;
   reset role; insert into _p values (106,'borrar cliente de baja con pedidos','rechazado',r);
+  update public.cliente set activo = true where id = beto;  -- lo siguen usando las pruebas de abajo
 
   -- Dani de baja y sin pedidos: se borra con su cuenta y el correo queda libre
   update public.cliente set activo = false where id = dani;
@@ -781,6 +782,71 @@ begin
   begin select count(*)::text into r from public.existencia; r := 'LEYO ' || r;
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (123,'anon lee el inventario','bloqueado',r);
+end $$;
+
+-- ===== 021 · DECANTS =====
+do $$
+declare r text; pres bigint; beto bigint; f bigint; v bigint; ml0 int;
+begin
+  select pr.id, pr.ml into pres, ml0 from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc limit 1;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+
+  -- abrir un frasco nuevo saca una pieza del inventario
+  set local role authenticated;
+  perform public.ajustar_existencias(jsonb_build_array(jsonb_build_object('presentacion_id', pres, 'piezas', 3)));
+  update public.decant_tamano set costo_envase = 12 where ml = 5;
+  f := public.abrir_frasco_decant(pres, null, 1000);
+  reset role;
+  select (piezas || ' ' || (select motivo from public.existencia_movimiento where presentacion_id = pres order by id desc limit 1))
+    into r from public.existencia where presentacion_id = pres;
+  insert into _p values (124,'abrir frasco descuenta una pieza','2 decant',r);
+
+  -- dos abiertos del mismo perfume: no
+  set local role authenticated;
+  begin perform public.abrir_frasco_decant(pres); r := 'ABRIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (125,'segundo frasco abierto','bloqueado',r);
+
+  -- vender 5 ml: pedido entregado, ml del frasco y costo proporcional + atomizador
+  set local role authenticated;
+  v := public.vender_decant(beto, pres, 5, 150, 0, 150, 'efectivo', false, null, null, true);
+  reset role;
+  select (estado || ' ' || ml || ' ' || decant_ml || ' ' || saldo::int) into r from public.pedido_detalle where id = v;
+  insert into _p values (126,'decant queda entregado y pagado','entregado 5 5 0',r);
+  select (ml_restante::numeric(6,1))::text into r from public.decant_frasco where id = f;
+  insert into _p values (127,'se descuentan los ml del frasco',(ml0 - 5)::numeric(6,1)::text,r);
+  select costo::text into r from public.pedido_costo where pedido_id = v;
+  insert into _p values (128,'costo = frasco/ml × ml + atomizador',round(1000.0 / ml0 * 5 + 12, 2)::numeric(10,2)::text,r);
+  select precio::int::text into r from public.decant_precio dp join public.presentacion pr on pr.perfume_id = dp.perfume_id where pr.id = pres and dp.ml = 5;
+  insert into _p values (129,'recordar precio lo guarda','150',r);
+
+  -- fiado de decant y más ml de los que quedan
+  set local role authenticated;
+  v := public.vender_decant(beto, pres, 5, 150, 0, 0, null, true);
+  reset role;
+  select (estado || ' ' || saldo::int) into r from public.pedido_detalle where id = v;
+  insert into _p values (130,'decant fiado','entregado 150',r);
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(f, 3);
+  begin perform public.vender_decant(beto, pres, 5, 150, 0, 150, 'efectivo'); r := 'VENDIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (131,'vender más ml de los que quedan','bloqueado',r);
+
+  -- el cliente no ve frascos ni vende decants; anon tampoco
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  select (select count(*) from public.decant_frasco) || ' ' || (select count(*) from public.decant_tamano) into r;
+  reset role; insert into _p values (132,'cliente lee frascos y tamaños','0 0',r);
+  set local role authenticated;
+  begin perform public.vender_decant(beto, pres, 3, 100, 0, 100, 'efectivo'); r := 'VENDIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (133,'cliente vende un decant','bloqueado',r);
+  set local role anon;
+  begin select count(*)::text into r from public.decant_precio; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (134,'anon lee precios de decant','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

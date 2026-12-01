@@ -50,7 +50,7 @@ Requiere Node.js 22 o más nuevo.
 npm install          # una sola vez
 npm run dev          # sitio en http://localhost:5174/
 npm run dev:panel    # panel en http://localhost:5173/panel/
-npm test             # 400 pruebas
+npm test             # 429 pruebas
 npm run build        # revisa tipos, corre pruebas, compila y arma dist/
 ```
 

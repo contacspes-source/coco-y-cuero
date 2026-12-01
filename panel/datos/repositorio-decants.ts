@@ -1,0 +1,95 @@
+import type { DatosDecants, NuevaVentaDecant, TamanoDecant } from "../../compartido/tipos";
+import type { RepositorioDecants } from "./contratos";
+import { ErrorDeDatos, traducirError } from "./errores";
+import { supabase } from "./supabase";
+
+function revisar<T>(r: { data: T | null; error: unknown }): T {
+  if (r.error) {
+    const code = (r.error as { code?: string }).code;
+    // la tabla no existe: falta aplicar la migración 021
+    if (code === "PGRST205" || code === "42P01") {
+      throw new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de decants (021, ver el PR).", "falta_migracion");
+    }
+    throw traducirError(r.error);
+  }
+  return r.data as T;
+}
+
+const num = (v: unknown) => Number(v ?? 0);
+
+export class RepositorioDecantsSupabase implements RepositorioDecants {
+  async cargar(): Promise<DatosDecants> {
+    const db = supabase();
+    const [t, p, f] = await Promise.all([
+      db.from("decant_tamano").select("ml, recargo, costo_envase, activo").order("ml"),
+      db.from("decant_precio").select("perfume_id, ml, precio"),
+      db.from("decant_frasco").select("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en").is("cerrado_en", null).order("abierto_en"),
+    ]);
+    return {
+      tamanos: (revisar(t) as Record<string, unknown>[]).map((x) => ({
+        ml: num(x.ml),
+        recargo: num(x.recargo),
+        costoEnvase: num(x.costo_envase),
+        activo: x.activo !== false,
+      })),
+      precios: (revisar(p) as Record<string, unknown>[]).map((x) => ({ perfumeId: num(x.perfume_id), ml: num(x.ml), precio: num(x.precio) })),
+      frascos: (revisar(f) as Record<string, unknown>[]).map((x) => ({
+        id: num(x.id),
+        presentacionId: num(x.presentacion_id),
+        mlInicial: num(x.ml_inicial),
+        mlRestante: num(x.ml_restante),
+        costo: num(x.costo),
+        abiertoEn: String(x.abierto_en),
+      })),
+    };
+  }
+
+  async guardarTamano(t: TamanoDecant): Promise<void> {
+    revisar(
+      await supabase()
+        .from("decant_tamano")
+        .upsert({ ml: t.ml, recargo: t.recargo, costo_envase: t.costoEnvase, activo: t.activo })
+        .select("ml"),
+    );
+  }
+
+  async borrarTamano(ml: number): Promise<void> {
+    revisar(await supabase().from("decant_tamano").delete().eq("ml", ml));
+  }
+
+  async borrarPrecio(perfumeId: number, ml: number): Promise<void> {
+    revisar(await supabase().from("decant_precio").delete().eq("perfume_id", perfumeId).eq("ml", ml));
+  }
+
+  async abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean): Promise<number> {
+    return num(
+      revisar(
+        await supabase().rpc("abrir_frasco_decant", { p_presentacion_id: presentacionId, p_ml: ml, p_costo: costo, p_descontar: descontar }),
+      ),
+    );
+  }
+
+  async ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void> {
+    revisar(await supabase().rpc("ajustar_frasco_decant", { p_frasco_id: frascoId, p_ml_restante: mlRestante, p_cerrar: cerrar }));
+  }
+
+  async venderDecant(v: NuevaVentaDecant): Promise<number> {
+    return num(
+      revisar(
+        await supabase().rpc("vender_decant", {
+          p_cliente_id: v.clienteId,
+          p_presentacion_id: v.presentacionId,
+          p_ml: v.ml,
+          p_precio_lista: v.precioLista,
+          p_descuento: v.descuento,
+          p_pago: v.abono,
+          p_forma: v.formaPago,
+          p_fiado: v.pago === "fiado",
+          p_notas: null,
+          p_nota_interna: v.notaInterna || null,
+          p_recordar_precio: v.recordarPrecio,
+        }),
+      ),
+    );
+  }
+}
