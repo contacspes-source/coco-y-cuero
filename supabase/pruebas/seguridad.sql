@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 131 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 135 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -847,6 +847,44 @@ begin
   begin select count(*)::text into r from public.decant_precio; r := 'LEYO ' || r;
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (134,'anon lee precios de decant','bloqueado',r);
+end $$;
+
+-- ===== 023 · FRASCOS SIN MEDIR =====
+do $$
+declare r text; pres bigint; beto bigint; f bigint; v bigint; ml0 int; costo0 numeric;
+begin
+  select pr.id, pr.ml into pres, ml0 from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc offset 1 limit 1;
+  costo0 := privado.costo_vigente(pres);
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+
+  set local role authenticated;
+  f := public.abrir_frasco_decant(pres, null, null, false, true);
+  reset role;
+  select (sin_medir || ' ' || ml_inicial::int || ' ' || (costo = costo0)) into r from public.decant_frasco where id = f;
+  insert into _p values (156,'frasco sin medir toma ml y costo del catálogo','true ' || ml0 || ' true',r);
+
+  -- vende más ml de los que dice el frasco: sin medir no frena
+  set local role authenticated;
+  for i in 1..(ml0 / 10 + 1) loop
+    perform public.vender_decant(beto, pres, 10, 150, 0, 150, 'efectivo');
+  end loop;
+  reset role;
+  select (ml_vendido::int)::text into r from public.decant_frasco where id = f;
+  insert into _p values (157,'sin medir no frena y cuenta lo vendido',((ml0 / 10 + 1) * 10)::text,r);
+
+  select costo::text into r from public.pedido_costo pc join public.pedido p on p.id = pc.pedido_id
+   where p.decant_frasco_id = f order by p.id desc limit 1;
+  insert into _p values (158,'costo por ml del catálogo',
+    round(costo0 / ml0 * 10 + coalesce((select costo_envase from public.decant_tamano where ml = 10), 0), 2)::numeric(10,2)::text, r);
+
+  -- "se acabó": cerrar
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(f, null, true);
+  reset role;
+  select (cerrado_en is not null)::text into r from public.decant_frasco where id = f;
+  insert into _p values (159,'se acabó cierra el frasco','true',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

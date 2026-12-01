@@ -94,7 +94,7 @@ export function validarVentaDecant(n: NuevaVentaDecant, frasco: FrascoDecant | n
   if (!n.presentacionId) p.push({ campo: "presentacion", mensaje: "Elige el perfume." });
   else if (!frasco) p.push({ campo: "frasco", mensaje: "Abre un frasco de este perfume para sacar decants." });
   if (!Number.isInteger(n.ml) || n.ml <= 0 || n.ml > 100) p.push({ campo: "ml", mensaje: "Elige el tamaño (ml enteros, de 1 a 100)." });
-  else if (frasco && n.ml > frasco.mlRestante) {
+  else if (frasco && !frasco.sinMedir && n.ml > frasco.mlRestante) {
     p.push({ campo: "ml", mensaje: `Al frasco solo le quedan ${fmtMl(frasco.mlRestante)}. Corrige los ml del frasco o abre otro.` });
   }
   if (!Number.isFinite(n.precioLista) || n.precioLista <= 0) p.push({ campo: "precio", mensaje: "El precio debe ser mayor que cero." });
@@ -211,13 +211,15 @@ export class ServicioDecants {
 
   /**
    * Abre un frasco. `descontar` = es un frasco nuevo del inventario
-   * (sale una pieza). Uno de tu colección: sin descontar y con los ml
-   * que calcules que le quedan.
+   * (sale una pieza). Uno de tu colección: sin descontar, con los ml que
+   * calcules que le quedan o `sinMedir` (cuenta lo vendido hasta que se
+   * acabe; la base usa el tamaño y el costo del catálogo).
    */
-  async abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean): Promise<number> {
+  async abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean, sinMedir = false): Promise<number> {
+    if (sinMedir) return this.repo.abrirFrasco(presentacionId, 0, 0, descontar, true);
     const problemas = validarFrasco(ml, costo);
     if (problemas.length) throw new ErrorDeValidacion(problemas);
-    return this.repo.abrirFrasco(presentacionId, Math.round(ml * 10) / 10, centavos(costo), descontar);
+    return this.repo.abrirFrasco(presentacionId, Math.round(ml * 10) / 10, centavos(costo), descontar, false);
   }
 
   async ajustarFrasco(f: FrascoDecant, mlRestante: number): Promise<void> {
