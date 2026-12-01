@@ -5,7 +5,7 @@ import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores"
 import { ganancia, precioSugerido } from "../../negocio/precios";
 import { LARGO_DESCRIPCION } from "../../negocio/validacion";
 import { estado, recargar, servicios } from "../estado";
-import { ErrorDeFoto, prepararFoto } from "../foto";
+import { ErrorDeFoto, aceptarArrastre, prepararFoto } from "../foto";
 import { avisar, campo, conBotonOcupado, fmtPesos, h, marcarErrores, selector, urlDeFoto, vaciar } from "../ui";
 import { chipMargen } from "./catalogo";
 
@@ -81,7 +81,7 @@ export function vistaFormulario(
   );
 
   // ------------------------------------------------------------ foto
-  const marcoFoto = h("div", { clase: "foto-marco" });
+  const marcoFoto = h("div", { clase: "foto-marco zona-arrastre", tabindex: 0, title: "Arrastra aquí la foto" });
   const entradaFoto = h("input", {
     type: "file",
     accept: "image/jpeg,image/png,image/webp",
@@ -103,7 +103,7 @@ export function vistaFormulario(
 
   function pintarFoto() {
     const src = urlDeFoto(actual.imagenUrl);
-    vaciar(marcoFoto, src ? h("img", { src, alt: "Foto del perfume" }) : h("p", { clase: "foto-vacia" }, "Sin foto"));
+    vaciar(marcoFoto, src ? h("img", { src, alt: "Foto del perfume" }) : h("p", { clase: "foto-vacia" }, "Sin foto · arrástrala aquí"));
     botonFoto.textContent = src ? "Cambiar foto" : "Subir foto";
     botonQuitarFoto.hidden = !src;
     botonEncuadre.hidden = !src;
@@ -133,7 +133,11 @@ export function vistaFormulario(
   async function subirFoto() {
     const archivo = entradaFoto.files?.[0];
     entradaFoto.value = "";
-    if (!archivo) return;
+    if (archivo) await subirArchivo(archivo);
+  }
+  aceptarArrastre(marcoFoto, (a) => void subirArchivo(a), (m) => avisar(m, "error"));
+
+  async function subirArchivo(archivo: Blob) {
     try {
       const url = await conBotonOcupado(botonFoto, "Subiendo…", async () => {
         const lista = await prepararFoto(archivo);

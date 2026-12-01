@@ -9,7 +9,8 @@
 import { encuadre, recuadroDelProducto, tieneFondoBlanco, type Recuadro } from "../negocio/fotos";
 
 export const LADO_MAXIMO = 1200;
-const TIPOS_ACEPTADOS = ["image/jpeg", "image/png", "image/webp"];
+// HEIC: lo que a veces entrega el iPad al arrastrar desde Fotos (Safari sí lo sabe leer)
+const TIPOS_ACEPTADOS = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const LIMITE_BYTES = 2 * 1024 * 1024;
 
 export class ErrorDeFoto extends Error {}
@@ -20,7 +21,7 @@ function aBlob(lienzo: HTMLCanvasElement, tipo: string, calidad: number): Promis
 
 export async function prepararFoto(archivo: Blob): Promise<Blob> {
   if (!TIPOS_ACEPTADOS.includes(archivo.type)) {
-    throw new ErrorDeFoto("Usa una foto JPG, PNG o WebP.");
+    throw new ErrorDeFoto("Usa una foto JPG, PNG, WebP o HEIC.");
   }
   if (archivo.size > 25 * 1024 * 1024) {
     throw new ErrorDeFoto("La foto pesa demasiado (más de 25 MB).");
@@ -89,4 +90,44 @@ function buscarProducto(imagen: ImageBitmap): Recuadro | null {
   const x2 = Math.min(imagen.width, Math.ceil((r.x + r.ancho + 1) / escala));
   const y2 = Math.min(imagen.height, Math.ceil((r.y + r.alto + 1) / escala));
   return { x, y, ancho: x2 - x, alto: y2 - y };
+}
+
+/**
+ * Deja arrastrar una foto sobre `zona` (desde Fotos, Archivos o el
+ * escritorio). Mientras pasa por encima, la zona lleva la clase
+ * "arrastrando". También acepta pegar una imagen (⌘V) con la zona enfocada.
+ */
+export function aceptarArrastre(zona: HTMLElement, alArchivo: (archivo: File) => void, alError: (mensaje: string) => void): void {
+  let dentro = 0;
+  const esArchivo = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  zona.addEventListener("dragenter", (e) => {
+    if (!esArchivo(e)) return;
+    e.preventDefault();
+    dentro++;
+    zona.classList.add("arrastrando");
+  });
+  zona.addEventListener("dragover", (e) => {
+    if (!esArchivo(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+  });
+  zona.addEventListener("dragleave", () => {
+    dentro = Math.max(0, dentro - 1);
+    if (!dentro) zona.classList.remove("arrastrando");
+  });
+  zona.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dentro = 0;
+    zona.classList.remove("arrastrando");
+    const archivo = [...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith("image/"));
+    if (archivo) alArchivo(archivo);
+    // una imagen arrastrada directo desde otra página llega solo como enlace
+    else alError("Eso no llegó como foto. Guárdala primero en Fotos o Archivos y arrástrala desde ahí.");
+  });
+  zona.addEventListener("paste", (e) => {
+    const archivo = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+    if (!archivo) return;
+    e.preventDefault();
+    alArchivo(archivo);
+  });
 }

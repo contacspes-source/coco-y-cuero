@@ -161,5 +161,7 @@ describe("alta rápida desde Compras", () => {
     const p = perfumeRapido(CATALOGOS, { marca: " Lattafa ", nombre: "Qahwa", tipo: "EDP", generoId: 2, categoriaId: 1, ml: 100, precio: 900, costo: 500, publicado: false });
     expect(p).toMatchObject({ marca: "Lattafa", nombre: "Qahwa", publicado: false, generoId: 2, presentaciones: [{ ml: 100, precioVenta: 900, costo: 500 }] });
     expect(p.id).toBeUndefined();
+    expect(p.imagenUrl).toBeNull();
+    expect(perfumeRapido(CATALOGOS, { marca: "A", nombre: "B", tipo: "EDP", generoId: 1, categoriaId: 1, ml: 100, precio: 9, costo: null, publicado: true, imagenUrl: "x.webp" }).imagenUrl).toBe("x.webp");
   });
 });
