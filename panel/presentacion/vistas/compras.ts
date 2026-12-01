@@ -8,9 +8,12 @@
  *                     empaque, publicidad, mano de obra…
  *
  * Pensada para el iPad y el teléfono: botones grandes, buscador en vez
- * de listas y teclado numérico en los montos.
+ * de listas y teclado numérico en los montos. Lo último que agregas queda
+ * arriba, junto al buscador; un perfume que no está en el catálogo se da
+ * de alta ahí mismo ("＋ Dar de alta…" en el buscador).
  */
-import type { CategoriaGasto, Compra, FormaPago, Gasto, NuevaCompra } from "../../../compartido/tipos";
+import { TIPOS_PERFUME, type CategoriaGasto, type Compra, type FormaPago, type Gasto, type NuevaCompra, type TipoPerfume } from "../../../compartido/tipos";
+import { perfumeRapido, separarMarca } from "../../negocio/catalogo";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -26,7 +29,7 @@ import { etiquetaRango, rangoDe, type Rango } from "../../negocio/reportes";
 import { FORMAS_PAGO } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, servicios } from "../estado";
-import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
+import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
 
 export type PestanaCompras = "mercancia" | "gastos";
@@ -107,6 +110,8 @@ interface RenglonEnCaptura {
   precio: HTMLInputElement;
   ganancia: HTMLElement;
   subtotal: HTMLElement;
+  /** recién agregado: se resalta un momento */
+  nuevo?: boolean;
 }
 
 function mercancia(alSesionVencida: () => void): HTMLElement {
@@ -179,9 +184,9 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
       ...renglones.map((r, i) => {
         const ayudaCosto =
           r.p.costo === null ? "Sin costo en el catálogo" : `Catálogo: ${fmtPesos(r.p.costo)}`;
-        return h(
+        const fila = h(
           "div",
-          { clase: "compra-renglon" },
+          { clase: `compra-renglon${r.nuevo ? " recien" : ""}` },
           miniatura(r.p.imagenUrl, "", "ac-foto"),
           h(
             "div",
@@ -221,16 +226,31 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
           h("div", { clase: "compra-subtotal" }, h("span", null, "Subtotal"), r.subtotal),
           h("button", { type: "button", clase: "boton-quitar", "aria-label": `Quitar ${r.p.nombre}`, title: "Quitar", al: { click: () => quitar(r) } }, "×"),
         );
+        r.nuevo = false;
+        return fila;
       }),
     );
     refrescar();
+  }
+
+  /** lo último agregado va arriba, pegado al buscador: no hay que bajar y subir */
+  function alFrente(r: RenglonEnCaptura, enfocar: HTMLInputElement) {
+    renglones.splice(renglones.indexOf(r), 1);
+    renglones.unshift(r);
+    r.nuevo = true;
+    pintarRenglones();
+    setTimeout(() => {
+      enfocar.focus({ preventScroll: true });
+      enfocar.select?.();
+      lista.firstElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 0);
   }
 
   function agregar(p: PresentacionElegible) {
     const ya = renglones.find((r) => r.p.presentacionId === p.presentacionId);
     if (ya) {
       ya.piezas.value = String(Number(ya.piezas.value || 0) + 1);
-      refrescar();
+      alFrente(ya, ya.piezas);
       avisar(`${p.nombre}: ya estaba, ahora van ${ya.piezas.value} piezas.`, "exito");
       return;
     }
@@ -239,15 +259,122 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
     const precio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: String(p.precio), placeholder: "$", al: { input: () => refrescar() } });
     const r: RenglonEnCaptura = { p, piezas, costo, precio, ganancia: h("span"), subtotal: h("strong", null, "—") };
     renglones.push(r);
-    pintarRenglones();
-    if (p.costo === null) setTimeout(() => costo.focus(), 0);
+    alFrente(r, p.costo === null ? costo : piezas);
+  }
+
+  // ---------------------------------------------------- alta rápida: perfume que no está en el catálogo
+  const alta = h("div", { clase: "compra-alta", hidden: true });
+  function cerrarAlta() {
+    alta.hidden = true;
+    vaciar(alta);
+  }
+  function abrirAlta(texto: string) {
+    const cat = estado.catalogos;
+    if (!cat) {
+      avisar("Todavía se está cargando el catálogo; intenta en un momento.", "error");
+      return;
+    }
+    const sep = separarMarca(texto, cat.marcas);
+    let tipo: TipoPerfume = "EDP";
+    let generoId = cat.generos[0]?.id ?? 0;
+    let categoriaId = cat.categorias[0]?.id ?? 0;
+    const marca = h("input", { maxlength: 60, value: sep.marca, list: "marcas-compra", autocomplete: "off", autocapitalize: "words", placeholder: "Lattafa, Armaf…" });
+    const marcas = h("datalist", { id: "marcas-compra" }, cat.marcas.map((m) => h("option", { value: m })));
+    const nombre = h("input", { maxlength: 120, value: sep.nombre, autocomplete: "off", autocapitalize: "words" });
+    const ml = h("input", { type: "number", min: 1, max: 1000, step: 1, inputmode: "numeric", value: "100" });
+    const costo = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "$" });
+    const precio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "$" });
+    const publicar = h("input", { type: "checkbox" });
+    const guardarAlta = h("button", { type: "button", clase: "boton boton-primario" }, "Dar de alta y agregar");
+
+    async function darDeAlta() {
+      marcarErrores(alta, []);
+      const p = perfumeRapido(cat!, {
+        marca: marca.value,
+        nombre: nombre.value,
+        tipo,
+        generoId,
+        categoriaId,
+        ml: Number(ml.value),
+        precio: leerNumero(precio.value) ?? Number.NaN,
+        costo: leerNumero(costo.value),
+        publicado: publicar.checked,
+      });
+      try {
+        const id = await conBotonOcupado(guardarAlta, "Guardando…", async () => {
+          const id = await servicios.catalogo.guardar(p);
+          await recargar();
+          return id;
+        });
+        const o = opcionesDePerfume(estado.perfumes).find((x) => x.dato.perfumeId === id && x.dato.ml === p.presentaciones[0]!.ml);
+        cerrarAlta();
+        avisar(`${p.marca} ${p.nombre} quedó en el catálogo${p.publicado ? "" : " (oculto en la página hasta que le pongas foto y lo publiques)"}.`, "exito");
+        if (o) agregar(o.dato);
+      } catch (err) {
+        if (err instanceof ErrorDeValidacion) marcarErrores(alta, err.problemas);
+        else avisar(mensajeDe(err), "error");
+        if (esDeSesion(err)) alSesionVencida();
+      }
+    }
+    guardarAlta.addEventListener("click", () => void darDeAlta());
+    // Enter dentro del alta no debe mandar la compra
+    alta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
+        e.preventDefault();
+        void darDeAlta();
+      }
+    });
+
+    vaciar(
+      alta,
+      h(
+        "div",
+        { clase: "compra-alta-cabecera" },
+        h("strong", null, "Perfume nuevo en el catálogo"),
+        h("button", { type: "button", clase: "boton-quitar", "aria-label": "Cancelar alta", title: "Cancelar", al: { click: cerrarAlta } }, "×"),
+      ),
+      h("p", { clase: "panel-ayuda" }, "Se guarda en el catálogo y se agrega a esta compra. La foto, las notas y otros tamaños se los pones después en Catálogo."),
+      h(
+        "div",
+        { clase: "campos-2" },
+        campo("Marca", marca, { nombre: "marca", obligatorio: true }),
+        campo("Nombre", nombre, { nombre: "nombre", obligatorio: true }),
+      ),
+      marcas,
+      h(
+        "div",
+        { clase: "campos-3" },
+        campo("Tipo", selector(TIPOS_PERFUME.map((t) => ({ valor: t, texto: t })), tipo, (v) => { tipo = v as TipoPerfume; }), { nombre: "tipo" }),
+        campo("Género", selector(cat.generos.map((g) => ({ valor: String(g.id), texto: g.nombre })), String(generoId), (v) => { generoId = Number(v); }), { nombre: "genero" }),
+        campo("Categoría", selector(cat.categorias.map((c) => ({ valor: String(c.id), texto: c.nombre })), String(categoriaId), (v) => { categoriaId = Number(v); }), { nombre: "categoria" }),
+      ),
+      h(
+        "div",
+        { clase: "campos-3" },
+        campo("ml", ml, { nombre: "presentacion.0.ml" }),
+        campo("Costo por pieza", costo, { nombre: "presentacion.0.costo" }),
+        campo("Precio de venta", precio, { nombre: "presentacion.0.precio", obligatorio: true }),
+      ),
+      h("label", { clase: "opcion compra-opcion" }, publicar, h("span", null, "Mostrarlo ya en la página ", h("small", null, "(si no, queda oculto hasta que le pongas foto)"))),
+      h("div", { clase: "compra-alta-acciones" }, guardarAlta),
+    );
+    alta.hidden = false;
+    busca.entrada.value = "";
+    setTimeout(() => {
+      (sep.marca ? (sep.nombre ? costo : nombre) : marca).focus();
+      alta.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 0);
   }
 
   const busca = crearBuscador<PresentacionElegible>({
     placeholder: "Agrega un perfume: khamrah, asad, 9pm…",
     fuente: () => opcionesDePerfume(estado.perfumes),
     foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
-    sinResultados: "No está en el catálogo. Dalo de alta primero en Catálogo (puede ir oculto).",
+    sinResultados: "No está en el catálogo.",
+    extra: (texto) =>
+      texto.trim().length >= 2
+        ? { titulo: `Dar de alta «${texto.trim()}»`, detalle: "¿No está en el catálogo? Agrégalo aquí mismo", al: () => abrirAlta(texto) }
+        : null,
     alElegir: (o) => {
       if (!o) return;
       agregar(o.dato);
@@ -329,6 +456,7 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
     h("h2", null, "Registrar compra"),
     h("p", { clase: "panel-ayuda" }, "Lo que surtiste hoy (o cualquier día). Las piezas se suman a tu existencia y los clientes ven en la página lo que hay disponible."),
     h("div", { clase: "campo" }, busca.elemento),
+    alta,
     lista,
     vacioRenglones,
     errorRenglones,
