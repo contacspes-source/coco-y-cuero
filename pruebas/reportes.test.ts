@@ -105,6 +105,19 @@ const crudo = {
   pendiente: { en_curso: 2, por_cobrar: 650, anticipos: 650, invertido: 690, fiado: 900, deudores: 1 },
 };
 
+const con024 = {
+  tipo: "todo",
+  por_tipo: {
+    frascos: { ventas: 1, ingresos: 2510, costo: 1320, margen: 1190, descuentos: 130, costo_estimado: 1 },
+    decants: { ventas: 1, ingresos: 110, costo: 60, margen: 50, descuentos: 0, costo_estimado: 0 },
+  },
+  decants: {
+    ml: 10,
+    por_tamano: [{ ml: 10, ventas: 1, ingresos: 110, margen: 50 }],
+    por_dia: [{ fecha: "2026-10-25", ventas: 1, ml: 10, ingresos: 110, margen: 50 }],
+  },
+};
+
 describe("traducción del reporte", () => {
   test("de la base al panel", () => {
     const r = aReporte(crudo);
@@ -117,6 +130,18 @@ describe("traducción del reporte", () => {
     const r = aReporte({ desde: "2026-10-01", hasta: "2026-10-26" });
     expect(r.porMes).toEqual([]);
     expect(r.resumen.ventas).toBe(0);
+    // sin la migración 024
+    expect(r).toMatchObject({ tipo: "todo", porTipo: null, decants: null });
+  });
+  test("frascos y decants por separado (024)", () => {
+    const r = aReporte({ ...crudo, ...con024 });
+    expect(r.tipo).toBe("todo");
+    expect(r.porTipo?.decants).toMatchObject({ ventas: 1, ingresos: 110 });
+    expect(r.decants).toEqual({
+      ml: 10,
+      porTamano: [{ ml: 10, ventas: 1, ingresos: 110, margen: 50 }],
+      porDia: [{ fecha: "2026-10-25", ventas: 1, ml: 10, ingresos: 110, margen: 50 }],
+    });
   });
 });
 
@@ -129,13 +154,23 @@ describe("CSV", () => {
   test("escapa comas y comillas", () => expect(csv).toContain('"Asad, ""Bourbon"""'));
   test("neutraliza fórmulas", () => expect(csv).toContain("'=HYPERLINK(1)"));
   test("trae el resumen", () => expect(csv).toContain("Ganancia,1240,400"));
+  test("con la 024: frascos y decants, y decants por tamaño y día", () => {
+    const c = aCsv(aReporte({ ...crudo, ...con024 }));
+    expect(c).toContain("Decants,1,110,50");
+    expect(c).toContain("Decants por tamaño");
+    expect(c).toContain("2026-10-25,1,10,110,50");
+  });
+  test("reporte solo de decants lleva su título", () =>
+    expect(aCsv(aReporte({ ...crudo, ...con024, tipo: "decants" }))).toContain("Reporte de decants"));
 });
 
 describe("ServicioReportes", () => {
   const pedidos: [string, string][] = [];
+  const tipos: (string | undefined)[] = [];
   const repo: RepositorioReportes = {
-    reporte: async (d, h) => {
+    reporte: async (d, h, t) => {
       pedidos.push([d, h]);
+      tipos.push(t);
       return aReporte({ ...crudo, desde: d, hasta: h }) as Reporte;
     },
   };
@@ -152,5 +187,9 @@ describe("ServicioReportes", () => {
     const r = await s.obtener({ desde: "2026-10-01", hasta: "2026-10-26" });
     expect(pedidos).toEqual([["2026-10-01", "2026-10-26"]]);
     expect(r.desde).toBe("2026-10-01");
+  });
+  test("pide el tipo de reporte", async () => {
+    await s.obtener({ desde: "2026-10-01", hasta: "2026-10-26" }, "decants");
+    expect(tipos.at(-1)).toBe("decants");
   });
 });

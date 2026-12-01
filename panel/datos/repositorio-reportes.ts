@@ -3,9 +3,9 @@
  * que quien pregunta es admin. Aquí solo se traduce de snake_case a los
  * tipos del panel.
  */
-import type { FilaReporte, Reporte, ResumenVentas } from "../../compartido/tipos";
+import type { FilaReporte, Reporte, ResumenVentas, TipoReporte } from "../../compartido/tipos";
 import type { RepositorioReportes } from "./contratos";
-import { traducirError } from "./errores";
+import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
 type Crudo = Record<string, unknown>;
@@ -39,9 +39,20 @@ export function aReporte(d: Crudo): Reporte {
   const emb = obj(d.embudo);
   const pen = obj(d.pendiente);
   const cli = obj(d.clientes);
+  const pt = d.por_tipo ? obj(d.por_tipo) : null;
+  const dec = d.decants ? obj(d.decants) : null;
   return {
     desde: String(d.desde),
     hasta: String(d.hasta),
+    tipo: d.tipo === "frascos" || d.tipo === "decants" ? d.tipo : "todo",
+    porTipo: pt ? { frascos: resumen(pt.frascos), decants: resumen(pt.decants) } : null,
+    decants: dec
+      ? {
+          ml: n(dec.ml),
+          porTamano: lista(dec.por_tamano).map((t) => ({ ml: n(t.ml), ventas: n(t.ventas), ingresos: n(t.ingresos), margen: n(t.margen) })),
+          porDia: lista(dec.por_dia).map((t) => ({ fecha: String(t.fecha), ventas: n(t.ventas), ml: n(t.ml), ingresos: n(t.ingresos), margen: n(t.margen) })),
+        }
+      : null,
     resumen: resumen(d.resumen),
     anterior: resumen(d.anterior),
     porMes: lista(d.por_mes).map((m) => ({ mes: String(m.mes), ventas: n(m.ventas), ingresos: n(m.ingresos), margen: n(m.margen) })),
@@ -73,9 +84,15 @@ export function aReporte(d: Crudo): Reporte {
 }
 
 export class RepositorioReportesSupabase implements RepositorioReportes {
-  async reporte(desde: string, hasta: string): Promise<Reporte> {
-    const r = await supabase().rpc("reporte_ventas", { p_desde: desde, p_hasta: hasta });
-    if (r.error) throw traducirError(r.error);
+  async reporte(desde: string, hasta: string, tipo: TipoReporte = "todo"): Promise<Reporte> {
+    // "todo" va sin p_tipo: así funciona aunque falte la migración 024
+    const r = await supabase().rpc("reporte_ventas", { p_desde: desde, p_hasta: hasta, ...(tipo === "todo" ? {} : { p_tipo: tipo }) });
+    if (r.error) {
+      if ((r.error as { code?: string }).code === "PGRST202") {
+        throw new ErrorDeDatos("desconocido", "Para ver frascos y decants por separado falta aplicar en Supabase la migración 024 (ver el PR).", "falta_migracion");
+      }
+      throw traducirError(r.error);
+    }
     return aReporte(obj(r.data));
   }
 }

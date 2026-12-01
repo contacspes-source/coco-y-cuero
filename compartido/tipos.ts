@@ -250,9 +250,21 @@ export interface FilaReporte {
   margen: number | null;
 }
 
+/** todo, solo perfumes completos (frascos) o solo decants (migración 024) */
+export type TipoReporte = "todo" | "frascos" | "decants";
+
 export interface Reporte {
   desde: string;
   hasta: string;
+  tipo: TipoReporte;
+  /** frascos y decants por separado. null si falta la migración 024 */
+  porTipo: { frascos: ResumenVentas; decants: ResumenVentas } | null;
+  /** lo propio de los decants del periodo */
+  decants: {
+    ml: number;
+    porTamano: { ml: number; ventas: number; ingresos: number; margen: number }[];
+    porDia: { fecha: string; ventas: number; ml: number; ingresos: number; margen: number }[];
+  } | null;
   resumen: ResumenVentas;
   /** el periodo anterior del mismo largo, para comparar */
   anterior: ResumenVentas;

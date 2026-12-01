@@ -6,12 +6,14 @@
  *   3. Precio          → el sugerido (precio del frasco ÷ ml × ml + % extra) o el que guardaste
  *   4. ¿Quién y cómo pagó? → mostrador por omisión; efectivo o transferencia, o fiado
  *
- * Al registrar: se descuentan los ml del frasco y sale la etiqueta
- * (nombre, ml y fecha) para imprimir o guardar como imagen.
+ * Antes de guardar pide confirmar. Al registrar: se descuentan los ml
+ * del frasco y sale la etiqueta (nombre, ml y fecha) para imprimir o
+ * guardar como imagen.
  *
- * Abajo: resumen del día, frascos abiertos, tamaños y la impresora.
+ * Todo va en pestañas para no tener todo abierto a la vez:
+ *   Vender · Ventas (resumen del día, consultar y borrar) · Frascos · Ajustes
  */
-import type { ClienteAdmin, FormaPago, FrascoDecant, NuevaVentaDecant } from "../../../compartido/tipos";
+import type { ClienteAdmin, FormaPago, FrascoDecant, NuevaVentaDecant, PedidoAdmin } from "../../../compartido/tipos";
 import { opcionesDeCliente, opcionesDePerfume, puedeCrearCliente, clienteMostrador, type OpcionDeBusqueda, type PresentacionElegible } from "../../negocio/busqueda";
 import {
   FORMAS_DECANT,
@@ -28,6 +30,7 @@ import {
   resumenDecants,
   tamanoDe,
   tamanosActivos,
+  validarVentaDecant,
 } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { textoDeEtiqueta } from "../../negocio/etiquetas";
@@ -39,6 +42,17 @@ import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, fmtPorcentaje, 
 import { miniatura } from "./catalogo";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
+
+type Pestana = "vender" | "ventas" | "frascos" | "ajustes";
+const PESTANAS: { clave: Pestana; nombre: string }[] = [
+  { clave: "vender", nombre: "Vender" },
+  { clave: "ventas", nombre: "Ventas" },
+  { clave: "frascos", nombre: "Frascos" },
+  { clave: "ajustes", nombre: "Ajustes" },
+];
+// se recuerda mientras el panel esté abierto
+let pestana: Pestana = "vender";
+const horaMx = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "numeric", minute: "2-digit" });
 
 export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   const raiz = h("div", { clase: "vista vista-decants" });
@@ -59,7 +73,58 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   /** perfume elegido; se conserva para "otro del mismo perfume" */
   let ultimo: PresentacionElegible | null = null;
 
+  /** la venta en curso se conserva al cambiar de pestaña */
+  let zonaVenta: HTMLElement | null = null;
+  const pestanas = h("div", { clase: "pestanas pestanas-decants", role: "tablist", "aria-label": "Secciones de decants" });
+  const cuerpo = h("div", { clase: "decant-cuerpo" });
+
+  function pintarPestanas() {
+    vaciar(
+      pestanas,
+      ...PESTANAS.map((p) => {
+        const extra = p.clave === "frascos" && estado.decants.frascos.length ? ` (${estado.decants.frascos.length})` : "";
+        return h(
+          "button",
+          {
+            type: "button",
+            role: "tab",
+            clase: `pestana${pestana === p.clave ? " activa" : ""}`,
+            "aria-selected": String(pestana === p.clave),
+            al: { click: () => { pestana = p.clave; mostrar(); } },
+          },
+          p.nombre + extra,
+        );
+      }),
+    );
+  }
+
+  function mostrar() {
+    pintarPestanas();
+    switch (pestana) {
+      case "vender":
+        zonaVenta ??= h("div", null, formularioVenta());
+        vaciar(cuerpo, zonaVenta);
+        break;
+      case "ventas":
+        vaciar(cuerpo, seccionResumen());
+        break;
+      case "frascos":
+        vaciar(cuerpo, seccionFrascos());
+        break;
+      case "ajustes":
+        vaciar(cuerpo, seccionTamanos(), h("section", { clase: "panel panel-angosto" }, h("h2", null, "Impresora de etiquetas"), ajustesImpresora()));
+        break;
+    }
+  }
+
+  /** abriste, cerraste o regresaron ml a un frasco: la venta se arma con los datos nuevos */
+  function frascosCambiaron() {
+    zonaVenta = null;
+    pintarPestanas();
+  }
+
   function pintar() {
+    zonaVenta = null; // cambiaron tamaños o precios: la venta se arma de nuevo
     vaciar(
       raiz,
       h(
@@ -67,12 +132,10 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
         { clase: "vista-cabecera" },
         h("div", null, h("h1", null, "Decants"), h("p", { clase: "vista-sub" }, "Vende por ml, descuenta del frasco e imprime la etiqueta.")),
       ),
-      formularioVenta(),
-      seccionResumen(),
-      seccionFrascos(),
-      seccionTamanos(),
-      h("section", { clase: "panel panel-angosto" }, h("h2", null, "Impresora de etiquetas"), ajustesImpresora()),
+      pestanas,
+      cuerpo,
     );
+    mostrar();
   }
 
   const refrescarTodo = async () => {
@@ -333,6 +396,20 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
             marcarErrores(form, []);
             const d = datos();
             const elegido = presentacion;
+            // primero se revisa, luego se confirma: nada se guarda sin tu "sí"
+            const problemas = validarVentaDecant(d, frasco(), cliente);
+            if (problemas.length) {
+              marcarErrores(form, problemas);
+              return;
+            }
+            const final = precioFinalDecant(d);
+            const comoPaga = d.pago === "fiado" ? "fiado" : d.formaPago ? FORMAS_PAGO[d.formaPago].toLowerCase() : "";
+            const ok = await confirmar({
+              titulo: "¿Registrar esta venta?",
+              texto: `${elegido!.marca} ${elegido!.nombre} · ${fmtMl(d.ml)} · ${fmtPesos(final)} · ${comoPaga}. Se descuenta del frasco.`,
+              aceptar: "Sí, registrar",
+            });
+            if (!ok) return;
             try {
               const r = await conBotonOcupado(boton, "Guardando…", () =>
                 servicios.decants.vender(d, frasco(), cliente, (id) => {
@@ -413,10 +490,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       if (preferencias().alVender && servicios.etiquetas.conectada()) {
         imprimirEtiqueta(texto).then(() => avisar("Etiqueta impresa.", "exito"), (e) => avisar(`No se imprimió: ${mensajeDe(e)}`, "error"));
       }
-      // el resumen y los frascos de abajo se actualizan
-      const resumenNuevo = seccionResumen();
-      raiz.querySelector(".decant-resumen")?.replaceWith(resumenNuevo);
-      raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
+      pintarPestanas(); // el número de frascos abiertos puede cambiar
     }
 
     function nuevaVenta(mismo: boolean) {
@@ -544,7 +618,63 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
             )
           : h("p", { clase: "campo-ayuda" }, "Sin decants vendidos ese día."),
       );
+      vaciar(lista, ...listaVentas(fecha.value || hoy));
     };
+
+    // ---- consultar y dar de baja las ventas de ese día
+    const lista = h("div");
+    function listaVentas(dia: string): HTMLElement[] {
+      const ventas = estado.pedidos
+        .filter((p) => p.decantMl !== null && p.estado !== "cancelado" && diaMexico(p.creadoEn) === dia)
+        .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+      if (!ventas.length) return [h("p", { clase: "campo-ayuda" }, "No hay ventas ese día.")];
+      return [
+        h(
+          "ul",
+          { clase: "decant-lista decant-ventas" },
+          ventas.map((p) =>
+            h(
+              "li",
+              null,
+              h(
+                "div",
+                { clase: "decant-venta-info" },
+                h("strong", null, `${p.marca} ${p.perfume} · ${fmtMl(p.decantMl!)}`),
+                h("span", { clase: "ac-detalle" }, `${horaMx.format(new Date(p.creadoEn))} · ${comoPago(p)} · ${p.clienteNombre}`),
+              ),
+              h("span", { clase: "decant-venta-precio" }, fmtPesos(p.precioPactado)),
+              h(
+                "div",
+                { clase: "decant-venta-acciones" },
+                h("a", { clase: "boton boton-fantasma boton-chico", href: `#/pedidos/${p.id}` }, "Ver"),
+                h("button", { type: "button", clase: "boton boton-peligro boton-chico", al: { click: (e) => void borrarVenta(p, e.currentTarget as HTMLButtonElement) } }, "Borrar"),
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    async function borrarVenta(p: PedidoAdmin, boton: HTMLButtonElement) {
+      const ml = fmtMl(p.decantMl!);
+      const ok = await confirmar({
+        titulo: "¿Borrar esta venta?",
+        texto: `${p.marca} ${p.perfume} · ${ml} · ${fmtPesos(p.precioPactado)}. Se borra junto con su pago, deja de contar en los reportes y los ${ml} regresan al frasco. No se puede deshacer.`,
+        aceptar: "Borrar venta",
+        peligro: true,
+      });
+      if (!ok) return;
+      try {
+        await conBotonOcupado(boton, "…", () => servicios.decants.borrarVenta(p.id));
+        await refrescarTodo().catch(() => {});
+        avisar("Venta borrada.", "exito");
+        frascosCambiaron();
+        pintarResumen();
+      } catch (e) {
+        fallo(e);
+      }
+    }
+
     fecha.addEventListener("change", pintarResumen);
     pintarResumen();
     return h(
@@ -552,7 +682,15 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       { clase: "panel panel-angosto decant-resumen" },
       h("div", { clase: "decant-titulo-fila" }, h("h2", null, "Resumen del día"), fecha),
       cuerpo,
+      h("h3", { clase: "decant-subtitulo" }, "Ventas de ese día"),
+      lista,
     );
+  }
+
+  function comoPago(p: PedidoAdmin): string {
+    if (p.saldo > 0) return p.pagos.length ? "fiado (dejó algo)" : "fiado";
+    const formas = [...new Set(p.pagos.map((x) => FORMAS_PAGO[x.forma]?.toLowerCase() ?? x.forma))];
+    return formas.join(" + ") || "pagado";
   }
 
   // ================================================================ frascos abiertos
@@ -584,6 +722,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
                     await recargarDecants();
                     avisar("ml del frasco corregidos.", "exito");
                     raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
+                    frascosCambiaron();
                   } catch (e) {
                     fallo(e);
                   }
@@ -599,6 +738,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
                   await servicios.decants.cerrarFrasco(f);
                   await recargarDecants();
                   raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
+                    frascosCambiaron();
                 } catch (e) {
                   fallo(e);
                 }

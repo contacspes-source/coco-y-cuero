@@ -130,7 +130,7 @@ describe("resumen del día", () => {
 
 describe("ServicioDecants", () => {
   function repoFalso() {
-    const llamadas: { vender: NuevaVentaDecant[]; abrir: unknown[][] } = { vender: [], abrir: [] };
+    const llamadas: { vender: NuevaVentaDecant[]; abrir: unknown[][]; borrar: number[] } = { vender: [], abrir: [], borrar: [] };
     const repo: RepositorioDecants = {
       cargar: async () => datos,
       guardarTamano: async () => {},
@@ -139,6 +139,7 @@ describe("ServicioDecants", () => {
       abrirFrasco: async (...a) => { llamadas.abrir.push(a); return 2; },
       ajustarFrasco: async () => {},
       venderDecant: async (v) => { llamadas.vender.push(v); return 55; },
+      borrarVenta: async (id) => { llamadas.borrar.push(id); },
     };
     return { repo, llamadas };
   }
@@ -180,6 +181,13 @@ describe("ServicioDecants", () => {
     const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
     await s.abrirFrasco(70, Number.NaN, Number.NaN, false, true);
     expect(llamadas.abrir[0]).toEqual([70, 0, 0, false, true]);
+  });
+
+  test("baja de una venta: manda el id a la base", async () => {
+    const { repo, llamadas } = repoFalso();
+    const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
+    await s.borrarVenta(55);
+    expect(llamadas.borrar).toEqual([55]);
   });
 
   test("corregir ml fuera de rango", async () => {

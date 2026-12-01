@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 156 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 164 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -990,6 +990,66 @@ begin
   reset role;
   select (cerrado_en is not null)::text into r from public.decant_frasco where id = f;
   insert into _p values (159,'se acabó cierra el frasco','true',r);
+end $$;
+
+-- ===== 024 · REPORTES DE DECANTS Y BORRAR VENTA =====
+do $$
+declare pres bigint; beto bigint; f bigint; v bigint; r text; rep jsonb; antes numeric; ml0 numeric;
+begin
+  select pr.id into pres from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc offset 2 limit 1;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  f := public.abrir_frasco_decant(pres, 50, 500, false);
+  v := public.vender_decant(beto, pres, 10, 150, 0, 150, 'transferencia');
+  rep := public.reporte_ventas(current_date - 1, current_date + 1, 'decants');
+  reset role;
+
+  insert into _p values (160,'reporte de decants cuenta solo decants',
+    (select count(*) from public.pedido p join public.pedido_evento e on e.pedido_id = p.id and e.estado = 'entregado'
+      where p.estado = 'entregado' and p.decant_ml is not null
+        and (e.creado_en at time zone 'America/Mexico_City')::date between current_date - 1 and current_date + 1)::text,
+    rep->'resumen'->>'ventas');
+  insert into _p values (161,'reporte de decants trae ml y tamaños','true',
+    ((rep->'decants'->>'ml')::numeric >= 10 and jsonb_array_length(rep->'decants'->'por_tamano') >= 1)::text);
+
+  set local role authenticated;
+  rep := public.reporte_ventas(current_date - 1, current_date + 1);
+  reset role;
+  insert into _p values (162,'todo = frascos + decants','true',
+    ((rep->'resumen'->>'ventas')::int = (rep->'por_tipo'->'frascos'->>'ventas')::int + (rep->'por_tipo'->'decants'->>'ventas')::int)::text);
+
+  set local role authenticated;
+  begin perform public.reporte_ventas(current_date, current_date, 'otro'); r := 'paso';
+  exception when invalid_parameter_value then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (163,'tipo de reporte inválido','bloqueado',r);
+
+  -- un cliente no borra ventas
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.borrar_venta_decant(v); r := 'BORRO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (164,'cliente borra una venta de decant','bloqueado',r);
+
+  -- el admin la borra y los ml regresan al frasco
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  perform public.borrar_venta_decant(v);
+  reset role;
+  insert into _p values (165,'borrar quita la venta y sus pagos','0 0',
+    (select count(*) from public.pedido where id = v) || ' ' || (select count(*) from public.pedido_pago where pedido_id = v));
+  select ml_restante::int || ' ' || ml_vendido::int into r from public.decant_frasco where id = f;
+  insert into _p values (166,'los ml regresan al frasco','50 0',r);
+
+  -- un pedido normal no se borra con esto
+  set local role authenticated;
+  begin perform public.borrar_venta_decant((select min(id) from public.pedido where decant_ml is null)); r := 'BORRO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (167,'no borra pedidos que no son decants','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

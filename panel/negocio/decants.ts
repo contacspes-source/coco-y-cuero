@@ -231,6 +231,9 @@ export class ServicioDecants {
 
   cerrarFrasco = (f: FrascoDecant) => this.repo.ajustarFrasco(f.id, null, true);
 
+  /** Baja de una venta (p. ej. una de prueba): se borra y los ml regresan al frasco. */
+  borrarVenta = (pedidoId: number) => this.repo.borrarVenta(pedidoId);
+
   /**
    * Registra la venta: crea al cliente si hace falta (nuevo o el de
    * mostrador) y luego la venta en una sola transacción de la base.
