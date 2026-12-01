@@ -21,7 +21,7 @@ import {
   totalesPorCategoria,
   valorInventario,
 } from "../../negocio/gastos";
-import { leerNumero } from "../../negocio/precios-costos";
+import { leerNumero, preciosNuevos, validarPrecioCosto } from "../../negocio/precios-costos";
 import { etiquetaRango, rangoDe, type Rango } from "../../negocio/reportes";
 import { FORMAS_PAGO } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
@@ -103,6 +103,9 @@ interface RenglonEnCaptura {
   p: PresentacionElegible;
   piezas: HTMLInputElement;
   costo: HTMLInputElement;
+  /** precio de venta: si lo cambias, se guarda en el catálogo */
+  precio: HTMLInputElement;
+  ganancia: HTMLElement;
   subtotal: HTMLElement;
 }
 
@@ -150,6 +153,13 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
     renglones.forEach((r, i) => {
       const d = datos[i]!;
       r.subtotal.textContent = Number.isFinite(d.piezas * d.costo) ? fmtPesos(d.piezas * d.costo) : "—";
+      const precio = leerNumero(r.precio.value);
+      const cambio = precio !== null && precio !== r.p.precio;
+      r.ganancia.textContent =
+        precio === null || !Number.isFinite(d.costo)
+          ? cambio ? "Se guarda en el catálogo" : ""
+          : `Ganas ${fmtPesos(precio - d.costo)} por pieza${cambio ? " · se guarda en el catálogo" : ""}`;
+      r.ganancia.classList.toggle("perdida", precio !== null && Number.isFinite(d.costo) && precio < d.costo);
     });
     const t = totalCompra(datos);
     totalBarra.textContent = fmtPesos(t.total);
@@ -177,7 +187,7 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
             "div",
             { clase: "compra-perfume" },
             h("strong", null, `${r.p.marca} ${r.p.nombre}`),
-            h("span", { clase: "ac-detalle" }, `${r.p.ml} ml · tienes ${r.p.existencia ?? 0} · se vende en ${fmtPesos(r.p.precio)}`),
+            h("span", { clase: "ac-detalle" }, `${r.p.ml} ml · tienes ${r.p.existencia ?? 0}`),
           ),
           h(
             "label",
@@ -200,6 +210,14 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
             h("span", { clase: "campo-ayuda" }, ayudaCosto),
             h("span", { clase: "campo-error", role: "alert" }),
           ),
+          h(
+            "label",
+            { clase: "campo compra-precio", dataset: { campo: `renglon.${i}.precio` } },
+            h("span", null, "Precio de venta"),
+            r.precio,
+            h("span", { clase: "campo-ayuda" }, r.ganancia),
+            h("span", { clase: "campo-error", role: "alert" }),
+          ),
           h("div", { clase: "compra-subtotal" }, h("span", null, "Subtotal"), r.subtotal),
           h("button", { type: "button", clase: "boton-quitar", "aria-label": `Quitar ${r.p.nombre}`, title: "Quitar", al: { click: () => quitar(r) } }, "×"),
         );
@@ -218,7 +236,8 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
     }
     const piezas = h("input", { type: "number", min: 1, max: 10000, step: 1, inputmode: "numeric", value: 1, al: { input: () => refrescar() } });
     const costo = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: p.costo === null ? "" : String(p.costo), placeholder: "$", al: { input: () => refrescar() } });
-    const r: RenglonEnCaptura = { p, piezas, costo, subtotal: h("strong", null, "—") };
+    const precio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: String(p.precio), placeholder: "$", al: { input: () => refrescar() } });
+    const r: RenglonEnCaptura = { p, piezas, costo, precio, ganancia: h("span"), subtotal: h("strong", null, "—") };
     renglones.push(r);
     pintarRenglones();
     if (p.costo === null) setTimeout(() => costo.focus(), 0);
@@ -262,13 +281,36 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
               costo: leerNumero(r.costo.value) ?? Number.NaN,
             })),
           };
+          // precios de venta: se revisan antes de guardar nada
+          const precios = renglones.map((r) => ({ presentacionId: r.p.presentacionId, precio: leerNumero(r.precio.value) ?? Number.NaN }));
+          const malos = precios.flatMap((x, i) =>
+            validarPrecioCosto(Number.isFinite(x.precio) ? x.precio : null, null).map((p) => ({ campo: `renglon.${i}.precio`, mensaje: p.mensaje })),
+          );
+          if (malos.length) {
+            marcarErrores(form, malos);
+            return;
+          }
           try {
             const piezas = totalCompra(compra.renglones).piezas;
+            let preciosCambiados = 0;
+            let errorPrecios: unknown = null;
             await conBotonOcupado(guardar, "Guardando…", async () => {
               await servicios.gastos.registrarCompra(compra);
               await recargar().catch(() => {});
+              // ya con el costo nuevo en el catálogo, se guardan los precios que cambiaste
+              const editados = preciosNuevos(estado.perfumes, precios);
+              if (editados.length) {
+                const r = await servicios.catalogo.guardarPreciosYCostos(editados);
+                preciosCambiados = r.guardados;
+                errorPrecios = r.fallidos[0]?.error ?? null;
+                if (r.guardados) await recargar().catch(() => {});
+              }
             });
-            avisar(`Compra guardada: ${piezas} ${piezas === 1 ? "pieza sumada" : "piezas sumadas"} al inventario. El sitio lo muestra en un minuto.`, "exito");
+            avisar(
+              `Compra guardada: ${piezas} ${piezas === 1 ? "pieza sumada" : "piezas sumadas"} al inventario${preciosCambiados ? ` y ${preciosCambiados === 1 ? "1 precio nuevo" : `${preciosCambiados} precios nuevos`}` : ""}. El sitio lo muestra en un minuto.`,
+              "exito",
+            );
+            if (errorPrecios) avisar(`La compra sí se guardó, pero un precio no: ${mensajeDe(errorPrecios)}`, "error");
             renglones.length = 0;
             notas.value = "";
             pintarRenglones();
