@@ -19,7 +19,7 @@ const datos: DatosDecants = {
     { ml: 10, recargo: 20, costoEnvase: 15, activo: true },
   ],
   precios: [{ perfumeId: 7, ml: 10, precio: 150 }],
-  frascos: [{ id: 1, presentacionId: 70, mlInicial: 100, mlRestante: 42, costo: 600, abiertoEn: "2026-11-29T18:00:00Z" }],
+  frascos: [{ id: 1, presentacionId: 70, mlInicial: 100, mlRestante: 42, costo: 600, abiertoEn: "2026-11-29T18:00:00Z", sinMedir: false, mlVendido: 58 }],
 };
 const frasco = datos.frascos[0]!;
 
@@ -78,6 +78,9 @@ describe("validación de la venta", () => {
   test("más ml de los que le quedan al frasco", () => {
     const p = validarVentaDecant(venta({ ml: 50 }), frasco, mostrador);
     expect(p.find((x) => x.campo === "ml")?.mensaje).toMatch(/42 ml/);
+  });
+  test("frasco sin medir no frena por ml", () => {
+    expect(validarVentaDecant(venta({ ml: 50 }), { ...frasco, sinMedir: true }, mostrador)).toEqual([]);
   });
   test("ml con decimales no", () => {
     expect(validarVentaDecant(venta({ ml: 2.5 }), frasco, mostrador).map((p) => p.campo)).toContain("ml");
@@ -168,8 +171,15 @@ describe("ServicioDecants", () => {
     const { repo, llamadas } = repoFalso();
     const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
     await s.abrirFrasco(70, 37.5, 225, false);
-    expect(llamadas.abrir[0]).toEqual([70, 37.5, 225, false]);
+    expect(llamadas.abrir[0]).toEqual([70, 37.5, 225, false, false]);
     await expect(s.abrirFrasco(70, 0, 225, false)).rejects.toBeInstanceOf(ErrorDeValidacion);
+  });
+
+  test("abrir sin medir: no pide ml ni costo (los pone la base)", async () => {
+    const { repo, llamadas } = repoFalso();
+    const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
+    await s.abrirFrasco(70, Number.NaN, Number.NaN, false, true);
+    expect(llamadas.abrir[0]).toEqual([70, 0, 0, false, true]);
   });
 
   test("corregir ml fuera de rango", async () => {
