@@ -3,7 +3,7 @@
  * las vistas lo leen y, tras cada operación, se recarga desde la base
  * (la base es la fuente de verdad, no esta copia).
  */
-import type { Catalogos, ClienteAdmin, PedidoAdmin, Perfume } from "../../compartido/tipos";
+import type { Catalogos, ClienteAdmin, DatosDecants, PedidoAdmin, Perfume } from "../../compartido/tipos";
 import { FILTROS_INICIALES, type FiltrosCatalogo } from "../negocio/catalogo";
 import { crearServicios } from "../negocio/servicios";
 
@@ -17,6 +17,8 @@ export const estado: {
   clientes: ClienteAdmin[];
   pedidos: PedidoAdmin[];
   canales: { id: number; nombre: string }[];
+  /** tamaños, precios fijos y frascos abiertos de decants */
+  decants: DatosDecants;
   /** hay un formulario con cambios sin guardar */
   sucio: boolean;
   /** dónde estabas en la lista del catálogo, para regresar ahí */
@@ -31,6 +33,7 @@ export const estado: {
   clientes: [],
   pedidos: [],
   canales: [],
+  decants: { tamanos: [], precios: [], frascos: [] },
   sucio: false,
   posicionCatalogo: 0,
   resaltar: null,
@@ -56,4 +59,8 @@ export async function recargarVentas(): Promise<void> {
   estado.clientes = clientes;
   estado.pedidos = pedidos;
   estado.canales = canales;
+}
+
+export async function recargarDecants(): Promise<void> {
+  estado.decants = await servicios.decants.cargar();
 }

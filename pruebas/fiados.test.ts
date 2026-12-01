@@ -22,7 +22,7 @@ function pedido(p: Partial<PedidoAdmin> & { id: number }): PedidoAdmin {
     estado: "entregado", precioPactado: 1000, descuento: 0, anticipo: 0, saldo: 1000, ciudadEntrega: null, direccionEnvio: null,
     costoReal: null, costoOrigen: null, notas: null, notaInterna: null, creadoEn: "2026-11-01T10:00:00Z", actualizadoEn: "2026-11-01T10:00:00Z",
     clienteId: 1, numeroCliente: 1001, clienteNombre: "Ana Martínez", clienteTelefono: "3312345678", presentacionId: 10, ml: 100,
-    perfumeId: 1, perfume: "Khamrah", marca: "Lattafa", imagenUrl: null, historial: [], pagos: [], ...p,
+    perfumeId: 1, perfume: "Khamrah", marca: "Lattafa", imagenUrl: null, historial: [], pagos: [], decantMl: null, ...p,
   };
 }
 

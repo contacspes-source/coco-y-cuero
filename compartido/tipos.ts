@@ -184,6 +184,8 @@ export interface PedidoAdmin {
   historial: { estado: EstadoPedido; fecha: string }[];
   /** Cobros registrados (solo admin). Su suma es `anticipo`. */
   pagos: PagoPedido[];
+  /** ml del decant; null = perfume completo. Si es decant, `ml` ya trae estos ml. */
+  decantMl: number | null;
 }
 
 export type FormaPago = "efectivo" | "transferencia" | "tarjeta" | "deposito" | "otro";
@@ -264,4 +266,57 @@ export interface Reporte {
   /** foto de hoy, sin importar el periodo */
   /** fiado: saldo de ventas ya entregadas; deudores: cuántos clientes lo deben */
   pendiente: { enCurso: number; porCobrar: number; anticipos: number; invertido: number; fiado: number; deudores: number };
+}
+
+// ------------------------------------------------------------------
+// Decants (solo admin)
+// ------------------------------------------------------------------
+
+export interface TamanoDecant {
+  ml: number;
+  /** % extra sobre el precio por ml del frasco (25 = +25 %) */
+  recargo: number;
+  /** lo que te cuesta el atomizador vacío */
+  costoEnvase: number;
+  activo: boolean;
+}
+
+/** Precio fijo de un perfume en un tamaño (si no, se usa el sugerido). */
+export interface PrecioDecant {
+  perfumeId: number;
+  ml: number;
+  precio: number;
+}
+
+/** Frasco abierto para sacar decants. */
+export interface FrascoDecant {
+  id: number;
+  presentacionId: number;
+  mlInicial: number;
+  mlRestante: number;
+  /** lo que costó el frasco completo */
+  costo: number;
+  abiertoEn: string;
+}
+
+export interface DatosDecants {
+  tamanos: TamanoDecant[];
+  precios: PrecioDecant[];
+  frascos: FrascoDecant[];
+}
+
+export interface NuevaVentaDecant {
+  clienteId: number | null;
+  presentacionId: number | null;
+  ml: number;
+  precioLista: number;
+  descuento: number;
+  /** "pagado" = se lo llevó y pagó; "fiado" = se lo llevó y debe */
+  pago: "pagado" | "fiado";
+  /** lo que dejó a cuenta si es fiado */
+  abono: number;
+  formaPago: FormaPago | null;
+  notaInterna: string;
+  /** guardar este precio para el perfume y tamaño */
+  recordarPrecio: boolean;
 }

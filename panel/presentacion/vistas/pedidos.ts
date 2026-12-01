@@ -20,6 +20,8 @@ import {
 } from "../../negocio/ventas";
 import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
+import { tarjetaEtiqueta } from "../etiqueta";
+import { textoDeEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
@@ -92,7 +94,7 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
         "div",
         { clase: "renglon-nombre" },
         h("p", { clase: "renglon-marca" }, `Pedido #${p.id} · ${fecha.format(new Date(p.creadoEn))}`),
-        h("a", { clase: "renglon-titulo", href: `#/pedidos/${p.id}` }, `${nombrePerfume(p)}${p.ml ? ` · ${p.ml} ml` : ""}`),
+        h("a", { clase: "renglon-titulo", href: `#/pedidos/${p.id}` }, `${nombrePerfume(p)}${p.ml ? ` · ${p.decantMl ? "decant " : ""}${p.ml} ml` : ""}`),
         h("p", { clase: "renglon-detalle" }, `#${p.numeroCliente ?? "—"} ${p.clienteNombre ?? "Cliente"}${p.ciudadEntrega ? ` · ${p.ciudadEntrega}` : ""}`),
       ),
       h("div", { clase: "renglon-etiquetas" }, chipEstado(p.estado), esFiado(p) ? h("span", { clase: "chip-estado e-fiado" }, "Fiado") : null),
@@ -546,10 +548,13 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
             null,
             h("p", { clase: "renglon-marca" }, p.marca ?? ""),
             h("h2", null, p.perfume ?? "Perfume no disponible"),
-            h("p", { clase: "renglon-detalle" }, `${p.ml ? `${p.ml} ml · ` : ""}solicitado el ${fechaHora.format(new Date(p.creadoEn))}`),
+            h("p", { clase: "renglon-detalle" }, `${p.decantMl ? "Decant de " : ""}${p.ml ? `${p.ml} ml · ` : ""}${p.decantMl ? "vendido" : "solicitado"} el ${fechaHora.format(new Date(p.creadoEn))}`),
             p.perfumeId ? h("a", { clase: "enlace", href: `#/perfume/${p.perfumeId}` }, "Ver perfume en el catálogo") : null,
           ),
         ),
+        p.decantMl && p.perfume
+          ? h("section", { clase: "panel" }, h("h2", null, "Etiqueta del decant"), tarjetaEtiqueta(textoDeEtiqueta({ nombre: p.perfume, ml: p.decantMl }, new Date(p.creadoEn))))
+          : null,
         panelPagos(p, recargarFicha, alSesionVencida),
         form,
       ),

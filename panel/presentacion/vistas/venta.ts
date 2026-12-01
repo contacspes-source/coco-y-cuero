@@ -461,6 +461,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
         modo === "venta"
           ? h("a", { clase: "enlace", href: "#/pedidos/nuevo" }, "¿Es un pedido para conseguir?")
           : h("a", { clase: "enlace", href: "#/venta" }, "¿Es una venta en el momento?"),
+        h("a", { clase: "enlace", href: "#/decants" }, "¿Es un decant?"),
       ),
     ),
     h(
