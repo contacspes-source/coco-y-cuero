@@ -87,6 +87,14 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
     revisar(await supabase().rpc("ajustar_frasco_decant", { p_frasco_id: frascoId, p_ml_restante: mlRestante, p_cerrar: cerrar }));
   }
 
+  async borrarVenta(pedidoId: number): Promise<void> {
+    const r = await supabase().rpc("borrar_venta_decant", { p_pedido_id: pedidoId });
+    if (r.error && (r.error as { code?: string }).code === "PGRST202") {
+      throw new ErrorDeDatos("desconocido", "Para borrar ventas falta aplicar en Supabase la migración 024 (ver el PR).", "falta_migracion");
+    }
+    revisar(r);
+  }
+
   async venderDecant(v: NuevaVentaDecant): Promise<number> {
     return num(
       revisar(

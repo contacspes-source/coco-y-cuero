@@ -85,10 +85,13 @@ function pintarMarco() {
       h(
         "nav",
         { clase: "navegacion", "aria-label": "Secciones" },
+        // grupos solo en la barra lateral (en tableta vertical y teléfono se ocultan)
+        h("p", { clase: "nav-grupo" }, "Vender"),
         enlace("#/pedidos", "Pedidos", "pedidos"),
         enlace("#/decants", "Decants", "decants"),
         enlace("#/deudores", "Me deben", "deudores"),
         enlace("#/clientes", "Clientes", "clientes"),
+        h("p", { clase: "nav-grupo" }, "Negocio"),
         enlace("#/", "Catálogo", "catalogo"),
         enlace("#/precios", "Precios", "precios"),
         enlace("#/compras", "Compras", "compras"),

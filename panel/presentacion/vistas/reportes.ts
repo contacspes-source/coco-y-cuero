@@ -4,10 +4,11 @@
  * solo los acomoda. La gráfica es SVG hecho a mano (el panel no carga
  * librerías externas y su CSP no permite estilos en línea).
  */
-import type { FilaReporte, Reporte, ResumenGastos } from "../../../compartido/tipos";
+import type { FilaReporte, Reporte, ResumenGastos, TipoReporte } from "../../../compartido/tipos";
 import { esDeSesion, mensajeDe, ErrorDeValidacion } from "../../negocio/errores";
 import {
   PERIODOS,
+  TIPOS_REPORTE,
   aCsv,
   cierre,
   compacto,
@@ -30,6 +31,7 @@ import { campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } fr
 let periodo: Periodo = "mes";
 let personalizado: Rango | null = null;
 let comoTabla = false;
+let tipo: TipoReporte = "todo";
 
 const enteros = new Intl.NumberFormat("es-MX");
 const SVG = "http://www.w3.org/2000/svg";
@@ -264,6 +266,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
   const cuerpo = h("div", { clase: "reporte" });
   const etiqueta = h("p", { clase: "vista-sub" });
   const selector = h("div", { clase: "pestanas pestanas-periodo", role: "tablist", "aria-label": "Periodo" });
+  const selectorTipo = h("div", { clase: "pestanas pestanas-tipo", role: "tablist", "aria-label": "Qué ventas" });
   const desde = h("input", { type: "date", value: personalizado?.desde ?? "" });
   const hasta = h("input", { type: "date", value: personalizado?.hasta ?? "" });
   const aplicar = h("button", { type: "submit", clase: "boton boton-primario boton-chico" }, "Ver");
@@ -292,12 +295,39 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     if (!actual || !rangoActual) return;
     const archivo = new Blob([aCsv(actual)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(archivo);
-    const a = h("a", { href: url, download: nombreDeArchivo(rangoActual) });
+    const a = h("a", { href: url, download: nombreDeArchivo(rangoActual, actual.tipo) });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+
+  function pintarSelectorTipo() {
+    vaciar(
+      selectorTipo,
+      ...TIPOS_REPORTE.map((t) =>
+        h(
+          "button",
+          {
+            type: "button",
+            role: "tab",
+            title: t.ayuda,
+            clase: `pestana${tipo === t.clave ? " activa" : ""}`,
+            "aria-selected": String(tipo === t.clave),
+            al: {
+              click: () => {
+                if (tipo === t.clave) return;
+                tipo = t.clave;
+                pintarSelectorTipo();
+                void cargar();
+              },
+            },
+          },
+          t.nombre,
+        ),
+      ),
+    );
+  }
 
   function pintarSelector() {
     vaciar(
@@ -347,8 +377,9 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     try {
       // los gastos son aparte: si falla (p. ej. falta la migración 022), el reporte sale igual
       const [r, g] = await Promise.all([
-        servicios.reportes.obtener(rango),
-        servicios.gastos.resumen(rango.desde, rango.hasta).catch(() => null),
+        servicios.reportes.obtener(rango, tipo),
+        // los gastos son del negocio entero: solo en "Todo"
+        tipo === "todo" ? servicios.gastos.resumen(rango.desde, rango.hasta).catch(() => null) : Promise.resolve(null),
       ]);
       if (mio !== turno) return; // llegó tarde: ya se pidió otro periodo
       actual = r;
@@ -376,11 +407,15 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     const ticket = ticketPromedio(s);
     const c = cierre(r.embudo);
     const sinVentas = s.ventas === 0;
+    const esDecants = r.tipo === "decants";
+    const unidad = esDecants
+      ? `${enteros.format(s.ventas)} ${s.ventas === 1 ? "decant" : "decants"}${r.decants ? ` · ${enteros.format(r.decants.ml)} ml` : ""}`
+      : `${enteros.format(s.ventas)} ${s.ventas === 1 ? "venta entregada" : "ventas entregadas"}`;
 
     const kpis = h(
       "div",
       { clase: "kpis" },
-      kpi("Ventas", fmtPesos(s.ingresos), delta(s.ingresos, r.anterior.ingresos), nota(`${enteros.format(s.ventas)} ${s.ventas === 1 ? "pedido entregado" : "pedidos entregados"}`)),
+      kpi("Ventas", fmtPesos(s.ingresos), delta(s.ingresos, r.anterior.ingresos), nota(unidad)),
       kpi("Ganancia", fmtPesos(s.margen), delta(s.margen, r.anterior.margen), nota(pct === null ? "Margen: —" : `Margen de ${fmtPorcentaje(pct)} sobre lo vendido`)),
       kpi("Ticket promedio", fmtPesos(ticket), nota(s.descuentos > 0 ? `${fmtPesos(s.descuentos)} en descuentos de bienvenida` : "Lo que deja cada venta en promedio")),
       kpi(
@@ -491,18 +526,90 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
       h("a", { clase: "enlace", href: "#/pedidos" }, "Ir a pedidos →"),
     );
 
+    // Todo: cuánto viene de frascos y cuánto de decants
+    const pt = r.porTipo;
+    const panelTipos =
+      r.tipo === "todo" && pt
+        ? h(
+            "section",
+            { clase: "panel" },
+            h("h2", null, "Frascos y decants"),
+            h("p", { clase: "panel-ayuda" }, "De dónde viene lo que vendiste en el periodo. Toca las pestañas de arriba para ver cada uno a detalle."),
+            tablaConBarras(
+              ["", "Ventas", "Ingresos", "Ganancia", "Margen"],
+              (
+                [
+                  ["Frascos completos", pt.frascos],
+                  ["Decants", pt.decants],
+                ] as const
+              ).map(([nombre, x]) => {
+                const m = margenPorcentaje(x);
+                return { valor: x.ingresos, celdas: [nombre, enteros.format(x.ventas), fmtPesos(x.ingresos), fmtPesos(x.margen), m === null ? "—" : fmtPorcentaje(m)] };
+              }),
+              "Sin ventas en este periodo.",
+            ),
+          )
+        : null;
+
+    // Decants: ml, tamaños y días de venta
+    const d = r.decants;
+    const fechaCorta = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short" });
+    const panelesDecants =
+      esDecants && d
+        ? [
+            h(
+              "div",
+              { clase: "reporte-2" },
+              h(
+                "section",
+                { clase: "panel" },
+                h("h2", null, "Por tamaño"),
+                h("p", { clase: "panel-ayuda" }, `${enteros.format(d.ml)} ml vendidos en el periodo.`),
+                tablaConBarras(
+                  ["Tamaño", "Ventas", "Ingresos", "Ganancia"],
+                  d.porTamano.map((t) => ({ valor: t.ingresos, celdas: [`${t.ml} ml`, enteros.format(t.ventas), fmtPesos(t.ingresos), fmtPesos(t.margen)] })),
+                  "Sin decants en este periodo.",
+                ),
+              ),
+              h(
+                "section",
+                { clase: "panel" },
+                h("h2", null, "Por día de venta"),
+                h("p", { clase: "panel-ayuda" }, "Cada domingo (o día) que vendiste decants."),
+                tablaConBarras(
+                  ["Día", "Decants", "ml", "Ingresos"],
+                  d.porDia.map((x) => {
+                    const [a, m, dd] = x.fecha.split("-").map(Number);
+                    return { valor: x.ingresos, celdas: [fechaCorta.format(new Date(a!, m! - 1, dd!)), enteros.format(x.ventas), enteros.format(x.ml), fmtPesos(x.ingresos)] };
+                  }),
+                  "Sin decants en este periodo.",
+                ),
+              ),
+            ),
+          ]
+        : [];
+
     vaciar(
       cuerpo,
       ...(sinVentas
-        ? [h("div", { clase: "aviso-reporte aviso-suave" }, h("strong", null, "Todavía no hay ventas entregadas en este periodo. "), "Los reportes se llenan cuando marcas un pedido como Entregado.")]
+        ? [h("div", { clase: "aviso-reporte aviso-suave" }, h("strong", null, esDecants ? "Todavía no hay decants vendidos en este periodo. " : "Todavía no hay ventas entregadas en este periodo. "), esDecants ? "Se llenan solos cuando registras un decant." : "Los reportes se llenan cuando marcas un pedido como Entregado.")]
         : []),
       kpis,
       ...(avisoCosto ? [avisoCosto] : []),
+      ...(panelTipos ? [panelTipos] : []),
       ...(g ? [panelNeto(s.margen, g)] : []),
+      ...panelesDecants,
       panelMeses,
-      h("div", { clase: "reporte-2" }, masVendidos, canales),
-      h("div", { clase: "reporte-3" }, mini("Por categoría", r.porCategoria, true), mini("Por género", r.porGenero, true), mini("Por ciudad", r.porCiudad, false)),
-      h("div", { clase: "reporte-2" }, embudo, hoy),
+      ...(esDecants
+        ? [
+            h("div", { clase: "reporte-2" }, masVendidos, hoy),
+            h("div", { clase: "reporte-3" }, mini("Por categoría", r.porCategoria, true), mini("Por género", r.porGenero, true), mini("Por ciudad", r.porCiudad, false)),
+          ]
+        : [
+            h("div", { clase: "reporte-2" }, masVendidos, canales),
+            h("div", { clase: "reporte-3" }, mini("Por categoría", r.porCategoria, true), mini("Por género", r.porGenero, true), mini("Por ciudad", r.porCiudad, false)),
+            h("div", { clase: "reporte-2" }, embudo, hoy),
+          ]),
     );
   }
 
@@ -515,9 +622,10 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
       h("div", null, h("p", { clase: "rotulo" }, "Negocio"), h("h1", null, "Reportes"), etiqueta),
       h("div", { clase: "vista-acciones" }, descargar),
     ),
-    h("div", { clase: "reporte-controles" }, selector, formRango),
+    h("div", { clase: "reporte-controles" }, selectorTipo, selector, formRango),
     cuerpo,
   );
+  pintarSelectorTipo();
   pintarSelector();
   void cargar();
   return vista;

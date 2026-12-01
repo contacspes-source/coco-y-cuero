@@ -4,7 +4,7 @@
  * pruebas/reportes.test.ts; los números base los calcula la base de
  * datos (reporte_ventas), aquí solo se interpretan.
  */
-import type { Reporte, ResumenVentas } from "../../compartido/tipos";
+import type { Reporte, ResumenVentas, TipoReporte } from "../../compartido/tipos";
 import type { RepositorioReportes } from "../datos/contratos";
 import { RepositorioReportesSupabase } from "../datos/repositorio-reportes";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
@@ -21,6 +21,12 @@ export const PERIODOS: { clave: Periodo; nombre: string }[] = [
   { clave: "90-dias", nombre: "Últimos 90 días" },
   { clave: "anio", nombre: "Este año" },
   { clave: "personalizado", nombre: "Personalizado" },
+];
+
+export const TIPOS_REPORTE: { clave: TipoReporte; nombre: string; ayuda: string }[] = [
+  { clave: "todo", nombre: "Todo", ayuda: "Frascos y decants juntos." },
+  { clave: "frascos", nombre: "Frascos", ayuda: "Solo perfumes completos." },
+  { clave: "decants", nombre: "Decants", ayuda: "Solo decants." },
 ];
 
 export interface Rango {
@@ -167,7 +173,8 @@ export function aCsv(r: Reporte): string {
     if (lineas.length) lineas.push("");
     lineas.push(renglon(titulo));
   };
-  lineas.push(renglon("Coco & Cuero · Reporte de ventas", `${r.desde} a ${r.hasta}`));
+  const titulo = r.tipo === "decants" ? "Reporte de decants" : r.tipo === "frascos" ? "Reporte de frascos" : "Reporte de ventas";
+  lineas.push(renglon(`Coco & Cuero · ${titulo}`, `${r.desde} a ${r.hasta}`));
 
   seccion("Resumen");
   lineas.push(renglon("Indicador", "Este periodo", "Periodo anterior"));
@@ -177,6 +184,22 @@ export function aCsv(r: Reporte): string {
   lineas.push(renglon("Ganancia", r.resumen.margen, r.anterior.margen));
   lineas.push(renglon("Descuentos de bienvenida", r.resumen.descuentos, r.anterior.descuentos));
   lineas.push(renglon("Clientes nuevos", r.clientes.nuevos, null));
+
+  if (r.porTipo && r.tipo === "todo") {
+    seccion("Frascos y decants");
+    lineas.push(renglon("Tipo", "Ventas", "Ingresos", "Ganancia"));
+    lineas.push(renglon("Frascos", r.porTipo.frascos.ventas, r.porTipo.frascos.ingresos, r.porTipo.frascos.margen));
+    lineas.push(renglon("Decants", r.porTipo.decants.ventas, r.porTipo.decants.ingresos, r.porTipo.decants.margen));
+  }
+
+  if (r.decants && r.tipo !== "frascos" && r.decants.porTamano.length) {
+    seccion("Decants por tamaño");
+    lineas.push(renglon("ml", "Ventas", "Ingresos", "Ganancia"));
+    for (const t of r.decants.porTamano) lineas.push(renglon(t.ml, t.ventas, t.ingresos, t.margen));
+    seccion("Decants por día");
+    lineas.push(renglon("Día", "Ventas", "ml", "Ingresos", "Ganancia"));
+    for (const d of r.decants.porDia) lineas.push(renglon(d.fecha, d.ventas, d.ml, d.ingresos, d.margen));
+  }
 
   seccion("Ventas por mes");
   lineas.push(renglon("Mes", "Ventas", "Ingresos", "Ganancia"));
@@ -204,7 +227,8 @@ export function aCsv(r: Reporte): string {
   return `﻿${lineas.join("\r\n")}\r\n`;
 }
 
-export const nombreDeArchivo = (r: Rango) => `coco-y-cuero-ventas-${r.desde}-a-${r.hasta}.csv`;
+export const nombreDeArchivo = (r: Rango, tipo: TipoReporte = "todo") =>
+  `coco-y-cuero-${tipo === "todo" ? "ventas" : tipo}-${r.desde}-a-${r.hasta}.csv`;
 
 // ------------------------------------------------------------------
 // Caso de uso
@@ -226,10 +250,10 @@ export class ServicioReportes {
     return rangoDe(periodo, this.hoy());
   }
 
-  obtener(r: Rango): Promise<Reporte> {
+  obtener(r: Rango, tipo: TipoReporte = "todo"): Promise<Reporte> {
     const problemas = validarRango(r, this.hoy());
     if (problemas.length) return Promise.reject(new ErrorDeValidacion(problemas));
-    return this.repo.reporte(r.desde, r.hasta);
+    return this.repo.reporte(r.desde, r.hasta, tipo);
   }
 }
 

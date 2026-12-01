@@ -659,8 +659,25 @@ form.panel .campos-3 { margin-top: 0; }
 .interruptor-filtro { margin-left: auto; white-space: nowrap; }
 .barra-clientes { grid-template-columns: minmax(220px, 520px) auto; align-items: center; }
 
+/* menú con más aire para el dedo (iPad): renglones de 48 px y grupos */
+.barra-lateral { gap: 18px; }
+.navegacion { gap: 6px; }
+.navegacion a { min-height: 48px; padding: 12px 14px; font-size: 15.5px; gap: 14px; }
+.nav-grupo {
+  margin: 12px 0 2px; padding: 0 14px;
+  font-family: var(--util); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--tinta-tenue);
+}
+.nav-grupo:first-child { margin-top: 0; }
+@media (max-height: 760px) and (min-width: 901px) {
+  /* pantallas bajitas: un poco menos de aire para que quepa todo */
+  .navegacion { gap: 2px; }
+  .navegacion a { min-height: 42px; padding: 9px 14px; }
+  .nav-grupo { margin-top: 8px; }
+}
+
 /* ---------------------------------------------------------- menú lateral en pantallas chicas: barra arriba */
 @media (max-width: 900px) {
+  .nav-grupo { display: none; }
   #app.con-marco { grid-template-columns: minmax(0, 1fr); }
   .barra-lateral {
     height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 12px;
@@ -670,7 +687,8 @@ form.panel .campos-3 { margin-top: 0; }
   .barra-lateral .marca { height: 44px; padding: 0; }
   .barra-lateral .marca span { flex-direction: row; align-items: center; gap: 8px; }
   .navegacion { order: 3; flex-direction: row; width: calc(100% + 32px); margin: 0 -16px; padding: 4px 12px 8px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--linea); }
-  .navegacion a { flex: none; padding: 8px 12px; border-radius: 999px; }
+  .navegacion { gap: 8px; }
+  .navegacion a { flex: none; min-height: 44px; padding: 10px 18px; border-radius: 999px; font-size: 15px; }
   .nav-icono { display: none; }
   .usuario { margin: 0 0 0 auto; flex-direction: row; align-items: center; gap: 12px; padding: 0; border: 0; }
   .usuario-correo { max-width: 160px; }
@@ -902,7 +920,7 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
     background: rgba(255, 253, 250, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--linea); box-shadow: 0 -6px 24px rgba(60, 40, 20, 0.06); overflow: visible;
   }
-  .navegacion a { flex-direction: column; gap: 3px; padding: 4px 0 2px; border-radius: 12px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.01em; color: var(--tinta-tenue); background: none; }
+  .navegacion a { flex-direction: column; gap: 3px; min-height: 0; padding: 4px 0 2px; border-radius: 12px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.01em; color: var(--tinta-tenue); background: none; }
   .navegacion a:hover { background: none; }
   .nav-icono { display: inline-flex; width: 46px; height: 30px; border-radius: 999px; transition: background 0.15s; color: inherit; }
   .nav-icono svg { width: 22px; height: 22px; }
@@ -1059,3 +1077,20 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .vista-decants .chips-forma input.decant-otro-ml { width: 84px; flex: none; }
 .decant-venta .venta-mostrador, .decant-venta .venta-cliente-nuevo, .decant-venta [data-campo="cliente"] { margin-bottom: 2px; }
 .decant-sin-medir { margin: 0; }
+
+/* ---------------------------------------------------------- decants por pestañas y reportes por tipo */
+.pestanas-decants, .pestanas-tipo { margin: 0 0 18px; }
+.pestanas-decants .pestana, .pestanas-tipo .pestana { min-height: 42px; padding: 9px 20px; font-size: 15px; }
+.pestanas-tipo { margin: 0; background: var(--ebano); }
+.pestanas-tipo .pestana { color: var(--crema); }
+.pestanas-tipo .pestana:hover { color: #fff; }
+.pestanas-tipo .pestana.activa { background: var(--crema); color: var(--ebano); }
+.decant-subtitulo { margin: 22px 0 4px; font-size: 15px; }
+.decant-ventas li { flex-wrap: wrap; }
+.decant-venta-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.decant-venta-precio { font-weight: 600; font-variant-numeric: tabular-nums; }
+.decant-venta-acciones { display: flex; gap: 8px; }
+.decant-venta-acciones .boton { min-height: 38px; }
+@media (max-width: 680px) {
+  .pestanas-decants .pestana, .pestanas-tipo .pestana { padding: 8px 14px; font-size: 14px; }
+}

@@ -24,6 +24,7 @@ import type {
   PerfumeEditable,
   Reporte,
   Rol,
+  TipoReporte,
   TamanoDecant,
   Usuario,
 } from "../../compartido/tipos";
@@ -84,7 +85,8 @@ export interface RepositorioVentas {
 
 export interface RepositorioReportes {
   /** Fechas "AAAA-MM-DD", hora de México. Solo admin. */
-  reporte(desde: string, hasta: string): Promise<Reporte>;
+  /** tipo: todo, solo frascos (perfumes completos) o solo decants. */
+  reporte(desde: string, hasta: string, tipo?: TipoReporte): Promise<Reporte>;
 }
 
 export interface RepositorioGastos {
@@ -113,6 +115,8 @@ export interface RepositorioDecants {
   ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void>;
   /** `abono` ya trae lo que se cobra al registrar. Devuelve el id del pedido. */
   venderDecant(v: NuevaVentaDecant): Promise<number>;
+  /** Borra una venta de decant (con pagos y costo) y regresa los ml al frasco. */
+  borrarVenta(pedidoId: number): Promise<void>;
 }
 
 /** Bitmap de 1 bit: 1 = punto negro. `filas` × `ancho` pixeles, renglón por renglón. */
