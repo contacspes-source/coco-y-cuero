@@ -952,6 +952,8 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .compra-vacia { margin: 12px 0 0; padding: 14px; border: 1px dashed var(--linea-fuerte); border-radius: var(--radio-chico); color: var(--tinta-tenue); font-size: 14px; }
 .compra-vacia[hidden] { display: none; }
 .compra-form .campos-3 { margin-top: 18px; }
+.vista-compras .panel-cabecera { flex-wrap: wrap; gap: 8px 12px; }
+.compra-form:has(.barra-guardar:not([hidden])) { margin-bottom: 90px; }
 .compra-opcion { margin: 14px 0 0; align-items: flex-start; }
 .compra-opcion input[type="checkbox"] { accent-color: var(--cuero); width: 18px; height: 18px; flex: none; margin-top: 2px; }
 .compra-hecha { border: 1px solid var(--linea); border-radius: var(--radio-chico); background: var(--papel); }
@@ -986,7 +988,7 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
   .gastos-dos .panel-angosto { max-width: none; }
 }
 @media (max-width: 760px) {
-  .compra-renglon { grid-template-columns: 44px minmax(0, 1fr) 36px; grid-template-areas: "foto perfume quitar" "piezas piezas piezas" "costo costo subtotal"; row-gap: 10px; }
+  .compra-renglon { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "foto perfume quitar" "piezas piezas piezas" "costo costo subtotal"; row-gap: 10px; }
   .compra-renglon > .ac-foto { grid-area: foto; width: 44px; height: 44px; }
   .compra-perfume { grid-area: perfume; }
   .compra-piezas { grid-area: piezas; }

@@ -80,6 +80,15 @@ Las ventas fiadas y el inventario necesitan dos archivos SQL. Sin ellos el panel
 3. Nueva consulta con `supabase/migrations/20261130010000_020_inventario.sql` → **Run**. (Requiere la 019.)
 4. Recarga el panel.
 
+## Compras y gastos (Panel → Compras)
+
+- **Mercancía:** cuando surtes, busca cada perfume, pon cuántas piezas y cuánto te costó cada una, y toca **Guardar compra**. Las piezas se **suman** a tu existencia y, si el costo cambió, queda como costo nuevo del catálogo (el anterior queda en el historial). Arriba ves cuántas piezas tienes, cuánto te costaron y cuánto valen a precio de venta. Si capturaste mal una compra, ábrela y toca "Borrar compra": se restan sus piezas.
+- **Gastos operativos:** Uber, jeringas, atomizadores, bolsas, guías, anuncios, mano de obra. Monto, categoría y listo.
+- **Reportes → Ganancia neta:** ganancia de lo vendido menos gastos operativos. La mercancía no se resta ahí (cada perfume resta su costo cuando se vende); se muestra aparte cuánto invertiste.
+- **En el sitio:** los clientes ven "Disponible ya" o "Últimas 2 piezas" en la tarjeta, la disponibilidad de cada tamaño en el detalle y un botón "Disponible ya" para ver solo lo que tienes en mano. Tarda máximo un minuto en actualizarse. Nunca ven costos, compras ni gastos.
+
+Requiere aplicar una vez `supabase/migrations/20261201010000_022_compras_y_gastos.sql` en el SQL Editor (igual que arriba). Funciona aplicada antes o después de la 021 (decants).
+
 ## Agregar o cambiar perfumes
 
 Desde el panel (`/panel/`). El sitio los muestra en cuanto guardas: ya no hay que editar archivos ni publicar.
