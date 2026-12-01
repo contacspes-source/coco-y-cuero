@@ -94,7 +94,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     const opciones = (): OpcionDeBusqueda<PresentacionElegible>[] => {
       const todas = opcionesDePerfume(estado.perfumes).map((o) => {
         const f = frascoAbierto(estado.decants, o.dato.presentacionId);
-        return f ? { ...o, detalle: `Frasco abierto: quedan ${fmtMl(f.mlRestante)} · ${o.detalle}` } : o;
+        return f ? { ...o, detalle: `${f.sinMedir ? `Frasco de tu colección: llevas ${fmtMl(f.mlVendido)} vendidos` : `Frasco abierto: quedan ${fmtMl(f.mlRestante)}`} · ${o.detalle}` } : o;
       });
       // primero los que tienen frasco abierto
       return todas.sort((a, b) => Number(!!frascoAbierto(estado.decants, b.dato.presentacionId)) - Number(!!frascoAbierto(estado.decants, a.dato.presentacionId)));
@@ -118,14 +118,25 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       cajaFrasco.hidden = !presentacion;
       if (!presentacion) return vaciar(cajaFrasco);
       const f = frasco();
-      if (f) {
+      if (f?.sinMedir) {
+        vaciar(
+          cajaFrasco,
+          h(
+            "p",
+            { clase: "decant-frasco-texto decant-sin-medir" },
+            h("strong", null, "Frasco de tu colección, sin medir. "),
+            `Llevas ${fmtMl(f.mlVendido)} vendidos. Cuando se acabe, márcalo en Frascos abiertos → Se acabó.`,
+          ),
+          h("p", { clase: "campo-error", role: "alert" }),
+        );
+      } else if (f) {
         vaciar(
           cajaFrasco,
           barraFrasco(f),
           h(
             "p",
             { clase: "decant-frasco-texto" },
-            `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(f.mlInicial)}`,
+            `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(f.mlInicial)}${f.mlVendido ? ` (vendidos ${fmtMl(f.mlVendido)})` : ""}`,
             ...tamanosActivos(estado.decants).map((t) => ` · salen ${decantsQueSalen(f, t.ml)} de ${t.ml} ml`),
           ),
           h("p", { clase: "campo-error", role: "alert" }),
@@ -382,7 +393,11 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
           { clase: "panel panel-angosto decant-exito" },
           h("p", { clase: "venta-etiqueta" }, `Decant #${pedidoId} registrado`),
           h("h2", null, `${p.marca} ${p.nombre} · ${fmtMl(mlVendidos)} · ${fmtPesos(total)}`),
-          f ? h("p", { clase: "campo-ayuda" }, `Al frasco le quedan ${fmtMl(f.mlRestante)}.`) : h("p", { clase: "campo-ayuda" }, "El frasco se terminó."),
+          h(
+            "p",
+            { clase: "campo-ayuda" },
+            !f ? "El frasco se terminó." : f.sinMedir ? `De este frasco llevas ${fmtMl(f.mlVendido)} vendidos.` : `Al frasco le quedan ${fmtMl(f.mlRestante)}.`,
+          ),
           tarjetaEtiqueta(texto),
           h(
             "div",
@@ -432,6 +447,8 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   // ================================================================ abrir frasco
   function abrirFrascoForm(p: PresentacionElegible, alAbrir: () => Promise<void>): HTMLElement {
     let deColeccion = false;
+    const sinMedir = h("input", { type: "checkbox", checked: true });
+    const filaSinMedir = h("label", { clase: "casilla" }, sinMedir, " No sé cuántos ml le quedan: contar lo vendido hasta que se acabe");
     const ml = h("input", { type: "number", min: 1, step: 1, inputmode: "decimal", value: String(p.ml) });
     const costo = h("input", { type: "number", min: 0, step: 10, inputmode: "decimal", value: p.costo === null ? "" : String(p.costo) });
     const ayudaCosto = h("p", { clase: "campo-ayuda" });
@@ -444,7 +461,12 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     const pintarModo = () => {
       nuevo.classList.toggle("elegida", !deColeccion);
       coleccion.classList.toggle("elegida", deColeccion);
-      explica.textContent = deColeccion
+      filaSinMedir.hidden = !deColeccion;
+      const ciego = deColeccion && sinMedir.checked;
+      campos.hidden = ciego;
+      explica.textContent = ciego
+        ? `No sale del inventario y no frena las ventas: suma los ml que vendes hasta que lo marques "Se acabó". Cada decant carga su costo por ml del catálogo${p.costo === null ? "" : ` (${fmtPesos(Math.round((p.costo / p.ml) * 100) / 100)} por ml)`}.`
+        : deColeccion
         ? "No sale del inventario. Escribe cuántos ml calculas que le quedan."
         : p.existencia == null
           ? "Frasco completo. No llevas inventario de este perfume, así que no se descuenta nada."
@@ -459,13 +481,14 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       ayudaCosto.textContent = deColeccion ? "Lo que vale lo que le queda (se calcula del costo del catálogo)." : "Lo que te costó el frasco completo.";
     };
     nuevo.addEventListener("click", () => { deColeccion = false; pintarModo(); });
-    coleccion.addEventListener("click", () => { deColeccion = true; ml.value = ""; pintarModo(); ml.focus(); });
+    coleccion.addEventListener("click", () => { deColeccion = true; ml.value = ""; pintarModo(); if (!sinMedir.checked) ml.focus(); });
+    sinMedir.addEventListener("change", () => { pintarModo(); if (!sinMedir.checked) ml.focus(); });
     ml.addEventListener("input", () => { if (deColeccion) pintarCosto(); });
     boton.addEventListener("click", () =>
       void conBotonOcupado(boton, "Abriendo…", async () => {
         err.textContent = "";
         try {
-          await servicios.decants.abrirFrasco(p.presentacionId, leer(ml.value), costo.value === "" ? 0 : leer(costo.value), !deColeccion);
+          await servicios.decants.abrirFrasco(p.presentacionId, leer(ml.value), costo.value === "" ? 0 : leer(costo.value), !deColeccion, deColeccion && sinMedir.checked);
           avisar(deColeccion ? "Frasco de tu colección listo para decants." : "Frasco abierto.", "exito");
           await alAbrir();
         } catch (e) {
@@ -474,18 +497,20 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
         }
       }),
     );
+    const campos = h(
+      "div",
+      { clase: "campos-2" },
+      h("div", { clase: "campo" }, h("label", null, "ml del frasco"), ml),
+      h("div", { clase: "campo" }, h("label", null, "Costo"), costo, ayudaCosto),
+    );
     const caja = h(
       "div",
       { clase: "decant-abrir" },
       h("p", null, h("strong", null, "No hay frasco abierto de este perfume."), " ¿De dónde salen los decants?"),
       h("div", { clase: "chips-forma" }, nuevo, coleccion),
+      filaSinMedir,
       explica,
-      h(
-        "div",
-        { clase: "campos-2" },
-        h("div", { clase: "campo" }, h("label", null, "ml del frasco"), ml),
-        h("div", { clase: "campo" }, h("label", null, "Costo"), costo, ayudaCosto),
-      ),
+      campos,
       err,
       boton,
     );
@@ -551,7 +576,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
             frascos.map((f) => {
               const ml = h("input", { type: "number", min: 0, max: f.mlInicial, step: 0.5, inputmode: "decimal", value: String(f.mlRestante), clase: "decant-ml-input", "aria-label": "ml que le quedan" });
               const guardar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "Corregir");
-              const cerrar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "Cerrar");
+              const cerrar = h("button", { type: "button", clase: `boton ${f.sinMedir ? "boton-primario" : "boton-fantasma"} boton-chico` }, f.sinMedir ? "Se acabó" : "Cerrar");
               guardar.addEventListener("click", () =>
                 void conBotonOcupado(guardar, "…", async () => {
                   try {
@@ -565,7 +590,11 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
                 }),
               );
               cerrar.addEventListener("click", async () => {
-                if (!(await confirmar({ titulo: "¿Cerrar este frasco?", texto: `${nombreDe(f)}: ya no saldrán decants de él. Si le quedan ml, se pierden de la cuenta.`, aceptar: "Cerrar frasco" }))) return;
+                if (!(await confirmar(
+                  f.sinMedir
+                    ? { titulo: "¿Se acabó este frasco?", texto: `${nombreDe(f)}: salieron ${fmtMl(f.mlVendido)} en decants. Ya no saldrán más de él.`, aceptar: "Sí, se acabó" }
+                    : { titulo: "¿Cerrar este frasco?", texto: `${nombreDe(f)}: ya no saldrán decants de él. Si le quedan ml, se pierden de la cuenta.`, aceptar: "Cerrar frasco" },
+                ))) return;
                 try {
                   await servicios.decants.cerrarFrasco(f);
                   await recargarDecants();
@@ -577,8 +606,10 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
               return h(
                 "li",
                 { clase: "decant-frasco-renglon" },
-                h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), barraFrasco(f), h("span", { clase: "ac-detalle" }, `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(f.mlInicial)} · costo ${fmtPesos(f.costo)}`)),
-                h("div", { clase: "decant-frasco-acciones" }, ml, guardar, cerrar),
+                f.sinMedir
+                  ? h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), h("span", { clase: "ac-detalle" }, `De tu colección, sin medir · llevas ${fmtMl(f.mlVendido)} vendidos · costo ${fmtPesos(Math.round((f.costo / f.mlInicial) * 100) / 100)} por ml`))
+                  : h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), barraFrasco(f), h("span", { clase: "ac-detalle" }, `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(f.mlInicial)}${f.mlVendido ? ` · vendidos ${fmtMl(f.mlVendido)}` : ""} · costo ${fmtPesos(f.costo)}`)),
+                h("div", { clase: "decant-frasco-acciones" }, f.sinMedir ? null : ml, f.sinMedir ? null : guardar, cerrar),
               );
             }),
           )

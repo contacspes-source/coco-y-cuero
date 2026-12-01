@@ -107,8 +107,8 @@ export interface RepositorioDecants {
   guardarTamano(t: TamanoDecant): Promise<void>;
   borrarTamano(ml: number): Promise<void>;
   borrarPrecio(perfumeId: number, ml: number): Promise<void>;
-  /** Devuelve el id del frasco. `descontar` saca una pieza del inventario. */
-  abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean): Promise<number>;
+  /** Devuelve el id del frasco. `descontar` saca una pieza del inventario. `sinMedir`: se vende sin tope de ml. */
+  abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean, sinMedir: boolean): Promise<number>;
   /** mlRestante null = no cambiarlo. */
   ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void>;
   /** `abono` ya trae lo que se cobra al registrar. Devuelve el id del pedido. */

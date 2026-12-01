@@ -20,11 +20,16 @@ const num = (v: unknown) => Number(v ?? 0);
 export class RepositorioDecantsSupabase implements RepositorioDecants {
   async cargar(): Promise<DatosDecants> {
     const db = supabase();
-    const [t, p, f] = await Promise.all([
+    const frascos = (columnas: string) => db.from("decant_frasco").select(columnas).is("cerrado_en", null).order("abierto_en");
+    const [t, p, f0] = await Promise.all([
       db.from("decant_tamano").select("ml, recargo, costo_envase, activo").order("ml"),
       db.from("decant_precio").select("perfume_id, ml, precio"),
-      db.from("decant_frasco").select("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en").is("cerrado_en", null).order("abierto_en"),
+      frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en, sin_medir, ml_vendido"),
     ]);
+    // sin la migración 023 no existen sin_medir ni ml_vendido: se leen sin ellas
+    const f = f0.error && ["42703", "PGRST204"].includes((f0.error as { code?: string }).code ?? "")
+      ? await frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en")
+      : f0;
     return {
       tamanos: (revisar(t) as Record<string, unknown>[]).map((x) => ({
         ml: num(x.ml),
@@ -33,13 +38,15 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
         activo: x.activo !== false,
       })),
       precios: (revisar(p) as Record<string, unknown>[]).map((x) => ({ perfumeId: num(x.perfume_id), ml: num(x.ml), precio: num(x.precio) })),
-      frascos: (revisar(f) as Record<string, unknown>[]).map((x) => ({
+      frascos: (revisar(f) as unknown as Record<string, unknown>[]).map((x) => ({
         id: num(x.id),
         presentacionId: num(x.presentacion_id),
         mlInicial: num(x.ml_inicial),
         mlRestante: num(x.ml_restante),
         costo: num(x.costo),
         abiertoEn: String(x.abierto_en),
+        sinMedir: x.sin_medir === true,
+        mlVendido: num(x.ml_vendido),
       })),
     };
   }
@@ -61,10 +68,17 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
     revisar(await supabase().from("decant_precio").delete().eq("perfume_id", perfumeId).eq("ml", ml));
   }
 
-  async abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean): Promise<number> {
+  async abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean, sinMedir: boolean): Promise<number> {
     return num(
       revisar(
-        await supabase().rpc("abrir_frasco_decant", { p_presentacion_id: presentacionId, p_ml: ml, p_costo: costo, p_descontar: descontar }),
+        await supabase().rpc("abrir_frasco_decant", {
+          p_presentacion_id: presentacionId,
+          p_ml: ml,
+          p_costo: costo,
+          p_descontar: descontar,
+          // solo se manda si aplica: así lo demás funciona aunque falte la migración 023
+          ...(sinMedir ? { p_sin_medir: true } : {}),
+        }),
       ),
     );
   }

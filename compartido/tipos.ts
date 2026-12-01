@@ -354,6 +354,10 @@ export interface FrascoDecant {
   /** lo que costó el frasco completo */
   costo: number;
   abiertoEn: string;
+  /** de tu colección sin saber cuántos ml tiene: se vende sin tope hasta que se acabe */
+  sinMedir: boolean;
+  /** ml que ya salieron en decants */
+  mlVendido: number;
 }
 
 export interface DatosDecants {
