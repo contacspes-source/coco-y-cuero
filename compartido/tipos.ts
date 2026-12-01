@@ -110,8 +110,9 @@ export interface PerfumePublico {
   categoria: ClaveCategoria;
   imagenUrl: string | null;
   descripcion: string | null;
-  /** id null solo en respaldos viejos, que no lo traían */
-  presentaciones: { id: number | null; ml: number; precio: number }[];
+  /** id null solo en respaldos viejos, que no lo traían.
+   *  piezas: en existencia; null = sobre pedido (no se lleva inventario). */
+  presentaciones: { id: number | null; ml: number; precio: number; piezas?: number | null }[];
   notas: NotaPublica[];
 }
 
@@ -266,6 +267,62 @@ export interface Reporte {
   /** foto de hoy, sin importar el periodo */
   /** fiado: saldo de ventas ya entregadas; deudores: cuántos clientes lo deben */
   pendiente: { enCurso: number; porCobrar: number; anticipos: number; invertido: number; fiado: number; deudores: number };
+}
+
+// ------------------------------------------------------------------
+// Compras de mercancía y gastos operativos (migración 022). Solo admin.
+// ------------------------------------------------------------------
+
+export type CategoriaGasto = "transporte" | "decants" | "material" | "mano_obra" | "publicidad" | "envios" | "otro";
+
+export interface Gasto {
+  id: number;
+  /** "AAAA-MM-DD" */
+  fecha: string;
+  categoria: CategoriaGasto;
+  concepto: string;
+  monto: number;
+  forma: FormaPago | null;
+}
+
+export interface NuevoGasto {
+  fecha: string;
+  categoria: CategoriaGasto | null;
+  concepto: string;
+  monto: number;
+  forma: FormaPago | null;
+}
+
+export interface RenglonCompra {
+  presentacionId: number;
+  piezas: number;
+  /** costo por pieza */
+  costo: number;
+}
+
+export interface NuevaCompra {
+  fecha: string;
+  proveedor: string;
+  notas: string;
+  renglones: RenglonCompra[];
+  /** guardar el costo de cada pieza como costo nuevo del catálogo */
+  actualizarCosto: boolean;
+}
+
+export interface Compra {
+  id: number;
+  fecha: string;
+  proveedor: string | null;
+  notas: string | null;
+  total: number;
+  piezas: number;
+  renglones: (RenglonCompra & { perfume: string; ml: number | null })[];
+}
+
+export interface ResumenGastos {
+  total: number;
+  porCategoria: { categoria: CategoriaGasto; total: number; gastos: number }[];
+  compras: { compras: number; total: number; piezas: number };
 }
 
 // ------------------------------------------------------------------

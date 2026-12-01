@@ -23,6 +23,7 @@ import {
   familiaPrincipal,
   filtrar,
   hayFiltros,
+  letreroExistencia,
   leerFiltros,
   mensajeWhatsApp,
   precioDesde,
@@ -80,6 +81,7 @@ const ruletaAyuda = $("aromas-ayuda");
 const buscador = $<HTMLInputElement>("buscador");
 const orden = $<HTMLSelectElement>("orden");
 const limpiar = $<HTMLButtonElement>("limpiar");
+const soloDisponibles = $<HTMLButtonElement>("solo-disponibles");
 const collage = $("collage");
 const sugerencias = $("sugerencias");
 const activos = $("activos");
@@ -160,6 +162,7 @@ function tarjeta(p: PerfumePublico): HTMLElement {
   const notas = textoNotas(p);
   const categoria = CATEGORIAS.find((c) => c.clave === p.categoria)?.singular ?? "Perfume";
   const detalle = [p.presentaciones.map((x) => `${x.ml} ml`).join(" · "), nombreGenero(p.genero)].filter(Boolean).join(" · ");
+  const existencia = letreroExistencia(p);
 
   return h(
     "article",
@@ -191,6 +194,7 @@ function tarjeta(p: PerfumePublico): HTMLElement {
       ),
       // en el celular la etiqueta de la foto se oculta (tapaba el frasco) y la categoría pasa aquí
       h("p", { clase: "ficha-detalle" }, detalle, h("span", { clase: "solo-movil" }, ` · ${categoria}`)),
+      existencia ? h("p", { clase: "ficha-existencia" }, existencia) : null,
       notas ? h("p", { clase: "familia" }, iconoFamilia(familia), h("span", null, notas)) : null,
       h(
         "div",
@@ -645,6 +649,11 @@ function pintarControles() {
   if (buscador.value !== filtros.texto && document.activeElement !== buscador) buscador.value = filtros.texto;
   orden.value = filtros.orden;
   limpiar.hidden = !hayFiltros(filtros);
+  // "Disponible ya": solo aparece cuando hay algo en existencia
+  soloDisponibles.hidden = c.disponibles === 0 && !filtros.disponible;
+  soloDisponibles.textContent = `Disponible ya (${c.disponibles})`;
+  soloDisponibles.setAttribute("aria-pressed", String(filtros.disponible));
+  soloDisponibles.classList.toggle("activo", filtros.disponible);
 
   // filtros activos como chips que se quitan con un toque
   const chips = () =>
@@ -806,6 +815,7 @@ buscador.addEventListener("keydown", (e) => {
   }
 });
 orden.addEventListener("change", () => cambiar({ orden: orden.value as Orden }));
+soloDisponibles.addEventListener("click", () => cambiar({ disponible: !filtros.disponible }));
 limpiar.addEventListener("click", () => {
   buscador.value = "";
   cambiar({ ...SIN_FILTROS, orden: filtros.orden });

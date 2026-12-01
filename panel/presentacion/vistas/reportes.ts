@@ -4,7 +4,7 @@
  * solo los acomoda. La gráfica es SVG hecho a mano (el panel no carga
  * librerías externas y su CSP no permite estilos en línea).
  */
-import type { FilaReporte, Reporte } from "../../../compartido/tipos";
+import type { FilaReporte, Reporte, ResumenGastos } from "../../../compartido/tipos";
 import { esDeSesion, mensajeDe, ErrorDeValidacion } from "../../negocio/errores";
 import {
   PERIODOS,
@@ -22,6 +22,7 @@ import {
   type Periodo,
   type Rango,
 } from "../../negocio/reportes";
+import { gananciaNeta, nombreCategoria } from "../../negocio/gastos";
 import { servicios } from "../estado";
 import { campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 
@@ -103,6 +104,34 @@ const filasSimples = (lista: FilaReporte[], conMargen: boolean) =>
     valor: f.ingresos,
     celdas: [f.nombre, enteros.format(f.ventas), fmtPesos(f.ingresos), ...(conMargen ? [fmtPesos(f.margen)] : [])],
   }));
+
+// ------------------------------------------------------------ ganancia neta
+function panelNeto(margen: number, g: ResumenGastos): HTMLElement {
+  const neto = gananciaNeta(margen, g);
+  return h(
+    "section",
+    { clase: "panel reporte-neto" },
+    h("div", { clase: "panel-cabecera" }, h("h2", null, "Ganancia neta"), h("a", { clase: "enlace", href: "#/compras/gastos" }, "Registrar gastos →")),
+    h("p", { clase: "panel-ayuda" }, "Lo que de verdad te queda: la ganancia de lo vendido menos lo que gastaste para operar."),
+    h(
+      "dl",
+      { clase: "neto-cuenta" },
+      h("dt", null, "Ganancia de las ventas"),
+      h("dd", null, fmtPesos(margen)),
+      ...g.porCategoria.flatMap((c) => [h("dt", null, `− ${nombreCategoria(c.categoria)}`), h("dd", null, fmtPesos(-c.total))]),
+      ...(g.porCategoria.length ? [] : [h("dt", null, "− Gastos operativos"), h("dd", null, fmtPesos(0))]),
+      h("dt", { clase: `neto-total${neto < 0 ? " perdida" : ""}` }, "Ganancia neta"),
+      h("dd", { clase: `neto-total${neto < 0 ? " perdida" : ""}` }, fmtPesos(neto)),
+    ),
+    h(
+      "p",
+      { clase: "tarjeta-nota" },
+      g.compras.compras
+        ? `Además invertiste ${fmtPesos(g.compras.total)} en mercancía (${enteros.format(g.compras.piezas)} piezas). No se resta aquí: cada perfume resta su costo cuando lo vendes.`
+        : "Las compras de mercancía no se restan aquí: cada perfume resta su costo cuando lo vendes.",
+    ),
+  );
+}
 
 // ------------------------------------------------------------ gráfica
 function graficaMeses(r: Reporte): HTMLElement {
@@ -316,12 +345,16 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     descargar.disabled = true;
     vaciar(cuerpo, cargando("Calculando…"));
     try {
-      const r = await servicios.reportes.obtener(rango);
+      // los gastos son aparte: si falla (p. ej. falta la migración 022), el reporte sale igual
+      const [r, g] = await Promise.all([
+        servicios.reportes.obtener(rango),
+        servicios.gastos.resumen(rango.desde, rango.hasta).catch(() => null),
+      ]);
       if (mio !== turno) return; // llegó tarde: ya se pidió otro periodo
       actual = r;
       rangoActual = rango;
       descargar.disabled = false;
-      pintar(r);
+      pintar(r, g);
     } catch (e) {
       if (mio !== turno) return;
       if (e instanceof ErrorDeValidacion) {
@@ -337,7 +370,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     }
   }
 
-  function pintar(r: Reporte) {
+  function pintar(r: Reporte, g: ResumenGastos | null) {
     const s = r.resumen;
     const pct = margenPorcentaje(s);
     const ticket = ticketPromedio(s);
@@ -465,6 +498,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
         : []),
       kpis,
       ...(avisoCosto ? [avisoCosto] : []),
+      ...(g ? [panelNeto(s.margen, g)] : []),
       panelMeses,
       h("div", { clase: "reporte-2" }, masVendidos, canales),
       h("div", { clase: "reporte-3" }, mini("Por categoría", r.porCategoria, true), mini("Por género", r.porGenero, true), mini("Por ciudad", r.porCiudad, false)),

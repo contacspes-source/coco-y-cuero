@@ -20,7 +20,7 @@ export interface FilaCatalogo {
   categoria: string;
   imagen_url: string | null;
   descripcion?: string | null;
-  presentaciones: { id?: number; ml: number; precio: number | string }[] | null;
+  presentaciones: { id?: number; ml: number; precio: number | string; piezas?: number | null }[] | null;
   notas: { nota: string; familia: string | null }[] | null;
 }
 
@@ -56,10 +56,19 @@ export function aPerfume(f: FilaCatalogo): PerfumePublico | null {
     imagenUrl: f.imagen_url,
     descripcion: f.descripcion?.trim() || null,
     presentaciones: (f.presentaciones ?? [])
-      .map((p) => ({ id: typeof p.id === "number" ? p.id : null, ml: Number(p.ml), precio: Number(p.precio) }))
+      .map((p) => ({
+        id: typeof p.id === "number" ? p.id : null,
+        ml: Number(p.ml),
+        precio: Number(p.precio),
+        piezas: typeof p.piezas === "number" && p.piezas >= 0 ? p.piezas : null,
+      }))
       .filter((p) => p.ml > 0 && p.precio > 0),
     notas: f.notas ?? [],
   };
+}
+
+export function sinExistencia(p: PerfumePublico): PerfumePublico {
+  return { ...p, presentaciones: p.presentaciones.map((x) => ({ ...x, piezas: null })) };
 }
 
 type Pedir = (url: string, init?: RequestInit) => Promise<Response>;
@@ -82,6 +91,9 @@ export class FuenteCatalogo {
         const perfumes = await this.leer(url, conLlave);
         // un catálogo vacío en vivo es sospechoso: se intenta la siguiente
         if (perfumes.length === 0 && origen === "en-vivo") throw new Error("catálogo vacío");
+        // el respaldo es una foto del día en que se publicó el sitio: sus
+        // piezas pueden ser viejas, así que ahí todo se muestra "sobre pedido"
+        if (origen === "respaldo") return { perfumes: perfumes.map(sinExistencia), origen };
         return { perfumes, origen };
       } catch (e) {
         const motivo = e instanceof Error ? (e.name === "AbortError" ? "tardó demasiado" : e.message) : String(e);

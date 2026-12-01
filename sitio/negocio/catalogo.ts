@@ -69,6 +69,8 @@ export interface Filtros {
   tipos: string[];
   /** slug de la marca, p. ej. "paco-rabanne" */
   marca: string | null;
+  /** solo lo que hay en existencia (entrega inmediata) */
+  disponible: boolean;
 }
 
 export const SIN_FILTROS: Filtros = {
@@ -81,10 +83,11 @@ export const SIN_FILTROS: Filtros = {
   precio: null,
   tipos: [],
   marca: null,
+  disponible: false,
 };
 
 /** Grupos que se pueden ignorar al contar (para mostrar "Estuches (12)"). */
-type Grupo = "genero" | "categoria" | "aromas" | "presentacion" | "precio" | "tipos" | "marca";
+type Grupo = "genero" | "categoria" | "aromas" | "presentacion" | "precio" | "tipos" | "marca" | "disponible";
 
 // ------------------------------------------------------------------
 // Datos derivados de un perfume
@@ -116,6 +119,45 @@ export function familiaPrincipal(p: PerfumePublico): string | null {
     return i < 0 ? 99 : i;
   };
   return [...cuenta].sort((a, b) => b[1] - a[1] || orden(a[0]) - orden(b[0]))[0]![0];
+}
+
+// ------------------------------------------------------------------
+// Existencia: lo que Jorge tiene en mano (se registra en el panel)
+// ------------------------------------------------------------------
+
+export type Disponibilidad = "disponible" | "ultimas" | "agotado" | "sobre-pedido";
+
+/** null o sin dato = no se lleva inventario de ese tamaño: se pide al proveedor. */
+export function disponibilidad(piezas: number | null | undefined): Disponibilidad {
+  if (piezas === null || piezas === undefined) return "sobre-pedido";
+  if (piezas <= 0) return "agotado";
+  return piezas <= 2 ? "ultimas" : "disponible";
+}
+
+/** ¿Tiene al menos un tamaño en existencia? */
+export function hayExistencia(p: PerfumePublico): boolean {
+  return p.presentaciones.some((x) => (x.piezas ?? 0) > 0);
+}
+
+/** Letrero de la tarjeta: solo si hay algo en mano. */
+export function letreroExistencia(p: PerfumePublico): string | null {
+  const total = p.presentaciones.reduce((s, x) => s + Math.max(0, x.piezas ?? 0), 0);
+  if (total <= 0) return null;
+  return total <= 2 ? (total === 1 ? "Última pieza" : "Últimas 2 piezas") : "Disponible ya";
+}
+
+/** Texto bajo los botones del detalle, según el tamaño elegido. */
+export function textoDisponibilidad(piezas: number | null | undefined): string {
+  switch (disponibilidad(piezas)) {
+    case "disponible":
+      return "Disponible para entrega inmediata.";
+    case "ultimas":
+      return piezas === 1 ? "¡Última pieza! Disponible para entrega inmediata." : `¡Últimas ${piezas} piezas! Disponible para entrega inmediata.`;
+    case "agotado":
+      return "Agotado por ahora. Lo pedimos para ti: te confirmamos tiempo de entrega antes de cobrarte.";
+    default:
+      return "Sobre pedido. Te confirmamos disponibilidad antes de cobrarte.";
+  }
 }
 
 export function esEstuche(p: PerfumePublico): boolean {
@@ -183,6 +225,7 @@ function pasa(p: PerfumePublico, f: Filtros, ignorar: Grupo | null = null): bool
   if (ignorar !== "precio" && f.precio && !enRango(p, f.precio)) return false;
   if (ignorar !== "tipos" && f.tipos.length && !f.tipos.includes(claveDeTipo(p.tipo))) return false;
   if (ignorar !== "marca" && f.marca && claveDeMarca(p.marca) !== f.marca) return false;
+  if (ignorar !== "disponible" && f.disponible && !hayExistencia(p)) return false;
   return coincideTexto(p, f.texto);
 }
 
@@ -235,6 +278,7 @@ export function conteos(perfumes: PerfumePublico[], f: Filtros) {
     marcas: Object.fromEntries(
       marcasDe(perfumes).map((m) => [m.clave, contar("marca", (p) => claveDeMarca(p.marca) === m.clave)]),
     ) as Record<string, number>,
+    disponibles: contar("disponible", hayExistencia),
   };
 }
 
@@ -244,7 +288,7 @@ export function cuantosExtra(f: Filtros): number {
 }
 
 export function hayFiltros(f: Filtros): boolean {
-  return Boolean(f.genero || f.categoria || f.aromas.length || f.texto.trim() || cuantosExtra(f));
+  return Boolean(f.genero || f.categoria || f.aromas.length || f.texto.trim() || cuantosExtra(f) || f.disponible);
 }
 
 // ------------------------------------------------------------------
@@ -274,6 +318,7 @@ export function leerFiltros(busqueda: string): Filtros {
     tipos: [...new Set((q.get("tipo") ?? "").split(",").filter((t) => tipos.includes(t)))],
     // la marca se valida contra el catálogo al pintar; aquí solo la forma
     marca: marca && /^[a-z0-9-]{1,60}$/.test(marca) ? marca : null,
+    disponible: q.get("disponible") === "1",
   };
 }
 
@@ -287,6 +332,7 @@ export function escribirFiltros(f: Filtros): string {
   if (f.precio) q.set("precio", f.precio);
   if (f.tipos.length) q.set("tipo", f.tipos.join(","));
   if (f.marca) q.set("marca", f.marca);
+  if (f.disponible) q.set("disponible", "1");
   if (f.texto.trim()) q.set("q", f.texto.trim());
   if (f.orden !== "recomendados") q.set("orden", f.orden);
   const s = q.toString();
@@ -471,6 +517,7 @@ export type FiltroActivo =
   | { tipo: "categoria"; etiqueta: string }
   | { tipo: "aroma"; clave: string; etiqueta: string }
   | { tipo: "presentacion"; etiqueta: string }
+  | { tipo: "disponible"; etiqueta: string }
   | { tipo: "precio"; etiqueta: string }
   | { tipo: "concentracion"; clave: string; etiqueta: string }
   | { tipo: "marca"; etiqueta: string }
@@ -491,6 +538,7 @@ export function filtrosActivos(f: Filtros, marcas: { clave: string; nombre: stri
   for (const t of f.tipos)
     r.push({ tipo: "concentracion", clave: t, etiqueta: CONCENTRACIONES.find((x) => x.clave === t)?.corto ?? t });
   if (f.marca) r.push({ tipo: "marca", etiqueta: marcas.find((m) => m.clave === f.marca)?.nombre ?? f.marca });
+  if (f.disponible) r.push({ tipo: "disponible", etiqueta: "Disponible ya" });
   if (f.texto.trim()) r.push({ tipo: "texto", etiqueta: `“${f.texto.trim()}”` });
   return r;
 }
@@ -511,6 +559,8 @@ export function quitarFiltro(f: Filtros, chip: FiltroActivo): Filtros {
       return { ...f, tipos: f.tipos.filter((t) => t !== chip.clave) };
     case "marca":
       return { ...f, marca: null };
+    case "disponible":
+      return { ...f, disponible: false };
     case "texto":
       return { ...f, texto: "" };
   }
