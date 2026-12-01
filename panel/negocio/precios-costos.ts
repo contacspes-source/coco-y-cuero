@@ -160,3 +160,19 @@ export function textoExistencia(piezas: number | null | undefined): string {
 export function precioConMargen(costo: number, margen: number): number {
   return Math.ceil(costo / (1 - margen) / 10) * 10;
 }
+
+/**
+ * Precios de venta nuevos capturados en otra pantalla (p. ej. al registrar
+ * una compra): solo los que cambian, listos para guardarPreciosYCostos.
+ * El costo se deja como está en el catálogo.
+ */
+export function preciosNuevos(perfumes: Perfume[], cambios: { presentacionId: number; precio: number }[]): PerfumeEditable[] {
+  const renglones = renglonesDePrecio(perfumes);
+  let ed: Ediciones = new Map();
+  for (const c of cambios) {
+    const r = renglones.find((x) => x.presentacionId === c.presentacionId);
+    if (!r || !Number.isFinite(c.precio) || c.precio === r.precio) continue;
+    ed = editar(ed, r, c.precio, r.costo);
+  }
+  return ed.size ? perfumesEditados(perfumes, ed) : [];
+}

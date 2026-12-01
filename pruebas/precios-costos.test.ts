@@ -7,6 +7,7 @@ import {
   leerNumero,
   perfumesEditados,
   precioConMargen,
+  preciosNuevos,
   renglonesDePrecio,
   textoExistencia,
   validarPrecioCosto,
@@ -164,5 +165,21 @@ describe("guardar precios y costos", () => {
     const rs = renglonesDePrecio(perfumes);
     const r = await s.guardarPreciosYCostos(perfumesEditados(perfumes, editar(vacio, rs[2]!, 500, 700)));
     expect([r.guardados, r.fallidos.length]).toEqual([0, 1]);
+  });
+});
+
+describe("precio de venta capturado en la compra", () => {
+  test("solo manda los que cambian y conserva el costo del catálogo", () => {
+    const ed = preciosNuevos(perfumes, [
+      { presentacionId: 12, precio: 1350 },
+      { presentacionId: 21, precio: 3000 }, // igual: no cambia
+      { presentacionId: 99, precio: 500 }, // no existe
+    ]);
+    expect(ed.map((p) => p.id)).toEqual([1]);
+    const pr = ed[0]!.presentaciones.find((x) => x.ml === 100)!;
+    expect(pr).toMatchObject({ precioVenta: 1350, costo: 700 });
+  });
+  test("sin cambios no manda nada", () => {
+    expect(preciosNuevos(perfumes, [{ presentacionId: 11, precio: 800 }])).toEqual([]);
   });
 });

@@ -947,7 +947,8 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .vista-compras .panel { margin-bottom: 16px; }
 .compra-renglones { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .compra-renglon {
-  display: grid; grid-template-columns: 48px minmax(0, 1.6fr) auto minmax(0, 1fr) auto 36px; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: 48px auto minmax(0, 1fr) minmax(0, 1fr) auto 36px; align-items: start; gap: 10px 14px;
+  grid-template-areas: "foto perfume perfume perfume perfume quitar" ". piezas costo precio subtotal .";
   padding: 10px 12px; border: 1px solid var(--linea); border-radius: var(--radio-chico); background: var(--papel);
 }
 .compra-renglon .ac-foto { width: 48px; height: 48px; }
@@ -959,7 +960,15 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .contador-piezas { display: inline-flex; align-items: center; gap: 4px; }
 .contador-piezas input { width: 58px; text-align: center; font-size: 16px; }
 .contador-piezas .boton { min-width: 36px; min-height: 40px; padding: 0; font-size: 18px; }
-.compra-costo input { font-size: 16px; }
+.compra-renglon > .ac-foto { grid-area: foto; }
+.compra-perfume { grid-area: perfume; align-self: center; }
+.compra-piezas { grid-area: piezas; }
+.compra-costo { grid-area: costo; }
+.compra-precio { grid-area: precio; }
+.compra-subtotal { grid-area: subtotal; align-self: center; }
+.compra-renglon .boton-quitar { grid-area: quitar; }
+.compra-costo input, .compra-precio input { font-size: 16px; }
+.compra-precio .campo-ayuda .perdida { color: var(--bajo); }
 .compra-subtotal { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
 .compra-subtotal span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); }
 .boton-quitar {
@@ -1006,7 +1015,7 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
   .gastos-dos .panel-angosto { max-width: none; }
 }
 @media (max-width: 760px) {
-  .compra-renglon { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "foto perfume quitar" "piezas piezas piezas" "costo costo subtotal"; row-gap: 10px; }
+  .compra-renglon { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "foto perfume quitar" "piezas piezas piezas" "costo costo subtotal" "precio precio precio"; row-gap: 10px; }
   .compra-renglon > .ac-foto { grid-area: foto; width: 44px; height: 44px; }
   .compra-perfume { grid-area: perfume; }
   .compra-piezas { grid-area: piezas; }
@@ -1019,7 +1028,7 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 }
 /* ---------------------------------------------------------- decants (punto de venta de los domingos) */
 .vista-decants .panel-angosto { margin-bottom: 16px; }
-.decant-venta .venta-paso-titulo { margin: 6px 0 0; }
+.decant-venta .venta-paso-titulo { margin: 26px 0 12px; }
 .decant-venta .venta-paso-titulo:first-child { margin-top: 0; }
 .chip-grande { min-height: 48px; padding: 10px 22px; font-size: 16px; }
 .chip-forma:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -1094,3 +1103,8 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 @media (max-width: 680px) {
   .pestanas-decants .pestana, .pestanas-tipo .pestana { padding: 8px 14px; font-size: 14px; }
 }
+
+/* iPad/iPhone: el campo de fecha de Safari tiene un ancho propio y se encimaba con el de al lado */
+input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.campos-2 > *, .campos-3 > * { min-width: 0; }
