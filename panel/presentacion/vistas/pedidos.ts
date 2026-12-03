@@ -20,8 +20,8 @@ import {
 } from "../../negocio/ventas";
 import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
-import { tarjetaEtiqueta } from "../etiqueta";
-import { textoDeEtiqueta } from "../../negocio/etiquetas";
+import { preferencias, tarjetaEtiqueta } from "../etiqueta";
+import { armarEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
@@ -553,7 +553,13 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
           ),
         ),
         p.decantMl && p.perfume
-          ? h("section", { clase: "panel" }, h("h2", null, "Etiqueta del decant"), tarjetaEtiqueta(textoDeEtiqueta({ nombre: p.perfume, ml: p.decantMl }, new Date(p.creadoEn))))
+          ? h("section", { clase: "panel" }, h("h2", null, "Etiqueta del decant"), tarjetaEtiqueta(
+                armarEtiqueta(
+                  { nombre: p.perfume, marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: p.decantMl, precio: p.precioPactado },
+                  preferencias().campos,
+                  new Date(p.creadoEn),
+                ),
+              ))
           : null,
         panelPagos(p, recargarFicha, alSesionVencida),
         form,

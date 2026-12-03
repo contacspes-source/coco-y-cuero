@@ -1,7 +1,8 @@
 /**
  * Etiquetas para los decants (impresora Niimbot D11 por Bluetooth).
  *
- * Qué lleva la etiqueta (lo pidió Jorge): nombre del perfume, ml y fecha.
+ * Qué lleva la etiqueta: el nombre siempre; marca, concentración, ml,
+ * fecha, precio y "Coco & Cuero" los eliges tú (CamposEtiqueta).
  *
  * El protocolo de Niimbot no es público. Esto sigue el que documentó la
  * comunidad (proyecto niimprint) para la D11:
@@ -60,12 +61,166 @@ export function medidasEtiqueta(t: TamanoEtiqueta): { ancho: number; alto: numbe
 export interface TextoEtiqueta {
   nombre: string;
   detalle: string;
+  /** renglón chico arriba (la marca) */
+  arriba?: string;
+  /** renglón chico abajo (p. ej. "Coco & Cuero") */
+  abajo?: string;
 }
+
+const fmtDia = (fecha: Date | string) =>
+  (typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? new Date(`${fecha}T12:00:00Z`) : new Date(fecha)).toLocaleDateString("es-MX", {
+    timeZone: "America/Mexico_City",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 
 /** "Khamrah" / "5 ml · 30/11/2026". */
 export function textoDeEtiqueta(d: { nombre: string; ml: number }, fecha: Date = new Date()): TextoEtiqueta {
-  const dia = fecha.toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "2-digit", year: "numeric" });
-  return { nombre: d.nombre.trim().replace(/\s+/g, " "), detalle: `${fmtMl(d.ml)} · ${dia}` };
+  return { nombre: d.nombre.trim().replace(/\s+/g, " "), detalle: `${fmtMl(d.ml)} · ${fmtDia(fecha)}` };
+}
+
+// ------------------------------------------------------------------
+// Qué lleva la etiqueta (lo elige Jorge) y etiquetas por lote
+// ------------------------------------------------------------------
+
+/** El nombre del perfume siempre va; lo demás se prende o se apaga. */
+export interface CamposEtiqueta {
+  marca: boolean;
+  /** EDP, EDT… junto al nombre */
+  concentracion: boolean;
+  ml: boolean;
+  fecha: boolean;
+  precio: boolean;
+  /** "Coco & Cuero" abajo */
+  tienda: boolean;
+}
+
+/** Lo de siempre: nombre, ml y fecha. */
+export const CAMPOS_POR_OMISION: CamposEtiqueta = { marca: false, concentracion: false, ml: true, fecha: true, precio: false, tienda: false };
+
+export const NOMBRES_CAMPOS: { clave: keyof CamposEtiqueta; nombre: string }[] = [
+  { clave: "marca", nombre: "Marca" },
+  { clave: "concentracion", nombre: "Concentración (EDP…)" },
+  { clave: "ml", nombre: "ml" },
+  { clave: "fecha", nombre: "Fecha" },
+  { clave: "precio", nombre: "Precio" },
+  { clave: "tienda", nombre: "Coco & Cuero" },
+];
+
+export interface DatosDeEtiqueta {
+  nombre: string;
+  ml: number;
+  marca?: string | null;
+  tipo?: string | null;
+  precio?: number | null;
+}
+
+const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
+
+/** Arma la etiqueta con los campos elegidos. `fecha` como Date o "AAAA-MM-DD". */
+export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date | string = new Date()): TextoEtiqueta {
+  const limpio = (t: string) => t.trim().replace(/\s+/g, " ");
+  const nombre = limpio(`${d.nombre}${c.concentracion && d.tipo ? ` ${d.tipo}` : ""}`);
+  const detalle = [
+    c.ml ? fmtMl(d.ml) : null,
+    c.precio && d.precio ? pesos(d.precio) : null,
+    c.fecha ? fmtDia(fecha) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const t: TextoEtiqueta = { nombre, detalle };
+  if (c.marca && d.marca?.trim()) t.arriba = limpio(d.marca).toUpperCase();
+  if (c.tienda) t.abajo = "Coco & Cuero";
+  return t;
+}
+
+/** Un renglón de la lista para imprimir: qué perfume, de cuántos ml y cuántas etiquetas. */
+export interface RenglonLote {
+  presentacionId: number;
+  ml: number;
+  cantidad: number;
+}
+
+export const MAX_LOTE = 200;
+
+/** Total de etiquetas del lote. */
+export const totalLote = (lote: RenglonLote[]) => lote.reduce((s, r) => s + Math.max(0, Math.floor(r.cantidad) || 0), 0);
+
+/** Agrega (o suma a uno igual) sin pasar del máximo. Regresa una lista nueva. */
+export function agregarAlLote(lote: RenglonLote[], r: RenglonLote): RenglonLote[] {
+  const libre = MAX_LOTE - totalLote(lote);
+  const cantidad = Math.max(0, Math.min(Math.floor(r.cantidad), libre));
+  if (cantidad === 0) return lote;
+  const i = lote.findIndex((x) => x.presentacionId === r.presentacionId && x.ml === r.ml);
+  if (i < 0) return [...lote, { ...r, cantidad }];
+  return lote.map((x, j) => (j === i ? { ...x, cantidad: x.cantidad + cantidad } : x));
+}
+
+/** Las etiquetas una tras otra, ya repetidas por cantidad. */
+export function etiquetasDelLote(
+  lote: RenglonLote[],
+  datos: (r: RenglonLote) => DatosDeEtiqueta | null,
+  c: CamposEtiqueta,
+  fecha: Date | string,
+): TextoEtiqueta[] {
+  return lote.flatMap((r) => {
+    const d = datos(r);
+    const n = Math.max(0, Math.floor(r.cantidad) || 0);
+    return d && n ? Array.from({ length: n }, () => armarEtiqueta(d, c, fecha)) : [];
+  });
+}
+
+export interface SugerenciaEtiqueta {
+  presentacionId: number;
+  perfumeId: number;
+  marca: string;
+  nombre: string;
+  /** "Frasco abierto · quedan 62 ml" o "3 en existencia" */
+  motivo: string;
+  abierto: boolean;
+}
+
+/**
+ * Qué conviene etiquetar: primero los frascos abiertos para decants (de
+ * ahí salen), luego lo que tienes en existencia. Sin repetir.
+ */
+export function sugerenciasDeEtiquetas(
+  perfumes: { id: number; marca: string; nombre: string; publicado: boolean; presentaciones: { id: number; ml: number; existencia?: number | null }[] }[],
+  frascos: { presentacionId: number; mlRestante: number; sinMedir: boolean }[],
+): SugerenciaEtiqueta[] {
+  const porPresentacion = new Map<number, { p: (typeof perfumes)[number]; ml: number; existencia: number | null }>();
+  for (const p of perfumes) for (const pr of p.presentaciones) porPresentacion.set(pr.id, { p, ml: pr.ml, existencia: pr.existencia ?? null });
+  const vistos = new Set<number>();
+  const abiertos: SugerenciaEtiqueta[] = [];
+  for (const f of frascos) {
+    const x = porPresentacion.get(f.presentacionId);
+    if (!x || vistos.has(f.presentacionId)) continue;
+    vistos.add(f.presentacionId);
+    abiertos.push({
+      presentacionId: f.presentacionId,
+      perfumeId: x.p.id,
+      marca: x.p.marca,
+      nombre: x.p.nombre,
+      motivo: f.sinMedir ? "Frasco abierto" : `Frasco abierto · quedan ${fmtMl(f.mlRestante)}`,
+      abierto: true,
+    });
+  }
+  const enExistencia: SugerenciaEtiqueta[] = [];
+  for (const [id, x] of porPresentacion) {
+    if (vistos.has(id) || !(x.existencia && x.existencia > 0)) continue;
+    vistos.add(id);
+    enExistencia.push({
+      presentacionId: id,
+      perfumeId: x.p.id,
+      marca: x.p.marca,
+      nombre: x.p.nombre,
+      motivo: `${x.existencia} en existencia · ${x.ml} ml`,
+      abierto: false,
+    });
+  }
+  const orden = (a: SugerenciaEtiqueta, b: SugerenciaEtiqueta) => `${a.marca} ${a.nombre}`.localeCompare(`${b.marca} ${b.nombre}`, "es");
+  return [...abiertos.sort(orden), ...enExistencia.sort(orden)];
 }
 
 // ------------------------------------------------------------------

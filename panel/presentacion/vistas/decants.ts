@@ -33,21 +33,23 @@ import {
   validarVentaDecant,
 } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
-import { textoDeEtiqueta } from "../../negocio/etiquetas";
+import { armarEtiqueta } from "../../negocio/etiquetas";
 import { FORMAS_PAGO, type ClienteDeVenta } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { ajustesImpresora, imprimirEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { estado, recargar, recargarDecants, recargarVentas, servicios } from "../estado";
 import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
+import { seccionEtiquetasLote } from "./etiquetas-lote";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
-type Pestana = "vender" | "ventas" | "frascos" | "ajustes";
+type Pestana = "vender" | "ventas" | "frascos" | "etiquetas" | "ajustes";
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: "vender", nombre: "Vender" },
   { clave: "ventas", nombre: "Ventas" },
   { clave: "frascos", nombre: "Frascos" },
+  { clave: "etiquetas", nombre: "Etiquetas" },
   { clave: "ajustes", nombre: "Ajustes" },
 ];
 // se recuerda mientras el panel esté abierto
@@ -110,6 +112,9 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
         break;
       case "frascos":
         vaciar(cuerpo, seccionFrascos());
+        break;
+      case "etiquetas":
+        vaciar(cuerpo, seccionEtiquetasLote());
         break;
       case "ajustes":
         vaciar(cuerpo, seccionTamanos(), h("section", { clase: "panel panel-angosto" }, h("h2", null, "Impresora de etiquetas"), ajustesImpresora()));
@@ -461,7 +466,8 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     const contenedor = h("div", { clase: "decant-venta-contenedor" }, form);
 
     function pintarExito(pedidoId: number, p: PresentacionElegible, mlVendidos: number, total: number) {
-      const texto = textoDeEtiqueta({ nombre: p.nombre, ml: mlVendidos });
+      const tipo = estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo;
+      const texto = armarEtiqueta({ nombre: p.nombre, marca: p.marca, tipo, ml: mlVendidos, precio: total }, preferencias().campos);
       const f = frascoAbierto(estado.decants, p.presentacionId);
       vaciar(
         contenedor,
