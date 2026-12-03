@@ -30,6 +30,12 @@ describe("medidas", () => {
     expect(medidasEtiqueta(tamanoEtiqueta("30x15")).alto).toBe(ANCHO_CABEZA);
     expect(tamanoEtiqueta("no-existe").clave).toBe("40x12");
   });
+
+  test("2×1 de la tienda: 51 × 25 mm completos, sin el tope de la D11", () => {
+    const t = tamanoEtiqueta("51x25");
+    expect(t.tienda).toBe(true);
+    expect(medidasEtiqueta(t)).toEqual({ ancho: 408, alto: 200 });
+  });
 });
 
 describe("protocolo Niimbot", () => {

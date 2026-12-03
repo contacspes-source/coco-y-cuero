@@ -1,6 +1,9 @@
 /**
  * Dibujo de la etiqueta del decant y la tarjeta de impresión.
  *
+ * - Impresora de la tienda (térmica 2×1", 51 × 25 mm): "Imprimir" abre
+ *   la ventana normal de imprimir con una página del tamaño exacto de la
+ *   etiqueta. Sirve en la computadora donde está instalada la impresora.
  * - Con Bluetooth (Chrome o Bluefy): "Imprimir" manda la etiqueta
  *   directo a la Niimbot.
  * - En Safari (sin Bluetooth): "Guardar imagen" la comparte; eliges
@@ -59,7 +62,8 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
 
-  const margen = 6;
+  // las térmicas 2×1 se comen 1-2 mm de la orilla: ahí se deja más aire
+  const margen = t.tienda ? 18 : 6;
   const util = ancho - margen * 2;
   const detalle = Math.max(12, Math.round(alto * 0.22));
   const espacioNombre = alto - detalle - margen * 2 - 2;
@@ -137,6 +141,39 @@ export async function compartirEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta)
   }, 1000);
 }
 
+/**
+ * Impresora de la tienda: una página por etiqueta, del tamaño exacto,
+ * sin márgenes, y se abre la ventana de imprimir del navegador.
+ */
+export function imprimirEnTienda(texto: TextoEtiqueta, t: TamanoEtiqueta, copias = 1): Promise<void> {
+  const url = dibujarEtiqueta(texto, t, 3).toDataURL("image/png");
+  const marco = h("iframe", { title: "Etiqueta", "aria-hidden": "true", style: "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden" });
+  document.body.append(marco);
+  const doc = marco.contentDocument!;
+  const estilo = doc.createElement("style");
+  estilo.textContent =
+    `@page { size: ${t.largoMm}mm ${t.altoMm}mm; margin: 0; }` +
+    "html, body { margin: 0; padding: 0; background: #fff; }" +
+    `img { display: block; width: ${t.largoMm}mm; height: ${t.altoMm}mm; break-after: page; page-break-after: always; }` +
+    "img:last-child { break-after: auto; page-break-after: auto; }";
+  doc.head.append(estilo);
+  doc.title = `Etiqueta ${texto.nombre}`;
+  const imagenes = Array.from({ length: Math.max(1, Math.min(10, copias)) }, () => {
+    const img = doc.createElement("img");
+    img.src = url;
+    img.alt = "";
+    doc.body.append(img);
+    return img;
+  });
+  return Promise.all(imagenes.map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = () => r(null); })))).then(() => {
+    const ventana = marco.contentWindow!;
+    ventana.focus();
+    ventana.print();
+    // el marco se quita después: algunos navegadores imprimen en segundo plano
+    setTimeout(() => marco.remove(), 60_000);
+  });
+}
+
 /** Imprime por Bluetooth con las preferencias guardadas. */
 export async function imprimirEtiqueta(texto: TextoEtiqueta, copias = 1): Promise<void> {
   const p = preferencias();
@@ -147,16 +184,21 @@ export async function imprimirEtiqueta(texto: TextoEtiqueta, copias = 1): Promis
 // ------------------------------------------------------------ tarjeta
 /** Vista previa + botones "Imprimir" y "Guardar imagen". */
 export function tarjetaEtiqueta(texto: TextoEtiqueta): HTMLElement {
-  const previa = h("div", { clase: "etiqueta-previa" });
-  const pintar = () => previa.replaceChildren(dibujarEtiqueta(texto, tamanoEtiqueta(preferencias().tamano), 3));
-  pintar();
+  const t = tamanoEtiqueta(preferencias().tamano);
+  const previa = h("div", { clase: `etiqueta-previa${t.tienda ? " etiqueta-previa-tienda" : ""}` });
+  previa.replaceChildren(dibujarEtiqueta(texto, t, 3));
   const copias = h("input", { type: "number", min: 1, max: 10, value: 1, inputmode: "numeric", clase: "etiqueta-copias", "aria-label": "Copias" });
+  const nCopias = () => Math.max(1, Math.min(10, Number(copias.value) || 1));
   const imprimir = h("button", { type: "button", clase: "boton boton-primario" }, "Imprimir etiqueta");
   imprimir.addEventListener("click", () =>
-    void conBotonOcupado(imprimir, "Imprimiendo…", async () => {
+    void conBotonOcupado(imprimir, t.tienda ? "Abriendo…" : "Imprimiendo…", async () => {
       try {
+        if (t.tienda) {
+          await imprimirEnTienda(texto, t, nCopias());
+          return;
+        }
         if (!servicios.etiquetas.conectada()) await servicios.etiquetas.conectar();
-        await imprimirEtiqueta(texto, Math.max(1, Math.min(10, Number(copias.value) || 1)));
+        await imprimirEtiqueta(texto, nCopias());
         avisar("Etiqueta enviada a la impresora.", "exito");
       } catch (e) {
         if ((e as { name?: string }).name !== "NotFoundError") avisar(mensajeDe(e), "error");
@@ -165,24 +207,29 @@ export function tarjetaEtiqueta(texto: TextoEtiqueta): HTMLElement {
   );
   const guardar = h(
     "button",
-    { type: "button", clase: "boton boton-fantasma", al: { click: () => void compartirEtiqueta(texto, tamanoEtiqueta(preferencias().tamano)).catch((e) => avisar(mensajeDe(e), "error")) } },
+    { type: "button", clase: "boton boton-fantasma", al: { click: () => void compartirEtiqueta(texto, t).catch((e) => avisar(mensajeDe(e), "error")) } },
     "Guardar imagen",
   );
-  const bt = servicios.etiquetas.disponible();
+  const directo = t.tienda || servicios.etiquetas.disponible();
   return h(
     "div",
     { clase: "etiqueta-tarjeta" },
     previa,
-    h("div", { clase: "etiqueta-acciones" }, bt ? h("label", { clase: "etiqueta-copias-campo" }, "Copias", copias) : null, bt ? imprimir : null, guardar),
-    bt
-      ? null
-      : h(
-          "p",
-          { clase: "campo-ayuda" },
-          "Este navegador no puede usar Bluetooth (Safari no lo tiene). Guarda la imagen y en la app de Niimbot elige Insertar → Imagen. Para imprimir directo, abre el panel en Bluefy.",
-        ),
+    h("div", { clase: "etiqueta-acciones" }, directo ? h("label", { clase: "etiqueta-copias-campo" }, "Copias", copias) : null, directo ? imprimir : null, guardar),
+    t.tienda
+      ? h("p", { clase: "campo-ayuda" }, AYUDA_TIENDA)
+      : directo
+        ? null
+        : h(
+            "p",
+            { clase: "campo-ayuda" },
+            "Este navegador no puede usar Bluetooth (Safari no lo tiene). Guarda la imagen y en la app de Niimbot elige Insertar → Imagen. Para imprimir directo, abre el panel en Bluefy.",
+          ),
   );
 }
+
+const AYUDA_TIENDA =
+  "Se abre la ventana de imprimir: elige la impresora de etiquetas, papel 2×1 (51 × 25 mm), márgenes: ninguno y escala 100 %. La primera vez revisa que el tamaño esté bien; después se recuerda.";
 
 /** Ajustes de la impresora: conectar, tamaño del rollo, densidad, etiqueta de prueba. */
 export function ajustesImpresora(): HTMLElement {
@@ -214,13 +261,24 @@ export function ajustesImpresora(): HTMLElement {
 
   const tamano = h(
     "select",
-    { al: { change: () => { guardarPreferencias({ tamano: tamano.value }); pintarPrueba(); } } },
+    { al: { change: () => { guardarPreferencias({ tamano: tamano.value }); pintarTipo(); pintarPrueba(); } } },
     TAMANOS_ETIQUETA.map((t) => h("option", { value: t.clave }, t.nombre)),
   );
   tamano.value = p.tamano;
   const densidad = h("input", { type: "range", min: 1, max: 5, step: 1, value: p.densidad, al: { change: () => guardarPreferencias({ densidad: Number(densidad.value) }) } });
   const voltear = h("input", { type: "checkbox", checked: p.voltear, al: { change: () => guardarPreferencias({ voltear: voltear.checked }) } });
   const alVender = h("input", { type: "checkbox", checked: p.alVender, al: { change: () => guardarPreferencias({ alVender: alVender.checked }) } });
+
+  const campoDensidad = h("div", { clase: "campo" }, h("label", null, "Oscuridad"), densidad);
+  const casillaVoltear = h("label", { clase: "casilla" }, voltear, " Sale de cabeza: voltear la etiqueta");
+  const casillaAlVender = h("label", { clase: "casilla" }, alVender, " Imprimir sola al registrar la venta (si está conectada)");
+  const cabecera = h("div", { clase: "impresora-cabecera" }, estadoTxt, conectar);
+  /** con la impresora de la tienda no aplica nada de Bluetooth */
+  const pintarTipo = () => {
+    const tienda = tamanoEtiqueta(tamano.value).tienda === true;
+    for (const el of [campoDensidad, casillaVoltear, casillaAlVender, cabecera]) el.hidden = tienda;
+  };
+  pintarTipo();
 
   const prueba = h("div");
   const pintarPrueba = () => prueba.replaceChildren(tarjetaEtiqueta({ nombre: "Khamrah", detalle: "5 ml · 01/12/2026" }));
@@ -229,15 +287,10 @@ export function ajustesImpresora(): HTMLElement {
   return h(
     "div",
     { clase: "impresora" },
-    h("div", { clase: "impresora-cabecera" }, estadoTxt, conectar),
-    h(
-      "div",
-      { clase: "campos-2" },
-      h("div", { clase: "campo" }, h("label", null, "Tamaño del rollo"), tamano),
-      h("div", { clase: "campo" }, h("label", null, "Oscuridad"), densidad),
-    ),
-    h("label", { clase: "casilla" }, voltear, " Sale de cabeza: voltear la etiqueta"),
-    h("label", { clase: "casilla" }, alVender, " Imprimir sola al registrar la venta (si está conectada)"),
+    cabecera,
+    h("div", { clase: "campos-2" }, h("div", { clase: "campo" }, h("label", null, "Impresora y tamaño de etiqueta"), tamano), campoDensidad),
+    casillaVoltear,
+    casillaAlVender,
     h("p", { clase: "venta-etiqueta" }, "Etiqueta de prueba"),
     prueba,
   );

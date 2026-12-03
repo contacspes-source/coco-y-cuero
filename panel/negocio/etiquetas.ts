@@ -32,6 +32,12 @@ export interface TamanoEtiqueta {
   largoMm: number;
   /** alto (lo ancho del rollo); la D11 imprime hasta 12 mm */
   altoMm: number;
+  /**
+   * Impresora de etiquetas de la tienda (térmica 2×1", como la del POS):
+   * se imprime con la ventana normal de imprimir, no por Bluetooth, y no
+   * tiene el tope de 12 mm de la D11.
+   */
+  tienda?: boolean;
 }
 
 /** Rollos comunes de la D11. */
@@ -40,13 +46,15 @@ export const TAMANOS_ETIQUETA: TamanoEtiqueta[] = [
   { clave: "30x12", nombre: "30 × 12 mm", largoMm: 30, altoMm: 12 },
   { clave: "22x12", nombre: "22 × 12 mm", largoMm: 22, altoMm: 12 },
   { clave: "30x15", nombre: "30 × 15 mm", largoMm: 30, altoMm: 15 },
+  { clave: "51x25", nombre: "51 × 25 mm (2×1\") · impresora de la tienda", largoMm: 51, altoMm: 25, tienda: true },
 ];
 
 export const tamanoEtiqueta = (clave: string | null | undefined) => TAMANOS_ETIQUETA.find((t) => t.clave === clave) ?? TAMANOS_ETIQUETA[0]!;
 
-/** Medidas en puntos del dibujo acostado. El alto nunca pasa de la cabeza. */
+/** Medidas en puntos del dibujo acostado. En la D11 el alto nunca pasa de la cabeza. */
 export function medidasEtiqueta(t: TamanoEtiqueta): { ancho: number; alto: number } {
-  return { ancho: t.largoMm * PUNTOS_POR_MM, alto: Math.min(ANCHO_CABEZA, t.altoMm * PUNTOS_POR_MM) };
+  const alto = t.altoMm * PUNTOS_POR_MM;
+  return { ancho: t.largoMm * PUNTOS_POR_MM, alto: t.tienda ? alto : Math.min(ANCHO_CABEZA, alto) };
 }
 
 export interface TextoEtiqueta {

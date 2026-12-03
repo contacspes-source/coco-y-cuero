@@ -1254,3 +1254,5 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   .rifa-apartar-campos { grid-template-columns: 1fr; gap: 0; }
   .rifa-ganador-numero { font-size: 80px; }
 }
+.impresora-cabecera[hidden], .impresora .campo[hidden] { display: none; }
+.etiqueta-previa-tienda canvas { max-width: 320px; }
