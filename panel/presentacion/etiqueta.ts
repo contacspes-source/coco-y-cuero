@@ -14,7 +14,15 @@
  * dispositivo.
  */
 import type { Bitmap } from "../negocio/etiquetas";
-import { TAMANOS_ETIQUETA, medidasEtiqueta, tamanoEtiqueta, type TamanoEtiqueta, type TextoEtiqueta } from "../negocio/etiquetas";
+import {
+  CAMPOS_POR_OMISION,
+  TAMANOS_ETIQUETA,
+  medidasEtiqueta,
+  tamanoEtiqueta,
+  type CamposEtiqueta,
+  type TamanoEtiqueta,
+  type TextoEtiqueta,
+} from "../negocio/etiquetas";
 import { mensajeDe } from "../negocio/errores";
 import { servicios } from "./estado";
 import { avisar, conBotonOcupado, h } from "./ui";
@@ -26,14 +34,17 @@ export interface PreferenciasEtiqueta {
   voltear: boolean;
   /** imprimir solo en cuanto registras la venta (si la impresora está conectada) */
   alVender: boolean;
+  /** qué lleva la etiqueta (nombre siempre) */
+  campos: CamposEtiqueta;
 }
 
 const CLAVE = "cyc-etiqueta";
-const POR_OMISION: PreferenciasEtiqueta = { tamano: "40x12", densidad: 3, voltear: false, alVender: true };
+const POR_OMISION: PreferenciasEtiqueta = { tamano: "40x12", densidad: 3, voltear: false, alVender: true, campos: CAMPOS_POR_OMISION };
 
 export function preferencias(): PreferenciasEtiqueta {
   try {
-    return { ...POR_OMISION, ...(JSON.parse(localStorage.getItem(CLAVE) ?? "{}") as Partial<PreferenciasEtiqueta>) };
+    const guardadas = JSON.parse(localStorage.getItem(CLAVE) ?? "{}") as Partial<PreferenciasEtiqueta>;
+    return { ...POR_OMISION, ...guardadas, campos: { ...CAMPOS_POR_OMISION, ...guardadas.campos } };
   } catch {
     return { ...POR_OMISION };
   }
@@ -65,8 +76,16 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   // las térmicas 2×1 se comen 1-2 mm de la orilla: ahí se deja más aire
   const margen = t.tienda ? 18 : 6;
   const util = ancho - margen * 2;
-  const detalle = Math.max(12, Math.round(alto * 0.22));
-  const espacioNombre = alto - detalle - margen * 2 - 2;
+  const detalle = texto.detalle ? Math.max(12, Math.round(alto * 0.22)) : 0;
+  const chico = Math.max(10, Math.round(alto * 0.15));
+  const arriba = texto.arriba ? chico + 2 : 0;
+  const abajo = texto.abajo ? chico + 2 : 0;
+  const espacioNombre = alto - detalle - arriba - abajo - margen * 2 - (detalle ? 2 : 0);
+
+  if (texto.arriba) {
+    ctx.font = `600 ${chico}px ${FUENTE}`;
+    ctx.fillText(texto.arriba, ancho / 2, margen + chico * 0.85, util);
+  }
 
   // nombre: una línea lo más grande posible; si no cabe, dos líneas
   let tam = Math.round(espacioNombre * 0.95);
@@ -95,14 +114,20 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   }
   ctx.font = `700 ${tam}px ${FUENTE}`;
   const altoBloque = tam * lineas.length * 1.05;
-  let y = margen + (espacioNombre - altoBloque) / 2 + tam * 0.85;
+  let y = margen + arriba + (espacioNombre - altoBloque) / 2 + tam * 0.85;
   for (const l of lineas) {
     ctx.fillText(l, ancho / 2, y, util);
     y += tam * 1.05;
   }
 
-  ctx.font = `500 ${detalle}px ${FUENTE}`;
-  ctx.fillText(texto.detalle, ancho / 2, alto - margen, util);
+  if (texto.detalle) {
+    ctx.font = `500 ${detalle}px ${FUENTE}`;
+    ctx.fillText(texto.detalle, ancho / 2, alto - margen - abajo, util);
+  }
+  if (texto.abajo) {
+    ctx.font = `italic 500 ${chico}px ${FUENTE}`;
+    ctx.fillText(texto.abajo, ancho / 2, alto - margen, util);
+  }
   return c;
 }
 
@@ -146,10 +171,22 @@ export async function compartirEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta)
  * sin márgenes, y se abre la ventana de imprimir del navegador.
  */
 export function imprimirEnTienda(texto: TextoEtiqueta, t: TamanoEtiqueta, copias = 1): Promise<void> {
-  const url = dibujarEtiqueta(texto, t, 3).toDataURL("image/png");
+  return imprimirLote(Array.from({ length: Math.max(1, Math.min(10, copias)) }, () => texto), t);
+}
+
+/** Varias etiquetas (distintas o repetidas) en una sola impresión: una página cada una. */
+export function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): Promise<void> {
+  if (textos.length === 0) return Promise.resolve();
+  // la misma etiqueta repetida se dibuja una vez
+  const urls = new Map<string, string>();
+  const urlDe = (x: TextoEtiqueta) => {
+    const clave = JSON.stringify(x);
+    if (!urls.has(clave)) urls.set(clave, dibujarEtiqueta(x, t, 3).toDataURL("image/png"));
+    return urls.get(clave)!;
+  };
   // Ojo con la CSP del panel (style-src sin 'unsafe-inline'): un <style> o un
   // style="…" se ignoran en silencio. Todo el estilo va por CSSOM, que sí se permite.
-  const marco = h("iframe", { title: "Etiqueta", "aria-hidden": "true", tabindex: -1 });
+  const marco = h("iframe", { title: "Etiquetas", "aria-hidden": "true", tabindex: -1 });
   Object.assign(marco.style, { position: "fixed", right: "0", bottom: "0", width: "1px", height: "1px", border: "0", opacity: "0", pointerEvents: "none" });
   document.body.append(marco);
   const ventana = marco.contentWindow as (Window & typeof globalThis) | null;
@@ -167,10 +204,10 @@ export function imprimirEnTienda(texto: TextoEtiqueta, t: TamanoEtiqueta, copias
   } catch {
     /* navegador viejo: abajo se pone al menos el tamaño de la imagen */
   }
-  doc.title = `Etiqueta ${texto.nombre}`;
-  const imagenes = Array.from({ length: Math.max(1, Math.min(10, copias)) }, () => {
+  doc.title = textos.length === 1 ? `Etiqueta ${textos[0]!.nombre}` : `${textos.length} etiquetas`;
+  const imagenes = textos.map((x) => {
     const img = doc.createElement("img");
-    img.src = url;
+    img.src = urlDe(x);
     img.alt = "";
     Object.assign(img.style, { display: "block", width: `${t.largoMm}mm`, height: `${t.altoMm}mm` });
     doc.body.append(img);

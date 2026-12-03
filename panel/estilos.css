@@ -1256,3 +1256,26 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 }
 .impresora-cabecera[hidden], .impresora .campo[hidden] { display: none; }
 .etiqueta-previa-tienda canvas { max-width: 320px; }
+
+/* ---------------------------------------------------------- etiquetas por lote */
+.etiquetas-lote { display: grid; gap: 16px; }
+.etiqueta-campos { margin-bottom: 12px; }
+.chip-fijo { cursor: default; opacity: .85; }
+.etiqueta-fecha { max-width: 260px; }
+.etiqueta-fecha[hidden] { display: none; }
+.etiqueta-renglon { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.etiqueta-renglon:last-child { border-bottom: 0; }
+.etiqueta-renglon .decant-frasco-info { flex: 1 1 200px; min-width: 0; }
+.etiqueta-mas, .etiqueta-cantidad { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.etiquetas-lote .etiqueta-cantidad input.etiqueta-copias { width: 64px; flex: 0 0 64px; min-height: 36px; padding: 4px 6px; text-align: center; }
+.etiqueta-cantidad { flex-wrap: nowrap; }
+.etiqueta-elegido { margin-top: 8px; }
+.etiqueta-subtitulo { margin: 18px 0 8px; font-size: 15px; }
+.etiqueta-sugeridos > .boton { margin-top: 10px; }
+.etiquetas-lote .etiqueta-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+/* ---------------------------------------------------------- rifas automáticas en la venta */
+.rifa-aviso { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--crema, #f6efe6); border: 1px solid var(--linea); font-size: 14px; line-height: 1.45; }
+.rifa-aviso.alerta { background: var(--bajo-fondo); border-color: transparent; color: var(--bajo); }
+.decant-exito .rifa-aviso { margin-top: 8px; }
+.rifa-siguiente { margin-top: 10px; }

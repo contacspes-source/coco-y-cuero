@@ -11,6 +11,13 @@ import {
   paquete,
   tamanoEtiqueta,
   textoDeEtiqueta,
+  CAMPOS_POR_OMISION,
+  agregarAlLote,
+  armarEtiqueta,
+  etiquetasDelLote,
+  sugerenciasDeEtiquetas,
+  totalLote,
+  MAX_LOTE,
   trabajoNiimbot,
 } from "../panel/negocio/etiquetas";
 
@@ -92,5 +99,83 @@ describe("ServicioEtiquetas", () => {
     };
     await new ServicioEtiquetas(falsa).imprimir({ ancho: 240, alto: 96, pixeles: new Uint8Array(240 * 96) }, { copias: 2 });
     expect(enviados).toHaveLength(2);
+  });
+});
+
+describe("etiqueta con los campos que elijas", () => {
+  const d = { nombre: " Khamrah  Qahwa ", marca: "Lattafa", tipo: "EDP", ml: 5, precio: 95 };
+  const todos = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true };
+
+  test("por omisión sale igual que antes: nombre, ml y fecha", () => {
+    const f = new Date("2026-11-30T01:00:00Z");
+    expect(armarEtiqueta(d, CAMPOS_POR_OMISION, f)).toEqual(textoDeEtiqueta(d, f));
+  });
+
+  test("con todo", () => {
+    expect(armarEtiqueta(d, todos, "2026-12-07")).toEqual({
+      nombre: "Khamrah Qahwa EDP",
+      detalle: "5 ml · $95 · 07/12/2026",
+      arriba: "LATTAFA",
+      abajo: "Coco & Cuero",
+    });
+  });
+
+  test("solo el nombre", () => {
+    const nada = { marca: false, concentracion: false, ml: false, fecha: false, precio: false, tienda: false };
+    expect(armarEtiqueta(d, nada)).toEqual({ nombre: "Khamrah Qahwa", detalle: "" });
+  });
+
+  test("la fecha AAAA-MM-DD es ese día en México, sin brincar por la zona horaria", () => {
+    expect(armarEtiqueta(d, { ...CAMPOS_POR_OMISION, ml: false }, "2026-01-01").detalle).toBe("01/01/2026");
+  });
+});
+
+describe("lote de etiquetas", () => {
+  test("agrega, junta iguales y no pasa del máximo", () => {
+    let l = agregarAlLote([], { presentacionId: 1, ml: 5, cantidad: 2 });
+    l = agregarAlLote(l, { presentacionId: 1, ml: 5, cantidad: 3 });
+    l = agregarAlLote(l, { presentacionId: 1, ml: 10, cantidad: 1 });
+    expect(l).toEqual([
+      { presentacionId: 1, ml: 5, cantidad: 5 },
+      { presentacionId: 1, ml: 10, cantidad: 1 },
+    ]);
+    l = agregarAlLote(l, { presentacionId: 2, ml: 5, cantidad: 999 });
+    expect(totalLote(l)).toBe(MAX_LOTE);
+    expect(agregarAlLote(l, { presentacionId: 3, ml: 5, cantidad: 1 })).toBe(l);
+  });
+
+  test("repite cada etiqueta por su cantidad y salta las que ya no existen", () => {
+    const lote = [
+      { presentacionId: 1, ml: 5, cantidad: 2 },
+      { presentacionId: 9, ml: 5, cantidad: 4 },
+      { presentacionId: 2, ml: 10, cantidad: 1 },
+    ];
+    const datos = (r: { presentacionId: number; ml: number }) => (r.presentacionId === 9 ? null : { nombre: `P${r.presentacionId}`, ml: r.ml });
+    expect(etiquetasDelLote(lote, datos, CAMPOS_POR_OMISION, "2026-12-07").map((t) => `${t.nombre} ${t.detalle}`)).toEqual([
+      "P1 5 ml · 07/12/2026",
+      "P1 5 ml · 07/12/2026",
+      "P2 10 ml · 07/12/2026",
+    ]);
+  });
+});
+
+describe("sugerencias de lo que tienes", () => {
+  const perfumes = [
+    { id: 1, marca: "Lattafa", nombre: "Khamrah", publicado: true, presentaciones: [{ id: 11, ml: 100, existencia: 2 }] },
+    { id: 2, marca: "Armaf", nombre: "Club de Nuit", publicado: true, presentaciones: [{ id: 21, ml: 105, existencia: 0 }] },
+    { id: 3, marca: "Afnan", nombre: "9pm", publicado: true, presentaciones: [{ id: 31, ml: 100, existencia: 3 }, { id: 32, ml: 200, existencia: null }] },
+    { id: 4, marca: "Rasasi", nombre: "Hawas", publicado: false, presentaciones: [{ id: 41, ml: 100 }] },
+  ];
+
+  test("frascos abiertos primero, luego existencia, sin repetir ni agotados", () => {
+    const s = sugerenciasDeEtiquetas(perfumes, [
+      { presentacionId: 21, mlRestante: 62, sinMedir: false },
+      { presentacionId: 11, mlRestante: 0, sinMedir: true },
+    ]);
+    expect(s.map((x) => [x.nombre, x.abierto, x.motivo])).toEqual([
+      ["Club de Nuit", true, "Frasco abierto · quedan 62 ml"],
+      ["Khamrah", true, "Frasco abierto"],
+      ["9pm", false, "3 en existencia · 100 ml"],
+    ]);
   });
 });

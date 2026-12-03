@@ -29,6 +29,7 @@ import type {
   TipoReporte,
   TamanoDecant,
   Usuario,
+  BoletoDeVenta,
 } from "../../compartido/tipos";
 
 export interface RepositorioCatalogo {
@@ -133,6 +134,8 @@ export interface RepositorioRifas {
   cambiarPagado(rifaId: number, numeros: number[], pagado: boolean): Promise<void>;
   /** Los deja libres otra vez. */
   liberar(rifaId: number, numeros: number[]): Promise<void>;
+  /** El cliente de esa venta entra a la rifa automática abierta de su tipo. null = falta la migración 026. */
+  boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null>;
   /** numero null = al azar entre los pagados. Devuelve el ganador y cierra la rifa. */
   sortear(rifaId: number, numero: number | null): Promise<number>;
 }

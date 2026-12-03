@@ -10,6 +10,9 @@
  * #/venta      abre en "Pagó y se lo llevó" (venta en el momento)
  * #/pedidos/nuevo abre en "Aún no paga" (pedido para conseguir)
  */
+import type { Rifa } from "../../../compartido/tipos";
+import { problemasPorRifa } from "../../negocio/rifas";
+import { avisoRifa, cargarRifaAbierta, darBoletoDeVenta } from "../rifa-en-venta";
 import type { ClienteAdmin, FormaPago, NuevoPedido, PagoInicial } from "../../../compartido/tipos";
 import {
   clienteMostrador,
@@ -243,6 +246,18 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => usarMostrador() } },
     "Sin datos (mostrador)",
   );
+  // rifa automática de botellas: con una abierta, la venta pide los datos del cliente
+  let rifaAbierta: Rifa | null = null;
+  const cajaRifa = h("div");
+  if (modo === "venta") {
+    void cargarRifaAbierta("frasco").then((a) => {
+      rifaAbierta = a?.rifa ?? null;
+      if (!a) return;
+      vaciar(cajaRifa, avisoRifa(a));
+      if (cliente.tipo === "mostrador") usarExistente(null);
+      else alCambiarCliente();
+    });
+  }
   const cajaBuscaCliente = h("div", { clase: "venta-busca-cliente" }, buscaCliente.elemento, botonSinDatos);
   const campoCliente = h("div", { clase: "campo", dataset: { campo: "cliente" } }, cajaBuscaCliente, h("p", { clase: "campo-error", role: "alert" }));
 
@@ -270,7 +285,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
 
   function alCambiarCliente() {
     campoCliente.hidden = cliente.tipo !== "existente";
-    botonSinDatos.hidden = cliente.tipo !== "existente" || !!cliente.id;
+    botonSinDatos.hidden = cliente.tipo !== "existente" || !!cliente.id || rifaAbierta !== null;
     cajaNuevo.hidden = cliente.tipo !== "nuevo";
     cajaMostrador.hidden = cliente.tipo !== "mostrador";
     const c = clienteActual();
@@ -414,6 +429,11 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
         submit: async (e) => {
           e.preventDefault();
           marcarErrores(form, []);
+          const porRifa = problemasPorRifa(rifaAbierta, cliente);
+          if (porRifa.length) {
+            marcarErrores(form, porRifa);
+            return;
+          }
           try {
             const r = await conBotonOcupado(boton, "Guardando…", async () => {
               const r = await servicios.ventas.registrarVenta(datos(), cliente, (id) => {
@@ -430,6 +450,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
               pagoInicial === "venta-directa" ? `Venta #${r.pedidoId} registrada.` : `Pedido #${r.pedidoId} registrado.`,
               "exito",
             );
+            if (rifaAbierta) await darBoletoDeVenta(r.pedidoId);
             navegar(`#/pedidos/${r.pedidoId}`);
           } catch (err) {
             if (cliente.tipo !== "nuevo") await recargarVentas().catch(() => {});
@@ -475,6 +496,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       "section",
       { clase: "panel panel-angosto venta-paso" },
       h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "2"), "¿Quién lo compró?"),
+      cajaRifa,
       campoCliente,
       cajaNuevo,
       cajaMostrador,

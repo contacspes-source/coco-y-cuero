@@ -5,21 +5,78 @@
  *
  * Aquí van las cuentas y las validaciones; la pantalla solo pinta.
  */
-import type { BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, DatosRifas, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
 import type { RepositorioRifas } from "../datos/contratos";
 import { RepositorioRifasSupabase } from "../datos/repositorio-rifas";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
-import { normalizarTelefono } from "./ventas";
+import { normalizarTelefono, type ClienteDeVenta } from "./ventas";
 
 export const MAX_BOLETOS = 1000;
 
 export function rifaNueva(): RifaEditable {
-  return { id: null, nombre: "", premio: "", presentacionId: null, costoPremio: 0, precioBoleto: 50, boletos: 100, fechaSorteo: null, notas: null };
+  return { id: null, nombre: "", premio: "", presentacionId: null, costoPremio: 0, precioBoleto: 50, boletos: 100, fechaSorteo: null, notas: null, automatica: null };
+}
+
+export const NOMBRE_TIPO_AUTOMATICA: Record<TipoRifaAutomatica, { plural: string; cada: string }> = {
+  decant: { plural: "decants", cada: "cada decant vendido" },
+  frasco: { plural: "botellas", cada: "cada botella vendida" },
+};
+
+/** Rifa que se llena sola con las ventas: 50 boletos, gratis con la compra. */
+export function rifaAutomaticaNueva(tipo: TipoRifaAutomatica): RifaEditable {
+  return { ...rifaNueva(), nombre: `Rifa de ${NOMBRE_TIPO_AUTOMATICA[tipo].plural}`, precioBoleto: 0, boletos: 50, automatica: tipo };
+}
+
+/** La rifa automática abierta de ese tipo (solo puede haber una). */
+export function rifaAutomaticaAbierta(datos: DatosRifas, tipo: TipoRifaAutomatica): Rifa | null {
+  return datos.rifas.find((r) => r.automatica === tipo && r.estado === "abierta") ?? null;
+}
+
+/** "Rifa de decants" → "Rifa de decants #2"; "… #2" → "… #3". */
+export function nombreSiguiente(nombre: string): string {
+  const m = /^(.*?)\s*#(\d+)$/.exec(nombre.trim());
+  return m ? `${m[1]} #${Number(m[2]) + 1}` : `${nombre.trim()} #2`;
+}
+
+/** La siguiente igual, ya sorteada esta: mismo premio, boletos y tipo. */
+export function rifaSiguiente(r: Rifa): RifaEditable {
+  return { ...aEditable(r), id: null, nombre: nombreSiguiente(r.nombre).slice(0, 80), fechaSorteo: null };
+}
+
+/**
+ * Con una rifa automática abierta, la venta necesita los datos del
+ * cliente: sin nombre no hay a quién darle el boleto, y al nuevo se le
+ * pide su WhatsApp para avisarle si gana.
+ */
+export function problemasPorRifa(abierta: Rifa | null, c: ClienteDeVenta): ProblemaDeCampo[] {
+  if (!abierta) return [];
+  if (c.tipo === "mostrador") return [{ campo: "cliente", mensaje: `Está abierta la ${abierta.nombre}: busca o crea al cliente para darle su boleto.` }];
+  if (c.tipo === "nuevo" && !normalizarTelefono(c.telefono)) {
+    return [{ campo: "cliente-telefono", mensaje: "Para la rifa: su WhatsApp de 10 dígitos, para avisarle si gana." }];
+  }
+  return [];
+}
+
+/** Lo que se le dice a Jorge después de registrar la venta (null = nada que decir). */
+export function textoBoletoDeVenta(b: BoletoDeVenta | null): { texto: string; alerta: boolean } | null {
+  if (!b) return null;
+  switch (b.motivo) {
+    case "boleto":
+    case "ya_tenia":
+      return {
+        texto: `🎟️ Entró a la ${b.rifa} con el boleto ${fmtNumero(b.numero, b.boletos)}. ${b.libres === 0 ? "¡Ya se llenó! Sortéala en Rifas." : `Quedan ${b.libres} de ${b.boletos}.`}`,
+        alerta: b.libres === 0,
+      };
+    case "llena":
+      return { texto: `La ${b.rifa} ya está llena: este cliente no entró. Sortéala en Rifas y abre la siguiente.`, alerta: true };
+    default:
+      return null;
+  }
 }
 
 export function aEditable(r: Rifa): RifaEditable {
-  const { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas } = r;
-  return { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas };
+  const { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas, automatica } = r;
+  return { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas, automatica };
 }
 
 export function boletosDe(datos: DatosRifas, rifaId: number): BoletoRifa[] {
@@ -35,7 +92,10 @@ export function validarRifa(r: RifaEditable, apartados: BoletoRifa[] = []): Prob
   const p: ProblemaDeCampo[] = [];
   if (r.nombre.trim().length < 2) p.push({ campo: "nombre", mensaje: "Ponle nombre a la rifa." });
   if (r.premio.trim().length < 2) p.push({ campo: "premio", mensaje: "Escribe cuál es el premio." });
-  if (!Number.isFinite(r.precioBoleto) || r.precioBoleto <= 0) p.push({ campo: "precioBoleto", mensaje: "El boleto debe costar más de $0." });
+  // en las automáticas el boleto viene con la compra: puede ser $0
+  if (!Number.isFinite(r.precioBoleto) || r.precioBoleto < 0 || (r.precioBoleto === 0 && !r.automatica)) {
+    p.push({ campo: "precioBoleto", mensaje: "El boleto debe costar más de $0." });
+  }
   if (!Number.isInteger(r.boletos) || r.boletos < 2 || r.boletos > MAX_BOLETOS) {
     p.push({ campo: "boletos", mensaje: `De 2 a ${MAX_BOLETOS} boletos.` });
   } else {
@@ -76,7 +136,7 @@ export function resumenRifa(r: Rifa, boletos: BoletoRifa[]): ResumenRifa {
     porCobrarMonto: (apartados - pagados) * r.precioBoleto,
     siSeVendenTodos: r.boletos * r.precioBoleto,
     ganancia: recaudado - r.costoPremio,
-    paraCubrirPremio: Math.ceil(r.costoPremio / r.precioBoleto),
+    paraCubrirPremio: r.precioBoleto > 0 ? Math.ceil(r.costoPremio / r.precioBoleto) : 0,
   };
 }
 
@@ -204,6 +264,11 @@ export class ServicioRifas {
 
   liberar(rifaId: number, numeros: number[]): Promise<void> {
     return this.repo.liberar(rifaId, numeros);
+  }
+
+  /** Después de registrar una venta: el cliente entra solo a la rifa automática abierta. */
+  boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
+    return this.repo.boletoPorVenta(pedidoId);
   }
 
   /** numero null = al azar entre los pagados. */
