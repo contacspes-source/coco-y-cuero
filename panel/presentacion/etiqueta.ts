@@ -147,28 +147,39 @@ export async function compartirEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta)
  */
 export function imprimirEnTienda(texto: TextoEtiqueta, t: TamanoEtiqueta, copias = 1): Promise<void> {
   const url = dibujarEtiqueta(texto, t, 3).toDataURL("image/png");
-  const marco = h("iframe", { title: "Etiqueta", "aria-hidden": "true", style: "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden" });
+  // Ojo con la CSP del panel (style-src sin 'unsafe-inline'): un <style> o un
+  // style="…" se ignoran en silencio. Todo el estilo va por CSSOM, que sí se permite.
+  const marco = h("iframe", { title: "Etiqueta", "aria-hidden": "true", tabindex: -1 });
+  Object.assign(marco.style, { position: "fixed", right: "0", bottom: "0", width: "1px", height: "1px", border: "0", opacity: "0", pointerEvents: "none" });
   document.body.append(marco);
+  const ventana = marco.contentWindow as (Window & typeof globalThis) | null;
   const doc = marco.contentDocument!;
-  const estilo = doc.createElement("style");
-  estilo.textContent =
-    `@page { size: ${t.largoMm}mm ${t.altoMm}mm; margin: 0; }` +
-    "html, body { margin: 0; padding: 0; background: #fff; }" +
-    `img { display: block; width: ${t.largoMm}mm; height: ${t.altoMm}mm; break-after: page; page-break-after: always; }` +
-    "img:last-child { break-after: auto; page-break-after: auto; }";
-  doc.head.append(estilo);
+  const reglas = [
+    `@page { size: ${t.largoMm}mm ${t.altoMm}mm; margin: 0; }`,
+    "html, body { margin: 0; padding: 0; background: #fff; }",
+    `img { display: block; width: ${t.largoMm}mm; height: ${t.altoMm}mm; break-after: page; page-break-after: always; }`,
+    "img:last-child { break-after: auto; page-break-after: auto; }",
+  ];
+  try {
+    const hoja = new ventana!.CSSStyleSheet();
+    reglas.forEach((r) => hoja.insertRule(r, hoja.cssRules.length));
+    doc.adoptedStyleSheets = [hoja];
+  } catch {
+    /* navegador viejo: abajo se pone al menos el tamaño de la imagen */
+  }
   doc.title = `Etiqueta ${texto.nombre}`;
   const imagenes = Array.from({ length: Math.max(1, Math.min(10, copias)) }, () => {
     const img = doc.createElement("img");
     img.src = url;
     img.alt = "";
+    Object.assign(img.style, { display: "block", width: `${t.largoMm}mm`, height: `${t.altoMm}mm` });
     doc.body.append(img);
     return img;
   });
+  Object.assign(doc.body.style, { margin: "0" });
   return Promise.all(imagenes.map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = () => r(null); })))).then(() => {
-    const ventana = marco.contentWindow!;
-    ventana.focus();
-    ventana.print();
+    ventana!.focus();
+    ventana!.print();
     // el marco se quita después: algunos navegadores imprimen en segundo plano
     setTimeout(() => marco.remove(), 60_000);
   });
