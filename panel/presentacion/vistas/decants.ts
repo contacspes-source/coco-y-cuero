@@ -844,9 +844,11 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
 function barraFrasco(f: FrascoDecant): HTMLElement {
   const nivel = nivelFrasco(f);
+  const lleno = h("span");
+  lleno.style.width = `${Math.round(nivel * 100)}%`; // CSSOM: la CSP no deja style="…"
   return h(
     "div",
     { clase: `decant-barra${nivel < 0.15 ? " poco" : ""}`, role: "meter", "aria-valuemin": "0", "aria-valuemax": String(f.mlInicial), "aria-valuenow": String(f.mlRestante), "aria-label": "ml que le quedan" },
-    h("span", { style: `width:${Math.round(nivel * 100)}%` }),
+    lleno,
   );
 }

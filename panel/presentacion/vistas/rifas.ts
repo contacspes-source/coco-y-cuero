@@ -150,14 +150,20 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     );
   }
 
+  /** La CSP no deja usar style="…": el ancho se pone por CSSOM. */
+  function ancho(el: HTMLElement, valor: string): HTMLElement {
+    el.style.width = valor;
+    return el;
+  }
+
   /** barra de avance: pagados (oscuro) + apartados sin pagar (claro) */
   function barra(pagados: number, apartados: number, total: number): HTMLElement {
     const pct = (n: number) => `${Math.min(100, (n / total) * 100).toFixed(1)}%`;
     return h(
       "div",
       { clase: "rifa-barra", role: "img", "aria-label": `${apartados} de ${total} apartados, ${pagados} pagados` },
-      h("span", { clase: "rifa-barra-pagado", style: `width:${pct(pagados)}` }),
-      h("span", { clase: "rifa-barra-apartado", style: `width:${pct(apartados - pagados)}` }),
+      ancho(h("span", { clase: "rifa-barra-pagado" }), pct(pagados)),
+      ancho(h("span", { clase: "rifa-barra-apartado" }), pct(apartados - pagados)),
     );
   }
 
