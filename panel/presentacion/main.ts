@@ -19,6 +19,7 @@ import { vistaDeudores } from "./vistas/deudores";
 import { vistaReportes } from "./vistas/reportes";
 import { vistaCompras } from "./vistas/compras";
 import { vistaDecants } from "./vistas/decants";
+import { vistaRifas } from "./vistas/rifas";
 
 const raiz = document.getElementById("app")!;
 
@@ -90,6 +91,7 @@ function pintarMarco() {
         enlace("#/pedidos", "Pedidos", "pedidos"),
         enlace("#/decants", "Decants", "decants"),
         enlace("#/deudores", "Me deben", "deudores"),
+        enlace("#/rifas", "Rifas", "rifas"),
         enlace("#/clientes", "Clientes", "clientes"),
         h("p", { clase: "nav-grupo" }, "Negocio"),
         enlace("#/", "Catálogo", "catalogo"),
@@ -141,7 +143,7 @@ function enrutar(forzar = false) {
 
   document.querySelectorAll<HTMLElement>(".navegacion a").forEach((a) => {
     const r = a.dataset.ruta!;
-    const seccion = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants)/.exec(ruta)?.[0] ?? "#/";
+    const seccion = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas)/.exec(ruta)?.[0] ?? "#/";
     a.classList.toggle("activo", r === seccion);
   });
 
@@ -188,6 +190,9 @@ function pintarRuta(ruta: string) {
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
     titulo = "Decants";
+  } else if (ruta === "#/rifas") {
+    vista = vistaRifas(sesionVencida);
+    titulo = "Rifas";
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
     titulo = "Me deben";

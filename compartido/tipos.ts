@@ -393,3 +393,43 @@ export interface NuevaVentaDecant {
   /** guardar este precio para el perfume y tamaño */
   recordarPrecio: boolean;
 }
+
+// ------------------------------------------------------------- rifas
+export type EstadoRifa = "abierta" | "sorteada";
+
+export interface Rifa {
+  id: number;
+  nombre: string;
+  premio: string;
+  /** perfume del catálogo que se rifa (opcional) */
+  presentacionId: number | null;
+  costoPremio: number;
+  precioBoleto: number;
+  /** boletos del 1 al N */
+  boletos: number;
+  /** "AAAA-MM-DD" o null */
+  fechaSorteo: string | null;
+  notas: string | null;
+  estado: EstadoRifa;
+  ganador: number | null;
+  sorteadaEn: string | null;
+  creadaEn: string;
+}
+
+/** id null = nueva. */
+export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn"> & { id: number | null };
+
+export interface BoletoRifa {
+  rifaId: number;
+  numero: number;
+  nombre: string;
+  telefono: string | null;
+  pagado: boolean;
+  apartadoEn: string;
+  pagadoEn: string | null;
+}
+
+export interface DatosRifas {
+  rifas: Rifa[];
+  boletos: BoletoRifa[];
+}

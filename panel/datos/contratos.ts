@@ -14,6 +14,8 @@ import type {
   NuevoGasto,
   ResumenGastos,
   DatosDecants,
+  DatosRifas,
+  RifaEditable,
   FormaPago,
   ClienteAdmin,
   ClienteEditable,
@@ -117,6 +119,22 @@ export interface RepositorioDecants {
   venderDecant(v: NuevaVentaDecant): Promise<number>;
   /** Borra una venta de decant (con pagos y costo) y regresa los ml al frasco. */
   borrarVenta(pedidoId: number): Promise<void>;
+}
+
+export interface RepositorioRifas {
+  /** Todas las rifas (la más nueva primero) con sus boletos apartados. Solo admin. */
+  cargar(): Promise<DatosRifas>;
+  /** Crea o edita (solo si sigue abierta). Devuelve su id. */
+  guardar(rifa: RifaEditable): Promise<number>;
+  /** Para siempre, con sus boletos. */
+  borrar(rifaId: number): Promise<void>;
+  /** Aparta números libres a nombre de alguien. Todos o ninguno. */
+  apartar(rifaId: number, numeros: number[], nombre: string, telefono: string | null, pagado: boolean): Promise<void>;
+  cambiarPagado(rifaId: number, numeros: number[], pagado: boolean): Promise<void>;
+  /** Los deja libres otra vez. */
+  liberar(rifaId: number, numeros: number[]): Promise<void>;
+  /** numero null = al azar entre los pagados. Devuelve el ganador y cierra la rifa. */
+  sortear(rifaId: number, numero: number | null): Promise<number>;
 }
 
 /** Bitmap de 1 bit: 1 = punto negro. `filas` × `ancho` pixeles, renglón por renglón. */
