@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../compartido/tipos";
 import type { RepositorioRifas } from "../panel/datos/contratos";
-import { aBoleto, aRifa } from "../panel/datos/repositorio-rifas";
+import { aBoleto, aBoletoDeVenta, aRifa } from "../panel/datos/repositorio-rifas";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
   ServicioRifas,
@@ -13,7 +13,13 @@ import {
   mensajeGanador,
   numerosLibres,
   resumenRifa,
+  nombreSiguiente,
+  problemasPorRifa,
+  rifaAutomaticaAbierta,
+  rifaAutomaticaNueva,
   rifaNueva,
+  rifaSiguiente,
+  textoBoletoDeVenta,
   textoDisponibles,
   validarApartado,
   validarRifa,
@@ -33,6 +39,7 @@ const rifa = (parcial: Partial<Rifa> = {}): Rifa => ({
   ganador: null,
   sorteadaEn: null,
   creadaEn: "2026-12-01T06:00:00Z",
+  automatica: null,
   ...parcial,
 });
 
@@ -44,6 +51,7 @@ const boleto = (numero: number, parcial: Partial<BoletoRifa> = {}): BoletoRifa =
   pagado: false,
   apartadoEn: "2026-12-01T06:00:00Z",
   pagadoEn: null,
+  pedidoId: null,
   ...parcial,
 });
 
@@ -67,6 +75,10 @@ class RepoFalso implements RepositorioRifas {
   }
   async liberar(...args: unknown[]) {
     this.llamadas.push({ metodo: "liberar", args });
+  }
+  async boletoPorVenta(pedidoId: number) {
+    this.llamadas.push({ metodo: "boletoPorVenta", args: [pedidoId] });
+    return null;
   }
   async sortear(id: number, numero: number | null) {
     this.llamadas.push({ metodo: "sortear", args: [id, numero] });
@@ -226,5 +238,59 @@ describe("lectura de la base", () => {
       pagado: true,
       telefono: null,
     });
+  });
+});
+
+describe("rifas automáticas (cada venta da un boleto)", () => {
+  test("nueva: 50 boletos gratis con la compra; el boleto en $0 solo se permite aquí", () => {
+    const r = rifaAutomaticaNueva("decant");
+    expect(r).toMatchObject({ nombre: "Rifa de decants", boletos: 50, precioBoleto: 0, automatica: "decant" });
+    expect(validarRifa({ ...r, premio: "Decant 10 ml" })).toEqual([]);
+    expect(validarRifa({ ...r, premio: "Decant 10 ml", automatica: null }).map((p) => p.campo)).toEqual(["precioBoleto"]);
+    expect(resumenRifa(rifa({ precioBoleto: 0, automatica: "decant" }), []).paraCubrirPremio).toBe(0);
+  });
+
+  test("encuentra la abierta de cada tipo", () => {
+    const d = {
+      rifas: [rifa({ id: 1, automatica: "decant", estado: "sorteada", ganador: 1 }), rifa({ id: 2, automatica: "decant" }), rifa({ id: 3 })],
+      boletos: [],
+    };
+    expect(rifaAutomaticaAbierta(d, "decant")?.id).toBe(2);
+    expect(rifaAutomaticaAbierta(d, "frasco")).toBeNull();
+  });
+
+  test("la siguiente igual con el número que sigue", () => {
+    expect(nombreSiguiente("Rifa de decants")).toBe("Rifa de decants #2");
+    expect(nombreSiguiente("Rifa de decants #9")).toBe("Rifa de decants #10");
+    expect(rifaSiguiente(rifa({ automatica: "frasco", estado: "sorteada", ganador: 3 }))).toMatchObject({
+      id: null, nombre: "Rifa navideña #2", boletos: 20, automatica: "frasco", fechaSorteo: null,
+    });
+  });
+
+  test("lo que se avisa al registrar la venta", () => {
+    const b = aBoletoDeVenta({ motivo: "boleto", rifa_id: 4, rifa: "Rifa de decants", premio: "Decant", numero: 7, boletos: 50, libres: 43 });
+    expect(textoBoletoDeVenta(b)).toEqual({ texto: "🎟️ Entró a la Rifa de decants con el boleto 07. Quedan 43 de 50.", alerta: false });
+    expect(textoBoletoDeVenta({ ...b, libres: 0 } as typeof b)?.alerta).toBe(true);
+    expect(textoBoletoDeVenta(aBoletoDeVenta({ motivo: "llena", rifa_id: 4, rifa: "Rifa de decants" }))?.texto).toContain("ya está llena");
+    expect(textoBoletoDeVenta(aBoletoDeVenta({ motivo: "mostrador" }))).toBeNull();
+    expect(textoBoletoDeVenta(aBoletoDeVenta({ motivo: "sin_rifa", tipo: "frasco" }))).toBeNull();
+    expect(textoBoletoDeVenta(null)).toBeNull();
+  });
+
+  test("lee de la base el tipo y la venta del boleto", () => {
+    expect(aRifa({ id: 1, nombre: "R", premio: "P", boletos: 50, estado: "abierta", creada_en: "x", automatica: "frasco" }).automatica).toBe("frasco");
+    expect(aRifa({ id: 1, nombre: "R", premio: "P", boletos: 50, estado: "abierta", creada_en: "x" }).automatica).toBeNull();
+    expect(aBoleto({ rifa_id: 1, numero: 2, nombre: "A", pagado: true, apartado_en: "x", pedido_id: 88 }).pedidoId).toBe(88);
+  });
+});
+
+describe("venta con rifa automática abierta", () => {
+  const abierta = rifa({ nombre: "Rifa de decants", automatica: "decant", precioBoleto: 0 });
+  test("pide los datos del cliente y el WhatsApp del nuevo", () => {
+    expect(problemasPorRifa(null, { tipo: "mostrador", id: 1 })).toEqual([]);
+    expect(problemasPorRifa(abierta, { tipo: "mostrador", id: 1 })[0]).toMatchObject({ campo: "cliente" });
+    expect(problemasPorRifa(abierta, { tipo: "nuevo", nombre: "Ana", telefono: "" })[0]).toMatchObject({ campo: "cliente-telefono" });
+    expect(problemasPorRifa(abierta, { tipo: "nuevo", nombre: "Ana", telefono: "33 1234 5678" })).toEqual([]);
+    expect(problemasPorRifa(abierta, { tipo: "existente", id: 4 })).toEqual([]);
   });
 });

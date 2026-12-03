@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 174 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 181 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1122,6 +1122,65 @@ begin
   insert into _p values (175,'ganar con un boleto sin pagar','bloqueado',r175);
   insert into _p values (176,'el sorteo al azar escoge un pagado','3',g::text);
   insert into _p values (177,'tras el sorteo no se mueven boletos ni la rifa','0 bloqueado', n || ' ' || r);
+end $$;
+
+-- ------------------------------------------------------------- 026 rifas automáticas
+do $$
+declare pres bigint; beto bigint; most bigint; rf bigint; vd1 bigint; vd2 bigint; vd3 bigint; vf bigint; vm bigint;
+        r text; j jsonb; r178 text; r179 text; r180 text; r181 text; r182 text; r183 text; r184 text;
+begin
+  select pr.id into pres from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id limit 1;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  insert into public.cliente (nombre) values ('Venta de mostrador') returning id into most;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (beto, pres, 'entregado', 60, 5) returning id into vd1;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (beto, pres, 'entregado', 60, 5) returning id into vd2;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (beto, pres, 'entregado', 60, 5) returning id into vd3;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pres, 'entregado', 1000) returning id into vf;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (most, pres, 'entregado', 60, 5) returning id into vm;
+
+  -- un cliente no se da boletos
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.boleto_por_venta(vd1); r := 'DIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  r178 := r;
+
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  -- rifa de decants de 2 boletos, gratis con la compra; no se puede otra abierta
+  rf := public.guardar_rifa(null, 'Rifa decants', 'Decant 10 ml', null, 0, 0, 2, null, null, 'decant');
+  begin perform public.guardar_rifa(null, 'Otra decants', 'Decant', null, 0, 0, 50, null, null, 'decant'); r := 'CREO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  r179 := r;
+  -- una rifa normal sigue sin poder costar $0
+  begin perform public.guardar_rifa(null, 'Rifa normal', 'Perfume', null, 0, 0, 10); r := 'CREO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  r180 := r;
+
+  -- la venta de decant da el 1, ya pagado; pedirlo otra vez no da otro
+  j := public.boleto_por_venta(vd1);
+  r181 := (j->>'motivo') || ' ' || (j->>'numero') || ' ' || (j->>'libres');
+  j := public.boleto_por_venta(vd1);
+  r181 := r181 || ' ' || (j->>'motivo') || ' ' || (j->>'numero');
+  -- botella sin rifa de botellas; mostrador no entra
+  r182 := (public.boleto_por_venta(vf))->>'motivo';
+  r183 := (public.boleto_por_venta(vm))->>'motivo';
+  -- llena
+  j := public.boleto_por_venta(vd2);
+  r184 := (j->>'numero') || ' ' || ((public.boleto_por_venta(vd3))->>'motivo');
+  reset role;
+
+  insert into _p values (178,'cliente pide boleto por venta','bloqueado',r178);
+  insert into _p values (179,'dos rifas automáticas de decants abiertas','bloqueado',r179);
+  insert into _p values (180,'rifa normal con boleto de $0','bloqueado',r180);
+  insert into _p values (181,'venta de decant da un boleto pagado, una vez','boleto 1 1 ya_tenia 1',
+    r181 || (select case when count(*) = 1 and bool_and(pagado) and bool_and(nombre = (select nombre from public.cliente where id = beto)) then '' else ' MAL' end
+               from public.rifa_boleto where pedido_id = vd1));
+  insert into _p values (182,'botella sin rifa de botellas','sin_rifa',r182);
+  insert into _p values (183,'venta de mostrador no entra','mostrador',r183);
+  insert into _p values (184,'rifa llena ya no da boletos','2 llena',r184);
 end $$;
 
 select n, prueba, esperado, obtenido,

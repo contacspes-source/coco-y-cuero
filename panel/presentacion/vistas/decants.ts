@@ -41,6 +41,9 @@ import { estado, recargar, recargarDecants, recargarVentas, servicios } from "..
 import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
 import { seccionEtiquetasLote } from "./etiquetas-lote";
+import { avisoRifa, cargarRifaAbierta, darBoletoDeVenta } from "../rifa-en-venta";
+import { problemasPorRifa } from "../../negocio/rifas";
+import type { Rifa } from "../../../compartido/tipos";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
@@ -295,6 +298,17 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       h("span", null, h("strong", null, "Sin datos del cliente"), h("span", { clase: "ac-detalle" }, "Venta de mostrador: queda pagada.")),
       h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cliente = { tipo: "existente", id: null }; pintarCliente(); setTimeout(() => buscaCliente.enfocar(), 0); } } }, "Poner nombre"),
     );
+    const botonSinDatos = h("button", { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => { cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null }; buscaCliente.elegir(null); pintarCliente(); } } }, "Sin datos");
+    // rifa automática de decants: si hay una abierta, se piden los datos del cliente
+    let rifaAbierta: Rifa | null = null;
+    const cajaRifa = h("div");
+    void cargarRifaAbierta("decant").then((a) => {
+      rifaAbierta = a?.rifa ?? null;
+      if (!a) return;
+      vaciar(cajaRifa, avisoRifa(a));
+      if (cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
+      pintarCliente();
+    });
     const cajaBusca = h(
       "div",
       { clase: "campo", dataset: { campo: "cliente" } },
@@ -302,7 +316,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
         "div",
         { clase: "venta-busca-cliente" },
         buscaCliente.elemento,
-        h("button", { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => { cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null }; buscaCliente.elegir(null); pintarCliente(); } } }, "Sin datos"),
+        botonSinDatos,
       ),
       h("p", { clase: "campo-error", role: "alert" }),
     );
@@ -321,6 +335,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     nombreNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.nombre = nombreNuevo.value; });
     telNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.telefono = telNuevo.value; });
     function pintarCliente() {
+      botonSinDatos.hidden = rifaAbierta !== null;
       cajaMostrador.hidden = cliente.tipo !== "mostrador";
       cajaBusca.hidden = cliente.tipo !== "existente";
       cajaNuevo.hidden = cliente.tipo !== "nuevo";
@@ -402,7 +417,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
             const d = datos();
             const elegido = presentacion;
             // primero se revisa, luego se confirma: nada se guarda sin tu "sí"
-            const problemas = validarVentaDecant(d, frasco(), cliente);
+            const problemas = [...validarVentaDecant(d, frasco(), cliente), ...problemasPorRifa(rifaAbierta, cliente)];
             if (problemas.length) {
               marcarErrores(form, problemas);
               return;
@@ -424,6 +439,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
               ultimo = elegido;
               await refrescarTodo().catch(() => {});
               pintarExito(r.pedidoId, elegido!, d.ml, precioFinalDecant(d));
+              void darBoletoDeVenta(r.pedidoId, contenedor.querySelector(".decant-exito h2"));
             } catch (err) {
               if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
               else {
@@ -451,6 +467,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       filaRecordar,
       ganancia,
       h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "3"), "¿Quién y cómo pagó?"),
+      cajaRifa,
       cajaMostrador,
       cajaBusca,
       cajaNuevo,

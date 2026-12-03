@@ -9,7 +9,7 @@
  *     Sorteo      → al azar entre los pagados, o el número que salió por fuera
  *     Datos       → editar o borrar la rifa
  */
-import type { BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../../../compartido/tipos";
+import type { BoletoRifa, DatosRifas, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -25,6 +25,8 @@ import {
   rifaNueva,
   textoDisponibles,
   validarRifa,
+  NOMBRE_TIPO_AUTOMATICA,
+  rifaSiguiente,
 } from "../../negocio/rifas";
 import { enlaceWhatsApp } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
@@ -112,6 +114,10 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     );
   }
 
+  /** "boleto $50" o "1 boleto por cada decant vendido" */
+  const comoEntran = (r: Pick<Rifa, "automatica" | "precioBoleto">) =>
+    r.automatica ? `1 boleto por ${NOMBRE_TIPO_AUTOMATICA[r.automatica].cada}` : `boleto ${fmtPesos(r.precioBoleto)}`;
+
   function fotoPremio(r: Pick<Rifa, "presentacionId">, clase = "mini"): HTMLElement | null {
     if (r.presentacionId === null) return null;
     const p = estado.perfumes.find((x) => x.presentaciones.some((pr) => pr.id === r.presentacionId));
@@ -137,7 +143,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
           { clase: "renglon-detalle" },
           r.estado === "sorteada" && r.ganador !== null
             ? `Ganó el ${fmtNumero(r.ganador, r.boletos)}${ganador ? ` · ${ganador.nombre}` : ""}`
-            : `${r.premio} · boleto ${fmtPesos(r.precioBoleto)}`,
+            : `${r.premio} · ${comoEntran(r)}`,
         ),
         barra(s.pagados, s.apartados, r.boletos),
       ),
@@ -145,7 +151,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
         "div",
         { clase: "rifa-tarjeta-cifras" },
         h("strong", null, `${s.apartados}/${r.boletos}`),
-        h("span", null, `${fmtPesos(s.recaudado)} cobrado`),
+        h("span", null, r.automatica ? `automática · ${NOMBRE_TIPO_AUTOMATICA[r.automatica].plural}` : `${fmtPesos(s.recaudado)} cobrado`),
       ),
     );
   }
@@ -178,11 +184,28 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     const notas = h("textarea", { rows: 2, maxlength: 500, placeholder: "Bases, cómo se transmite el sorteo, etc." });
     notas.value = base.notas ?? "";
     let presentacionId = base.presentacionId;
+    const tipo = h(
+      "select",
+      null,
+      h("option", { value: "" }, "Se venden boletos"),
+      h("option", { value: "decant" }, "Automática: cada decant vendido"),
+      h("option", { value: "frasco" }, "Automática: cada botella vendida"),
+    );
+    tipo.value = base.automatica ?? "";
+    const automatica = (): TipoRifaAutomatica | null => (tipo.value === "decant" || tipo.value === "frasco" ? tipo.value : null);
 
     const calculo = h("p", { clase: "rifa-calculo" });
     const actualizar = () => {
       const p = leer(precio.value);
       const n = leer(boletos.value);
+      const a = automatica();
+      campoPrecio.hidden = a !== null;
+      if (a) {
+        calculo.textContent = n > 0
+          ? `Cada cliente que compre ${a === "decant" ? "un decant" : "una botella"} (con nombre) entra solo con el siguiente número. Se llena con ${n} ventas y la sorteas.`
+          : "";
+        return;
+      }
       const c = leer(costo.value) || 0;
       if (!(p > 0) || !(n > 0)) {
         calculo.textContent = "";
@@ -194,6 +217,15 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
         : `Si vendes los ${n}: ${fmtPesos(todos)}.`;
     };
     [precio, boletos, costo].forEach((x) => x.addEventListener("input", actualizar));
+    const campoPrecio = campo("Precio del boleto", precio, { nombre: "precioBoleto", obligatorio: true });
+    tipo.addEventListener("change", () => {
+      const a = automatica();
+      // nombre y boletos de una vez, si no los habías tocado
+      if (a && (!nombre.value.trim() || /^Rifa de (decants|botellas)$/.test(nombre.value.trim()))) nombre.value = `Rifa de ${NOMBRE_TIPO_AUTOMATICA[a].plural}`;
+      if (a && base.id === null && boletos.value === "100") boletos.value = "50";
+      if (!a && !(leer(precio.value) > 0)) precio.value = "50";
+      actualizar();
+    });
     actualizar();
 
     const elegido = h("div", { clase: "rifa-premio-elegido" });
@@ -236,13 +268,14 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     const form = h(
       "form",
       { clase: "panel rifa-form", novalidate: true },
+      campo("¿Cómo entran los clientes?", tipo, { nombre: "automatica", ayuda: "Automática: al registrar la venta te pide los datos del cliente y le da su boleto solo." }),
       campo("Perfume del catálogo", buscador.elemento, { ayuda: "Si el premio es un perfume tuyo, elígelo: se llenan el premio y su costo." }),
       elegido,
       h("div", { clase: "campos-2" }, campo("Nombre de la rifa", nombre, { nombre: "nombre", obligatorio: true }), campo("Premio", premio, { nombre: "premio", obligatorio: true })),
       h(
         "div",
         { clase: "campos-3" },
-        campo("Precio del boleto", precio, { nombre: "precioBoleto", obligatorio: true }),
+        campoPrecio,
         campo("¿Cuántos boletos?", boletos, { nombre: "boletos", obligatorio: true, ayuda: "Del 1 al número que pongas." }),
         campo("Te cuesta el premio", costo, { nombre: "costoPremio" }),
       ),
@@ -258,10 +291,11 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
         premio: premio.value,
         presentacionId,
         costoPremio: costo.value.trim() === "" ? 0 : leer(costo.value),
-        precioBoleto: leer(precio.value),
+        precioBoleto: automatica() ? 0 : leer(precio.value),
         boletos: leer(boletos.value),
         fechaSorteo: fecha.value || null,
         notas: notas.value,
+        automatica: automatica(),
       };
       const problemas = validarRifa(r, apartados);
       marcarErrores(form, problemas);
@@ -340,7 +374,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
           "div",
           null,
           h("h1", null, r.nombre),
-          h("p", { clase: "vista-sub" }, [r.premio, `boleto ${fmtPesos(r.precioBoleto)}`, r.estado === "sorteada" ? "ya sorteada" : fecha ? `sorteo el ${fecha}` : null].filter(Boolean).join(" · ")),
+          h("p", { clase: "vista-sub" }, [r.premio, comoEntran(r), r.estado === "sorteada" ? "ya sorteada" : fecha ? `sorteo el ${fecha}` : null].filter(Boolean).join(" · ")),
         ),
       ),
       pestanas,
@@ -352,6 +386,16 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     const s = resumenRifa(r, b);
     const tarjeta = (titulo: string, valor: string, nota: string, alerta = false) =>
       h("div", { clase: `tarjeta-resumen${alerta ? " alerta" : ""}` }, h("p", { clase: "tarjeta-titulo" }, titulo), h("p", { clase: "tarjeta-valor" }, valor), h("p", { clase: "tarjeta-nota" }, nota));
+    if (r.automatica) {
+      const tipo = NOMBRE_TIPO_AUTOMATICA[r.automatica];
+      return h(
+        "div",
+        { clase: "tarjetas-resumen rifa-kpis" },
+        tarjeta("Boletos dados", `${s.apartados}/${r.boletos}`, `por ${tipo.plural} vendidos`),
+        tarjeta("Faltan", String(s.libres), s.libres ? `ventas para llenarla` : "¡ya se llenó! sortéala", s.libres === 0),
+        tarjeta("Te cuesta el premio", fmtPesos(r.costoPremio), r.premio),
+      );
+    }
     return h(
       "div",
       { clase: "tarjetas-resumen rifa-kpis" },
@@ -666,6 +710,25 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
   }
 
   // ---------------------------------------------------------- sorteo
+  /** Ya sorteada: abre otra igual (mismo premio, boletos y tipo) para seguir. */
+  function botonSiguiente(r: Rifa): HTMLElement | null {
+    if (r.automatica && datos.rifas.some((x) => x.automatica === r.automatica && x.estado === "abierta")) return null;
+    const boton: HTMLButtonElement = h("button", { type: "button", clase: "boton boton-fantasma rifa-siguiente" }, "Abrir la siguiente igual");
+    boton.addEventListener("click", () =>
+      void conBotonOcupado(boton, "Abriendo…", async () => {
+        try {
+          const id = await servicios.rifas.guardar(rifaSiguiente(r));
+          avisar(r.automatica ? `Lista: las próximas ventas de ${NOMBRE_TIPO_AUTOMATICA[r.automatica].plural} entran a la nueva rifa.` : "Rifa creada.", "exito");
+          await cargar();
+          abrir(id);
+        } catch (e) {
+          fallo(e);
+        }
+      }),
+    );
+    return boton;
+  }
+
   function seccionSorteo(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const pagados = b.filter((x) => x.pagado);
     const sinPagar = b.length - pagados.length;
@@ -681,6 +744,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
         h("p", { clase: "rifa-ganador-nombre" }, g?.nombre ?? "—"),
         h("p", { clase: "renglon-detalle" }, [g?.telefono ?? "sin WhatsApp", r.premio].join(" · ")),
         wa ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Avisarle que ganó") : null,
+        botonSiguiente(r),
       );
     }
 

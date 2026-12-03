@@ -414,7 +414,17 @@ export interface Rifa {
   ganador: number | null;
   sorteadaEn: string | null;
   creadaEn: string;
+  /** "decant" / "frasco": cada venta de ese tipo le da un boleto al cliente. null = boletos que se venden. */
+  automatica: TipoRifaAutomatica | null;
 }
+
+export type TipoRifaAutomatica = "decant" | "frasco";
+
+/** Qué pasó al pedir el boleto de una venta. */
+export type BoletoDeVenta =
+  | { motivo: "boleto" | "ya_tenia"; rifaId: number; rifa: string; premio: string; numero: number; boletos: number; libres: number }
+  | { motivo: "llena"; rifaId: number; rifa: string }
+  | { motivo: "sin_rifa" | "mostrador" | "cancelada" };
 
 /** id null = nueva. */
 export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn"> & { id: number | null };
@@ -427,6 +437,8 @@ export interface BoletoRifa {
   pagado: boolean;
   apartadoEn: string;
   pagadoEn: string | null;
+  /** la venta que le dio este boleto (rifas automáticas) */
+  pedidoId: number | null;
 }
 
 export interface DatosRifas {

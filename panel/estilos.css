@@ -1273,3 +1273,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .etiqueta-subtitulo { margin: 18px 0 8px; font-size: 15px; }
 .etiqueta-sugeridos > .boton { margin-top: 10px; }
 .etiquetas-lote .etiqueta-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+/* ---------------------------------------------------------- rifas automáticas en la venta */
+.rifa-aviso { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--crema, #f6efe6); border: 1px solid var(--linea); font-size: 14px; line-height: 1.45; }
+.rifa-aviso.alerta { background: var(--bajo-fondo); border-color: transparent; color: var(--bajo); }
+.decant-exito .rifa-aviso { margin-top: 8px; }
+.rifa-siguiente { margin-top: 10px; }

@@ -1,4 +1,4 @@
-import type { BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
 import type { RepositorioRifas } from "./contratos";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
@@ -36,6 +36,7 @@ export function aRifa(x: Record<string, unknown>): Rifa {
     ganador: x.ganador === null || x.ganador === undefined ? null : num(x.ganador),
     sorteadaEn: texto(x.sorteada_en),
     creadaEn: String(x.creada_en),
+    automatica: x.automatica === "decant" || x.automatica === "frasco" ? x.automatica : null,
   };
 }
 
@@ -48,7 +49,23 @@ export function aBoleto(x: Record<string, unknown>): BoletoRifa {
     pagado: x.pagado === true,
     apartadoEn: String(x.apartado_en),
     pagadoEn: texto(x.pagado_en),
+    pedidoId: x.pedido_id === null || x.pedido_id === undefined ? null : num(x.pedido_id),
   };
+}
+
+export function aBoletoDeVenta(x: Record<string, unknown>): BoletoDeVenta {
+  switch (x.motivo) {
+    case "boleto":
+    case "ya_tenia":
+      return { motivo: x.motivo, rifaId: num(x.rifa_id), rifa: String(x.rifa), premio: String(x.premio), numero: num(x.numero), boletos: num(x.boletos), libres: num(x.libres) };
+    case "llena":
+      return { motivo: "llena", rifaId: num(x.rifa_id), rifa: String(x.rifa) };
+    case "mostrador":
+    case "cancelada":
+      return { motivo: x.motivo };
+    default:
+      return { motivo: "sin_rifa" };
+  }
 }
 
 export class RepositorioRifasSupabase implements RepositorioRifas {
@@ -77,6 +94,8 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
           p_boletos: rifa.boletos,
           p_fecha_sorteo: rifa.fechaSorteo,
           p_notas: rifa.notas,
+          // solo si es automática: así sigue sirviendo sin la migración 026
+          ...(rifa.automatica ? { p_automatica: rifa.automatica } : {}),
         }),
       ),
     );
@@ -106,6 +125,13 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
   async liberar(rifaId: number, numeros: number[]): Promise<void> {
     const filas = revisar(await supabase().from("rifa_boleto").delete().eq("rifa_id", rifaId).in("numero", numeros).select("numero")) as unknown[];
     if (filas.length === 0) throw new ErrorDeDatos("regla", "Esa rifa ya se sorteó; ya no se pueden mover sus boletos.");
+  }
+
+  async boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
+    const r = await supabase().rpc("boleto_por_venta", { p_pedido_id: pedidoId });
+    // sin la 026 no hay rifas automáticas: la venta sigue igual
+    if (r.error && ["PGRST202", "PGRST205", "42883"].includes((r.error as { code?: string }).code ?? "")) return null;
+    return aBoletoDeVenta(revisar(r) as Record<string, unknown>);
   }
 
   async sortear(rifaId: number, numero: number | null): Promise<number> {
