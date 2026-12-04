@@ -7,11 +7,11 @@ import { LARGO_DESCRIPCION } from "../../negocio/validacion";
 import { estado, recargar, servicios } from "../estado";
 import { ErrorDeFoto, aceptarArrastre, prepararFoto } from "../foto";
 import { avisar, campo, conBotonOcupado, fmtPesos, h, marcarErrores, selector, urlDeFoto, vaciar } from "../ui";
+import { botonCancelar, enlaceVolver, volver } from "../navegacion";
 import { chipMargen } from "./catalogo";
 
 export function vistaFormulario(
   idTexto: string,
-  navegar: (ruta: string) => void,
   alSesionVencida: () => void,
 ): HTMLElement {
   const catalogos = estado.catalogos!;
@@ -22,7 +22,7 @@ export function vistaFormulario(
     return h(
       "section",
       { clase: "vista" },
-      h("div", { clase: "vacio" }, h("p", null, "Ese perfume no existe o fue borrado."), h("a", { clase: "boton boton-fantasma", href: "#/" }, "Volver al catálogo")),
+      h("div", { clase: "vacio" }, h("p", null, "Ese perfume no existe o fue borrado."), enlaceVolver("#/", "boton boton-fantasma")),
     );
   }
 
@@ -308,9 +308,10 @@ export function vistaFormulario(
       });
       estado.sucio = false;
       avisar(esNuevo ? `${actual.nombre} quedó dado de alta.` : `${actual.nombre}: cambios guardados.`, "exito");
-      // regresa a la lista, al mismo lugar, con el perfume resaltado
+      // regresa a donde venías (catálogo, inventario, pedido…), al mismo
+      // lugar; en el catálogo el perfume queda resaltado
       estado.resaltar = id;
-      navegar("#/");
+      volver("#/");
     } catch (err) {
       if (err instanceof ErrorDeValidacion) {
         marcarErrores(formulario, err.problemas);
@@ -331,7 +332,7 @@ export function vistaFormulario(
       h(
         "div",
         null,
-        h("a", { clase: "volver", href: "#/" }, "← Catálogo"),
+        enlaceVolver("#/"),
         h("h1", null, esNuevo ? "Nuevo perfume" : `${original.marca} ${original.nombre}`),
       ),
     ),
@@ -415,7 +416,7 @@ export function vistaFormulario(
       "div",
       { clase: "barra-guardar" },
       estadoGuardado,
-      h("a", { clase: "boton boton-fantasma", href: "#/" }, "Cancelar"),
+      botonCancelar("#/"),
       botonGuardar,
     ),
   );

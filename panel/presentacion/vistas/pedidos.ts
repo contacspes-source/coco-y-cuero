@@ -23,6 +23,7 @@ import {
 } from "../../negocio/ventas";
 import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
+import { enlaceVolver } from "../navegacion";
 import { preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta, nombreEnEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
@@ -391,7 +392,7 @@ function panelPagos(p: PedidoAdmin, alCambiar: () => Promise<void>, alSesionVenc
 export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVencida: () => void): HTMLElement {
   const p = estado.pedidos.find((x) => x.id === id);
   if (!p) {
-    return h("section", { clase: "vista" }, h("div", { clase: "vacio" }, h("p", null, "Ese pedido no existe."), h("a", { clase: "boton boton-fantasma", href: "#/pedidos" }, "Volver a pedidos")));
+    return h("section", { clase: "vista" }, h("div", { clase: "vacio" }, h("p", null, "Ese pedido no existe."), enlaceVolver("#/pedidos", "boton boton-fantasma")));
   }
   const cerrado = !esActivo(p.estado);
   const num = (v: string) => (v.trim() === "" ? Number.NaN : Number(v));
@@ -561,7 +562,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
       h(
         "div",
         null,
-        h("a", { clase: "volver", href: "#/pedidos" }, "← Pedidos"),
+        enlaceVolver("#/pedidos"),
         h("h1", null, `Pedido #${p.id}`),
         h("p", { clase: "vista-sub" }, chipEstado(p.estado), ` ${ESTADOS[p.estado].ayuda}`),
       ),

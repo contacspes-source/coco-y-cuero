@@ -915,19 +915,20 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
   .barra-lateral { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 8px; backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(248, 241, 232, 0.98); }
   .navegacion {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; order: 0;
-    display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0;
+    /* una sola fila para las 10 secciones (con 9 columnas, Reportes bajaba a otra fila y tapaba Guardar/Cancelar) */
+    display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0;
     width: auto; margin: 0; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: rgba(255, 253, 250, 0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--linea); box-shadow: 0 -6px 24px rgba(60, 40, 20, 0.06); overflow: visible;
   }
   .navegacion a { flex-direction: column; gap: 3px; min-height: 0; padding: 4px 0 2px; border-radius: 12px; font-size: 10px; letter-spacing: -0.01em !important; font-weight: 500; letter-spacing: 0.01em; color: var(--tinta-tenue); background: none; }
   .navegacion a:hover { background: none; }
-  .nav-icono { display: inline-flex; width: 40px; height: 30px; border-radius: 999px; transition: background 0.15s; color: inherit; }
+  .nav-icono { display: inline-flex; width: 36px; height: 30px; border-radius: 999px; transition: background 0.15s; color: inherit; }
   .nav-icono svg { width: 22px; height: 22px; }
   .navegacion a.activo { background: none; color: var(--cuero); }
   .navegacion a.activo .nav-icono { background: var(--arena); color: var(--cuero); }
   .navegacion a.activo .nav-icono svg { stroke-width: 2; }
-  .nav-texto { white-space: nowrap; }
+  .nav-texto { white-space: nowrap; font-size: 9.5px; letter-spacing: -0.03em; }
   .contenido { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
   .barra-guardar { bottom: calc(62px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(60, 40, 20, 0.06); }
   .avisos { bottom: calc(80px + env(safe-area-inset-bottom)); }

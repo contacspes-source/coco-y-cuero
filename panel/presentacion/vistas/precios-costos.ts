@@ -25,11 +25,13 @@ import { chipMargen, miniatura } from "./catalogo";
 
 const POR_PAGINA = 40;
 
+// búsqueda, filtro y "ver más" se recuerdan al abrir un perfume y regresar
+let texto = "";
+let filtro: FiltroPrecio = "todos";
+let mostrar = POR_PAGINA;
+
 export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
   let ediciones: Ediciones = new Map();
-  let texto = "";
-  let filtro: FiltroPrecio = "todos";
-  let mostrar = POR_PAGINA;
   /** errores que regresó la base al guardar, por perfume */
   const erroresBase = new Map<number, string>();
 
@@ -46,6 +48,7 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
     clase: "buscador",
     placeholder: "Buscar perfume: marca, nombre o ml…",
     "aria-label": "Buscar perfume",
+    value: texto,
     al: { input: () => { texto = buscador.value; mostrar = POR_PAGINA; pintarLista(); } },
   });
 
