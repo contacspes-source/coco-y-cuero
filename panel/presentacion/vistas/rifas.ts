@@ -9,7 +9,7 @@
  *     Sorteo      → al azar entre los pagados, o el número que salió por fuera
  *     Datos       → editar o borrar la rifa
  */
-import type { BoletoRifa, DatosRifas, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
+import type { BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -27,6 +27,8 @@ import {
   validarRifa,
   NOMBRE_TIPO_AUTOMATICA,
   rifaSiguiente,
+  textoVentasAnteriores,
+  ventasSinBoleto,
 } from "../../negocio/rifas";
 import { enlaceWhatsApp } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
@@ -556,14 +558,15 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
       h(
         "div",
         { clase: "rifa-apartar-pie" },
-        h("label", { clase: "casilla" }, pagado, "Ya pagó"),
+        r.automatica ? null : h("label", { clase: "casilla" }, pagado, "Ya pagó"),
         h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => { seleccion.clear(); marcar(); } } }, "Quitar selección"),
         botonApartar,
       ),
     );
     formApartar.addEventListener("submit", (e) => {
       e.preventDefault();
-      const a = { numeros: [...seleccion], nombre: nombre.value, telefono: telefono.value, pagado: pagado.checked };
+      // en las automáticas el boleto viene con la compra: siempre cuenta para el sorteo
+      const a = { numeros: [...seleccion], nombre: nombre.value, telefono: telefono.value, pagado: r.automatica ? true : pagado.checked };
       void conBotonOcupado(botonApartar, "Apartando…", async () => {
         try {
           await servicios.rifas.apartar(r, b, a);
@@ -583,7 +586,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
       const numeros = [...seleccion].sort((x, y) => x - y).map((x) => fmtNumero(x, r.boletos));
       vaciar(
         resumen,
-        h("span", null, h("strong", null, `${n} ${n === 1 ? "número" : "números"}: `), numeros.join(", "), ` · ${fmtPesos(n * r.precioBoleto)}`),
+        h("span", null, h("strong", null, `${n} ${n === 1 ? "número" : "números"}: `), numeros.join(", "), r.automatica ? "" : ` · ${fmtPesos(n * r.precioBoleto)}`),
         h("span", { clase: "campo-error", role: "alert" }),
       );
       botonApartar.textContent = n === 1 ? "Apartar número" : `Apartar ${n} números`;
@@ -636,12 +639,144 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
               )
             : null,
         ),
-        abiertaR ? h("p", { clase: "panel-ayuda" }, "Toca los números libres que quiere alguien y abajo pones su nombre. Toca uno ocupado para ver de quién es, cobrarlo o liberarlo.") : null,
+        abiertaR
+          ? h(
+              "p",
+              { clase: "panel-ayuda" },
+              r.automatica
+                ? "Los boletos se dan solos con cada venta. Para meter a alguien a mano (por ejemplo, una venta que registraste sin su nombre): toca un número libre y abajo pones su nombre."
+                : "Toca los números libres que quiere alguien y abajo pones su nombre. Toca uno ocupado para ver de quién es, cobrarlo o liberarlo.",
+            )
+          : null,
         detalle,
         cuadricula,
       ),
+      r.automatica && abiertaR ? seccionVentasAnteriores(r, b) : null,
       apartar,
     );
+  }
+
+  // ---------------------------------------------------------- ventas anteriores
+  /**
+   * Rifa automática: los clientes que ya te habían comprado antes de
+   * abrirla. Se cargan sus ventas, eliges a quiénes y cada venta da un
+   * boleto (como si la acabaras de registrar). Una venta nunca da dos.
+   */
+  function seccionVentasAnteriores(r: Rifa, b: BoletoRifa[]): HTMLElement {
+    const tipo = NOMBRE_TIPO_AUTOMATICA[r.automatica!];
+    const libres = resumenRifa(r, b).libres;
+    const cuerpo = h("div", { clase: "rifa-anteriores-cuerpo" });
+    const abrirLista = h("button", { type: "button", clase: "boton boton-fantasma" }, "Ver clientes que ya me compraron");
+    const caja = h(
+      "section",
+      { clase: "panel rifa-anteriores" },
+      h("h2", null, "¿Ya te habían comprado antes?"),
+      h(
+        "p",
+        { clase: "panel-ayuda" },
+        `Mete a la rifa a quienes compraron ${tipo.plural} antes de abrirla. Cada venta entregada da 1 boleto (igual que una venta nueva) y nunca da dos.`,
+      ),
+      cuerpo,
+    );
+    vaciar(cuerpo, abrirLista);
+    if (libres === 0) {
+      vaciar(cuerpo, h("p", { clase: "panel-ayuda" }, "La rifa ya está llena: sortéala y abre la siguiente."));
+      return caja;
+    }
+
+    abrirLista.addEventListener("click", () => {
+      void conBotonOcupado(abrirLista, "Buscando ventas…", async () => {
+        try {
+          estado.pedidos = await servicios.ventas.listarPedidos();
+          pintarLista(ventasSinBoleto(r, estado.pedidos, datos.boletos));
+        } catch (err) {
+          fallo(err);
+        }
+      });
+    });
+
+    function pintarLista(ventas: PedidoAdmin[]) {
+      if (!ventas.length) {
+        vaciar(
+          cuerpo,
+          h("p", { clase: "panel-ayuda" }, `No hay ventas de ${tipo.plural} entregadas con nombre de cliente que no tengan boleto. Si vendiste sin anotar el nombre, mételo a mano: toca un número libre arriba.`),
+        );
+        return;
+      }
+      const elegidas = new Set<number>(ventas.slice(0, libres).map((p) => p.id));
+      const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+      const resumen = h("p", { clase: "rifa-anteriores-resumen", dataset: { campo: "ventas" } });
+      const boton = h("button", { type: "button", clase: "boton boton-primario" });
+      const casillas: HTMLInputElement[] = [];
+      const todas = h("input", { type: "checkbox" });
+
+      const pintarResumen = () => {
+        const n = elegidas.size;
+        vaciar(resumen, h("span", null, `${n} de ${ventas.length} elegidas · quedan ${libres} boletos libres`));
+        if (n > libres) resumen.append(h("span", { clase: "campo-error", role: "alert" }, ` · solo alcanzan ${libres}; entran los primeros`));
+        boton.textContent = n === 1 ? "Darle su boleto" : `Darles boleto a ${n}`;
+        boton.disabled = n === 0;
+        todas.checked = n === ventas.length;
+      };
+
+      const renglones = ventas.map((p) => {
+        const c = h("input", { type: "checkbox" });
+        c.checked = elegidas.has(p.id);
+        c.addEventListener("change", () => {
+          if (c.checked) elegidas.add(p.id);
+          else elegidas.delete(p.id);
+          pintarResumen();
+        });
+        casillas.push(c);
+        const perfume = [p.marca, p.perfume].filter(Boolean).join(" ") || "Perfume";
+        const ml = p.decantMl ? ` · decant ${p.decantMl} ml` : p.ml ? ` · ${p.ml} ml` : "";
+        return h(
+          "label",
+          { clase: "rifa-anterior", role: "listitem" },
+          c,
+          h(
+            "span",
+            { clase: "rifa-anterior-texto" },
+            h("span", { clase: "renglon-titulo" }, p.clienteNombre ?? ""),
+            h("span", { clase: "renglon-detalle" }, `${perfume}${ml} · ${fecha.format(new Date(p.creadoEn))}${p.clienteTelefono ? "" : " · sin WhatsApp"}`),
+          ),
+        );
+      });
+      todas.addEventListener("change", () => {
+        elegidas.clear();
+        if (todas.checked) ventas.forEach((p) => elegidas.add(p.id));
+        casillas.forEach((c) => (c.checked = todas.checked));
+        pintarResumen();
+      });
+
+      boton.addEventListener("click", () => {
+        // en orden de compra: el que compró primero, número más bajo
+        const ids = ventas.filter((p) => elegidas.has(p.id)).map((p) => p.id);
+        void conBotonOcupado(boton, "Dando boletos…", async () => {
+          try {
+            const x = await servicios.rifas.boletosPorVentasAnteriores(ids);
+            const t = textoVentasAnteriores(r, x);
+            avisar(t.texto, t.alerta ? "error" : "exito");
+            pestana = "compradores";
+            await refrescar();
+          } catch (err) {
+            if (err instanceof ErrorDeValidacion) avisar(err.problemas[0]?.mensaje ?? "Revisa la lista.", "error");
+            else fallo(err);
+            await refrescar().catch(() => undefined);
+          }
+        });
+      });
+
+      pintarResumen();
+      vaciar(
+        cuerpo,
+        h("label", { clase: "casilla rifa-anteriores-todas" }, todas, "Elegir todas"),
+        h("div", { clase: "rifa-anteriores-lista", role: "list" }, renglones),
+        h("div", { clase: "rifa-anteriores-pie" }, resumen, boton),
+      );
+    }
+
+    return caja;
   }
 
   // ---------------------------------------------------------- compradores
