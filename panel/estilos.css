@@ -1065,6 +1065,14 @@ a.tarjeta-resumen.tarjeta-fiado { text-decoration: none; color: inherit; }
 .decant-tabla input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--cuero); }
 .decant-exito h2 { margin: 0; font-size: 24px; }
 .decant-exito-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* varios decants en una venta */
+.decant-agregar { margin-top: 14px; width: 100%; justify-content: center; min-height: 48px; font-size: 15.5px; border-style: dashed; }
+.decant-agregar[hidden] { display: none; }
+.decant-en-venta { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: var(--radio-chico); background: #fdf8f1; }
+.decant-en-venta[hidden] { display: none; }
+.decant-en-venta .venta-etiqueta { margin: 0 0 4px; }
+.decant-en-venta-precio { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.decant-exito .decant-lista { margin: 4px 0 6px; }
 
 /* etiqueta (presentacion/etiqueta.ts) */
 .etiqueta-tarjeta { display: flex; flex-direction: column; gap: 10px; }

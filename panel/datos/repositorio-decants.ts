@@ -1,4 +1,4 @@
-import type { DatosDecants, NuevaVentaDecant, TamanoDecant } from "../../compartido/tipos";
+import type { DatosDecants, NuevaVentaDecant, NuevaVentaDecants, TamanoDecant } from "../../compartido/tipos";
 import type { RepositorioDecants } from "./contratos";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
@@ -113,5 +113,26 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
         }),
       ),
     );
+  }
+
+  async venderDecants(v: NuevaVentaDecants): Promise<number[]> {
+    const r = await supabase().rpc("vender_decants", {
+      p_cliente_id: v.clienteId,
+      p_lineas: v.lineas.map((l) => ({
+        presentacion_id: l.presentacionId,
+        ml: l.ml,
+        precio_lista: l.precioLista,
+        descuento: l.descuento,
+        recordar_precio: l.recordarPrecio,
+      })),
+      p_pago: v.abono,
+      p_forma: v.formaPago,
+      p_fiado: v.pago === "fiado",
+      p_nota_interna: v.notaInterna || null,
+    });
+    if (r.error && (r.error as { code?: string }).code === "PGRST202") {
+      throw new ErrorDeDatos("desconocido", "Para vender varios decants juntos falta aplicar en Supabase la migración 027 (ver el PR).", "falta_migracion");
+    }
+    return (revisar(r) as unknown[]).map(num);
   }
 }

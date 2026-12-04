@@ -1183,6 +1183,69 @@ begin
   insert into _p values (184,'rifa llena ya no da boletos','2 llena',r184);
 end $$;
 
+-- ===== 027 · VARIOS DECANTS EN UNA VENTA =====
+do $$
+declare pa bigint; pb bigint; beto bigint; fa bigint; fb bigint; ids bigint[]; r text; antes int;
+        lineas jsonb;
+begin
+  select pr.id into pa from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc offset 6 limit 1;
+  select pr.id into pb from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc offset 7 limit 1;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  lineas := jsonb_build_array(
+    jsonb_build_object('presentacion_id', pa, 'ml', 10, 'precio_lista', 100, 'descuento', 0),
+    jsonb_build_object('presentacion_id', pa, 'ml', 10, 'precio_lista', 100, 'descuento', 0),
+    jsonb_build_object('presentacion_id', pb, 'ml', 5,  'precio_lista', 110, 'descuento', 10));
+
+  -- un cliente no registra ventas
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.vender_decants(beto, lineas, 300, 'efectivo'); r := 'VENDIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (185,'cliente vende varios decants','bloqueado',r);
+
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  fa := public.abrir_frasco_decant(pa, 30, 300, false);
+  fb := public.abrir_frasco_decant(pb, 30, 300, false);
+  -- 3 decants pagados en una sola llamada
+  ids := public.vender_decants(beto, lineas, 300, 'efectivo', false, 'para regalo');
+  reset role;
+  select array_length(ids, 1) || ' ' || sum(saldo)::int || ' '
+         || (select ml_restante::int from public.decant_frasco where id = fa) || ' '
+         || (select ml_restante::int from public.decant_frasco where id = fb)
+    into r from public.pedido_detalle where id = any(ids);
+  insert into _p values (186,'tres decants pagados de una vez','3 0 10 25',r);
+  select count(*)::text into r from public.pedido_nota_interna where pedido_id = any(ids);
+  insert into _p values (187,'la nota interna va solo en el primero','1',r);
+
+  -- fiado: lo que dejó cubre los primeros, el resto queda debiendo
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(fa, 30);
+  ids := public.vender_decants(beto, lineas, 150, 'transferencia', true);
+  reset role;
+  select string_agg(d.saldo::int::text, ' ' order by d.id) into r from public.pedido_detalle d where d.id = any(ids);
+  insert into _p values (188,'fiado reparte el abono en orden','0 50 100',r);
+
+  -- todo o nada: si al frasco no le alcanza para el segundo, no se guarda ninguno
+  select count(*) into antes from public.pedido;
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(fa, 15);
+  begin perform public.vender_decants(beto, lineas, 300, 'efectivo'); r := 'VENDIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (189,'si uno falla no se guarda ninguno','bloqueado 0',
+    r || ' ' || ((select count(*) from public.pedido) - antes)::text);
+
+  -- pagó, pero con un monto distinto al total
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(fa, 30);
+  begin perform public.vender_decants(beto, lineas, 250, 'efectivo'); r := 'VENDIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (190,'pagado con monto distinto al total','bloqueado',r);
+end $$;
+
 select n, prueba, esperado, obtenido,
        case when obtenido = esperado then 'OK' else 'FALLA' end as estado
 from _p order by n;

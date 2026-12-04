@@ -394,6 +394,26 @@ export interface NuevaVentaDecant {
   recordarPrecio: boolean;
 }
 
+/** Un decant dentro de una venta de varios. */
+export interface LineaDecant {
+  presentacionId: number;
+  ml: number;
+  precioLista: number;
+  descuento: number;
+  recordarPrecio: boolean;
+}
+
+/** Varios decants para el mismo cliente, con un solo cobro. */
+export interface NuevaVentaDecants {
+  clienteId: number | null;
+  lineas: LineaDecant[];
+  pago: "pagado" | "fiado";
+  /** lo que dejó a cuenta si es fiado (del total) */
+  abono: number;
+  formaPago: FormaPago | null;
+  notaInterna: string;
+}
+
 // ------------------------------------------------------------- rifas
 export type EstadoRifa = "abierta" | "sorteada";
 

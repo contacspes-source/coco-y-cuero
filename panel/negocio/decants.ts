@@ -14,7 +14,9 @@ import type {
   DatosDecants,
   FormaPago,
   FrascoDecant,
+  LineaDecant,
   NuevaVentaDecant,
+  NuevaVentaDecants,
   PedidoAdmin,
   TamanoDecant,
 } from "../../compartido/tipos";
@@ -88,19 +90,44 @@ export const cobroDecant = (n: NuevaVentaDecant) =>
 // Validación
 // ------------------------------------------------------------------
 
-export function validarVentaDecant(n: NuevaVentaDecant, frasco: FrascoDecant | null, cliente: ClienteDeVenta): ProblemaDeCampo[] {
+/**
+ * Un decant: perfume con frasco abierto, ml que le alcancen y precio.
+ * `mlApartados` = ml de ese mismo frasco que ya van en la venta (varios
+ * decants del mismo perfume).
+ */
+export function validarLineaDecant(
+  l: Pick<NuevaVentaDecant, "presentacionId" | "ml" | "precioLista" | "descuento">,
+  frasco: FrascoDecant | null,
+  mlApartados = 0,
+): ProblemaDeCampo[] {
   const p: ProblemaDeCampo[] = [];
-  const final = precioFinalDecant(n);
-  if (!n.presentacionId) p.push({ campo: "presentacion", mensaje: "Elige el perfume." });
+  const final = precioFinalDecant(l);
+  if (!l.presentacionId) p.push({ campo: "presentacion", mensaje: "Elige el perfume." });
   else if (!frasco) p.push({ campo: "frasco", mensaje: "Abre un frasco de este perfume para sacar decants." });
-  if (!Number.isInteger(n.ml) || n.ml <= 0 || n.ml > 100) p.push({ campo: "ml", mensaje: "Elige el tamaño (ml enteros, de 1 a 100)." });
-  else if (frasco && !frasco.sinMedir && n.ml > frasco.mlRestante) {
-    p.push({ campo: "ml", mensaje: `Al frasco solo le quedan ${fmtMl(frasco.mlRestante)}. Corrige los ml del frasco o abre otro.` });
+  if (!Number.isInteger(l.ml) || l.ml <= 0 || l.ml > 100) p.push({ campo: "ml", mensaje: "Elige el tamaño (ml enteros, de 1 a 100)." });
+  else if (frasco && !frasco.sinMedir && l.ml + mlApartados > frasco.mlRestante + 1e-9) {
+    const quedan = Math.max(0, frasco.mlRestante - mlApartados);
+    p.push({
+      campo: "ml",
+      mensaje: mlApartados > 0
+        ? `Con los que ya llevas en esta venta, al frasco solo le quedan ${fmtMl(quedan)}.`
+        : `Al frasco solo le quedan ${fmtMl(frasco.mlRestante)}. Corrige los ml del frasco o abre otro.`,
+    });
   }
-  if (!Number.isFinite(n.precioLista) || n.precioLista <= 0) p.push({ campo: "precio", mensaje: "El precio debe ser mayor que cero." });
-  else if (!Number.isFinite(n.descuento) || n.descuento < 0) p.push({ campo: "descuento", mensaje: "El descuento no puede ser negativo." });
+  if (!Number.isFinite(l.precioLista) || l.precioLista <= 0) p.push({ campo: "precio", mensaje: "El precio debe ser mayor que cero." });
+  else if (!Number.isFinite(l.descuento) || l.descuento < 0) p.push({ campo: "descuento", mensaje: "El descuento no puede ser negativo." });
   else if (final <= 0) p.push({ campo: "descuento", mensaje: "El descuento no puede ser igual o mayor que el precio." });
+  return p;
+}
 
+/** Quién y cómo pagó, sobre el total de la venta. */
+function validarCobro(
+  total: number,
+  n: Pick<NuevaVentaDecant, "pago" | "abono" | "formaPago">,
+  cobro: number,
+  cliente: ClienteDeVenta,
+): ProblemaDeCampo[] {
+  const p: ProblemaDeCampo[] = [];
   if (cliente.tipo === "existente" && !cliente.id) p.push({ campo: "cliente", mensaje: "Busca al cliente, créalo o elige \"Sin datos\"." });
   if (cliente.tipo === "nuevo") {
     for (const x of validarCliente({ nombre: cliente.nombre, telefono: cliente.telefono, direccion: "", ciudad: "", canalId: null })) {
@@ -110,10 +137,48 @@ export function validarVentaDecant(n: NuevaVentaDecant, frasco: FrascoDecant | n
   if (n.pago === "fiado") {
     if (cliente.tipo === "mostrador") p.push({ campo: "pago", mensaje: "Para fiar escribe su nombre: sin datos no hay a quién cobrarle." });
     if (Number.isFinite(n.abono) && n.abono < 0) p.push({ campo: "abono", mensaje: "No puede ser negativo." });
-    else if (final > 0 && n.abono >= final) p.push({ campo: "abono", mensaje: "Eso ya es el precio completo: elige \"Pagó\"." });
+    else if (total > 0 && n.abono >= total) p.push({ campo: "abono", mensaje: "Eso ya es el precio completo: elige \"Pagó\"." });
   }
-  if (cobroDecant(n) > 0 && !n.formaPago) p.push({ campo: "forma", mensaje: "Elige cómo te pagó." });
+  if (cobro > 0 && !n.formaPago) p.push({ campo: "forma", mensaje: "Elige cómo te pagó." });
   return p;
+}
+
+export function validarVentaDecant(n: NuevaVentaDecant, frasco: FrascoDecant | null, cliente: ClienteDeVenta): ProblemaDeCampo[] {
+  return [...validarLineaDecant(n, frasco), ...validarCobro(precioFinalDecant(n), n, cobroDecant(n), cliente)];
+}
+
+// ------------------------------------------------------------------
+// Varios decants en una venta
+// ------------------------------------------------------------------
+
+/** ml que ya van en la venta de ese perfume (mismo frasco). */
+export const mlEnVenta = (lineas: readonly Pick<LineaDecant, "presentacionId" | "ml">[], presentacionId: number | null) =>
+  presentacionId ? lineas.filter((l) => l.presentacionId === presentacionId).reduce((s, l) => s + l.ml, 0) : 0;
+
+export const totalDecants = (lineas: readonly Pick<LineaDecant, "precioLista" | "descuento">[]) =>
+  centavos(lineas.reduce((s, l) => s + precioFinalDecant(l), 0));
+
+/** Lo que se cobra al registrar la venta completa. */
+export const cobroDecants = (n: Pick<NuevaVentaDecants, "lineas" | "pago" | "abono">) =>
+  n.pago === "pagado" ? totalDecants(n.lineas) : Number.isFinite(n.abono) && n.abono > 0 ? n.abono : 0;
+
+/**
+ * Revisa todos los decants (los del mismo perfume se suman contra su
+ * frasco) y el cobro sobre el total.
+ */
+export function validarVentaDecants(
+  n: NuevaVentaDecants,
+  frascoDe: (presentacionId: number) => FrascoDecant | null,
+  cliente: ClienteDeVenta,
+): ProblemaDeCampo[] {
+  if (n.lineas.length === 0) return [{ campo: "presentacion", mensaje: "Elige el perfume." }];
+  const p: ProblemaDeCampo[] = [];
+  n.lineas.forEach((l, i) => {
+    for (const x of validarLineaDecant(l, frascoDe(l.presentacionId), mlEnVenta(n.lineas.slice(0, i), l.presentacionId))) {
+      if (!p.some((y) => y.campo === x.campo)) p.push(x);
+    }
+  });
+  return [...p, ...validarCobro(totalDecants(n.lineas), n, cobroDecants(n), cliente)];
 }
 
 export function validarTamano(t: TamanoDecant): ProblemaDeCampo[] {
@@ -246,15 +311,7 @@ export class ServicioDecants {
   ): Promise<{ pedidoId: number; clienteId: number }> {
     const problemas = validarVentaDecant(n, frasco, c);
     if (problemas.length) throw new ErrorDeValidacion(problemas);
-    let clienteId = c.tipo === "nuevo" ? null : c.id;
-    if (!clienteId) {
-      clienteId = await this.ventas.guardarCliente(
-        c.tipo === "nuevo"
-          ? { nombre: c.nombre, telefono: c.telefono, direccion: "", ciudad: "", canalId: null }
-          : { nombre: NOMBRE_MOSTRADOR, telefono: "", direccion: "", ciudad: "", canalId: null },
-      );
-      alCrearCliente?.(clienteId);
-    }
+    const clienteId = await this.clienteDeVenta(c, alCrearCliente);
     const cobro = cobroDecant(n);
     const pedidoId = await this.repo.venderDecant({
       ...n,
@@ -264,6 +321,43 @@ export class ServicioDecants {
       notaInterna: n.notaInterna.trim(),
     });
     return { pedidoId, clienteId };
+  }
+
+  /**
+   * Varios decants para el mismo cliente con un solo cobro. La base los
+   * guarda todos en una transacción: o quedan todos o ninguno.
+   */
+  async venderVarios(
+    n: NuevaVentaDecants,
+    frascoDe: (presentacionId: number) => FrascoDecant | null,
+    c: ClienteDeVenta,
+    alCrearCliente?: (id: number) => void,
+  ): Promise<{ pedidoIds: number[]; clienteId: number }> {
+    const problemas = validarVentaDecants(n, frascoDe, c);
+    if (problemas.length) throw new ErrorDeValidacion(problemas);
+    const clienteId = await this.clienteDeVenta(c, alCrearCliente);
+    const cobro = cobroDecants(n);
+    const pedidoIds = await this.repo.venderDecants({
+      ...n,
+      clienteId,
+      abono: cobro,
+      formaPago: cobro > 0 ? n.formaPago : null,
+      notaInterna: n.notaInterna.trim(),
+    });
+    return { pedidoIds, clienteId };
+  }
+
+  /** El id del cliente: el elegido, o lo crea (nuevo o el de mostrador). */
+  private async clienteDeVenta(c: ClienteDeVenta, alCrearCliente?: (id: number) => void): Promise<number> {
+    const id = c.tipo === "nuevo" ? null : c.id;
+    if (id) return id;
+    const nuevo = await this.ventas.guardarCliente(
+      c.tipo === "nuevo"
+        ? { nombre: c.nombre, telefono: c.telefono, direccion: "", ciudad: "", canalId: null }
+        : { nombre: NOMBRE_MOSTRADOR, telefono: "", direccion: "", ciudad: "", canalId: null },
+    );
+    alCrearCliente?.(nuevo);
+    return nuevo;
   }
 }
 
