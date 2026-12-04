@@ -1279,3 +1279,18 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-aviso.alerta { background: var(--bajo-fondo); border-color: transparent; color: var(--bajo); }
 .decant-exito .rifa-aviso { margin-top: 8px; }
 .rifa-siguiente { margin-top: 10px; }
+
+/* rifa automática: clientes que ya habían comprado */
+.rifa-anteriores { margin-top: 16px; }
+.rifa-anteriores h2 { margin-top: 0; }
+.rifa-anteriores-todas { margin: 4px 0 8px; font-size: 15px; }
+.rifa-anteriores-lista { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.rifa-anterior {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--linea); border-radius: var(--radio-chico); background: var(--papel);
+}
+.rifa-anterior input { width: 22px; height: 22px; flex: none; accent-color: var(--cuero); margin: 0; }
+.rifa-anterior-texto { display: flex; flex-direction: column; min-width: 0; }
+.rifa-anterior-texto .renglon-titulo { white-space: normal; }
+.rifa-anteriores-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.rifa-anteriores-resumen { margin: 0; font-size: 14px; color: var(--tinta-suave); }

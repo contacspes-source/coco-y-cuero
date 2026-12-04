@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable } from "../compartido/tipos";
 import type { RepositorioRifas } from "../panel/datos/contratos";
 import { aBoleto, aBoletoDeVenta, aRifa } from "../panel/datos/repositorio-rifas";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
@@ -21,7 +21,9 @@ import {
   rifaSiguiente,
   textoBoletoDeVenta,
   textoDisponibles,
+  textoVentasAnteriores,
   validarApartado,
+  ventasSinBoleto,
   validarRifa,
 } from "../panel/negocio/rifas";
 
@@ -76,7 +78,7 @@ class RepoFalso implements RepositorioRifas {
   async liberar(...args: unknown[]) {
     this.llamadas.push({ metodo: "liberar", args });
   }
-  async boletoPorVenta(pedidoId: number) {
+  async boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
     this.llamadas.push({ metodo: "boletoPorVenta", args: [pedidoId] });
     return null;
   }
@@ -292,5 +294,85 @@ describe("venta con rifa automática abierta", () => {
     expect(problemasPorRifa(abierta, { tipo: "nuevo", nombre: "Ana", telefono: "" })[0]).toMatchObject({ campo: "cliente-telefono" });
     expect(problemasPorRifa(abierta, { tipo: "nuevo", nombre: "Ana", telefono: "33 1234 5678" })).toEqual([]);
     expect(problemasPorRifa(abierta, { tipo: "existente", id: 4 })).toEqual([]);
+  });
+});
+
+describe("clientes que ya compraron antes de la rifa automática", () => {
+  const venta = (id: number, p: Partial<PedidoAdmin> = {}): PedidoAdmin => ({
+    id,
+    estado: "entregado",
+    precioPactado: 100,
+    descuento: 0,
+    anticipo: 100,
+    saldo: 0,
+    ciudadEntrega: null,
+    direccionEnvio: null,
+    costoReal: null,
+    costoOrigen: null,
+    notas: null,
+    notaInterna: null,
+    creadoEn: `2026-11-${String(10 + id).padStart(2, "0")}T18:00:00Z`,
+    actualizadoEn: "2026-11-20T18:00:00Z",
+    clienteId: id,
+    numeroCliente: id,
+    clienteNombre: `Cliente ${id}`,
+    clienteTelefono: "3312345678",
+    presentacionId: 1,
+    ml: 5,
+    perfumeId: 1,
+    perfume: "Khamrah",
+    marca: "Lattafa",
+    imagenUrl: null,
+    historial: [],
+    pagos: [],
+    decantMl: 5,
+    ...p,
+  });
+  const auto = rifa({ automatica: "decant", precioBoleto: 0, boletos: 50 });
+
+  test("solo ventas entregadas de su tipo, con nombre y sin boleto en ninguna rifa; la más vieja primero", () => {
+    const pedidos = [
+      venta(5),
+      venta(1),
+      venta(2, { decantMl: null, ml: 100 }), // botella: no es de esta rifa
+      venta(3, { estado: "cancelado" }),
+      venta(4, { estado: "apartado" }),
+      venta(6, { clienteNombre: "Venta de mostrador" }),
+      venta(7, { clienteNombre: "  " }),
+      venta(8),
+    ];
+    const boletos = [boleto(1, { rifaId: 99, pedidoId: 8 })]; // ya dio boleto en otra rifa
+    expect(ventasSinBoleto(auto, pedidos, boletos).map((p) => p.id)).toEqual([1, 5]);
+    expect(ventasSinBoleto({ ...auto, automatica: "frasco" }, pedidos, []).map((p) => p.id)).toEqual([2]);
+  });
+
+  test("rifas normales o ya sorteadas no ofrecen nada", () => {
+    expect(ventasSinBoleto(rifa(), [venta(1)], [])).toEqual([]);
+    expect(ventasSinBoleto({ ...auto, estado: "sorteada" }, [venta(1)], [])).toEqual([]);
+  });
+
+  class RepoConVentas extends RepoFalso {
+    constructor(private readonly respuestas: (BoletoDeVenta | null)[]) {
+      super();
+    }
+    override async boletoPorVenta(pedidoId: number) {
+      this.llamadas.push({ metodo: "boletoPorVenta", args: [pedidoId] });
+      return this.respuestas.shift() ?? null;
+    }
+  }
+  const dado: BoletoDeVenta = { motivo: "boleto", rifaId: 1, rifa: "Rifa de decants", premio: "x", numero: 1, boletos: 50, libres: 49 };
+
+  test("da un boleto por venta en orden y para si se llena", async () => {
+    const repo = new RepoConVentas([dado, { ...dado, motivo: "ya_tenia" }, dado, { motivo: "llena", rifaId: 1, rifa: "Rifa de decants" }]);
+    const x = await new ServicioRifas(repo).boletosPorVentasAnteriores([10, 11, 12, 13, 14]);
+    expect(x).toEqual({ dados: 2, sinLugar: 2 });
+    expect(repo.llamadas.map((l) => l.args[0])).toEqual([10, 11, 12, 13]);
+    expect(textoVentasAnteriores(auto, x)).toEqual({ texto: "2 clientes entraron a la Rifa navideña. Se llenó: 2 ya no alcanzaron. Sortéala y abre la siguiente.", alerta: true });
+    expect(textoVentasAnteriores(auto, { dados: 1, sinLugar: 0 }).texto).toBe("1 cliente entró a la Rifa navideña.");
+  });
+
+  test("sin elegir nadie o sin la migración 026 avisa", async () => {
+    await expect(new ServicioRifas(new RepoFalso()).boletosPorVentasAnteriores([])).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(new ServicioRifas(new RepoFalso()).boletosPorVentasAnteriores([1])).rejects.toBeInstanceOf(ErrorDeValidacion);
   });
 });

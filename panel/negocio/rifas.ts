@@ -5,9 +5,10 @@
  *
  * Aquí van las cuentas y las validaciones; la pantalla solo pinta.
  */
-import type { BoletoDeVenta, BoletoRifa, DatosRifas, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
 import type { RepositorioRifas } from "../datos/contratos";
 import { RepositorioRifasSupabase } from "../datos/repositorio-rifas";
+import { esMostrador } from "./busqueda";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
 import { normalizarTelefono, type ClienteDeVenta } from "./ventas";
 
@@ -234,6 +235,39 @@ export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): Pr
   return p;
 }
 
+/**
+ * Clientes que ya te compraron antes de abrir la rifa automática: las
+ * ventas entregadas de su tipo (decant o botella), con nombre de cliente,
+ * que todavía no han dado boleto en NINGUNA rifa (una venta, un boleto).
+ * La más vieja primero, para que los números sigan el orden de compra.
+ */
+export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], todosLosBoletos: BoletoRifa[]): PedidoAdmin[] {
+  if (!r.automatica || r.estado !== "abierta") return [];
+  const conBoleto = new Set(todosLosBoletos.map((b) => b.pedidoId).filter((x): x is number => x !== null));
+  return pedidos
+    .filter(
+      (p) =>
+        p.estado === "entregado" &&
+        (r.automatica === "decant" ? p.decantMl !== null : p.decantMl === null) &&
+        !!p.clienteNombre?.trim() &&
+        !esMostrador({ nombre: p.clienteNombre }) &&
+        !conBoleto.has(p.id),
+    )
+    .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn) || a.id - b.id);
+}
+
+export interface ResultadoVentasAnteriores {
+  dados: number;
+  /** ventas que se quedaron sin boleto porque la rifa se llenó */
+  sinLugar: number;
+}
+
+export function textoVentasAnteriores(r: Rifa, x: ResultadoVentasAnteriores): { texto: string; alerta: boolean } {
+  const dados = x.dados === 1 ? "1 cliente entró" : `${x.dados} clientes entraron`;
+  if (x.sinLugar > 0) return { texto: `${dados} a la ${r.nombre}. Se llenó: ${x.sinLugar} ya no alcanzaron. Sortéala y abre la siguiente.`, alerta: true };
+  return { texto: `${dados} a la ${r.nombre}.`, alerta: false };
+}
+
 export class ServicioRifas {
   constructor(private readonly repo: RepositorioRifas) {}
 
@@ -269,6 +303,22 @@ export class ServicioRifas {
   /** Después de registrar una venta: el cliente entra solo a la rifa automática abierta. */
   boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
     return this.repo.boletoPorVenta(pedidoId);
+  }
+
+  /**
+   * Le da boleto a cada venta anterior elegida, una por una y en orden
+   * (la base pone el siguiente número libre). Si la rifa se llena, para.
+   */
+  async boletosPorVentasAnteriores(pedidoIds: number[]): Promise<ResultadoVentasAnteriores> {
+    if (pedidoIds.length === 0) throw new ErrorDeValidacion([{ campo: "ventas", mensaje: "Elige al menos un cliente." }]);
+    let dados = 0;
+    for (let i = 0; i < pedidoIds.length; i++) {
+      const b = await this.repo.boletoPorVenta(pedidoIds[i]!);
+      if (!b) throw new ErrorDeValidacion([{ campo: "ventas", mensaje: "Falta aplicar en Supabase la migración 026 (rifas automáticas)." }]);
+      if (b.motivo === "llena") return { dados, sinLugar: pedidoIds.length - i };
+      if (b.motivo === "boleto") dados++;
+    }
+    return { dados, sinLugar: 0 };
   }
 
   /** numero null = al azar entre los pagados. */
