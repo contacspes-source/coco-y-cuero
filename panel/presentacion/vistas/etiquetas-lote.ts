@@ -13,8 +13,11 @@ import { mensajeDe } from "../../negocio/errores";
 import {
   MAX_LOTE,
   NOMBRES_CAMPOS,
+  MAX_NOMBRE_ETIQUETA,
   agregarAlLote,
   armarEtiqueta,
+  cambiarNombreEtiqueta,
+  nombreEnEtiqueta,
   etiquetasDelLote,
   sugerenciasDeEtiquetas,
   tamanoEtiqueta,
@@ -24,7 +27,7 @@ import {
   type RenglonLote,
 } from "../../negocio/etiquetas";
 import { crearBuscador } from "../buscador";
-import { dibujarEtiqueta, guardarPreferencias, imprimirEtiqueta, imprimirLote, preferencias } from "../etiqueta";
+import { dibujarEtiqueta, guardarPreferencias, imprimirEtiqueta, imprimirLote, logoListo, preferencias } from "../etiqueta";
 import { estado, servicios } from "../estado";
 import { avisar, conBotonOcupado, h, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
@@ -62,7 +65,7 @@ function datosDe(r: { presentacionId: number; ml: number }): DatosDeEtiqueta | n
   const x = buscar(r.presentacionId);
   if (!x) return null;
   const { precio } = precioDecant(estado.decants, { perfumeId: x.p.id, precio: x.precio, ml: x.ml }, r.ml);
-  return { nombre: x.p.nombre, marca: x.p.marca, tipo: x.p.tipo, ml: r.ml, precio };
+  return { nombre: nombreEnEtiqueta(x.p.id, x.p.nombre, preferencias().nombres), marca: x.p.marca, tipo: x.p.tipo, ml: r.ml, precio };
 }
 
 const EJEMPLO: DatosDeEtiqueta = { nombre: "Khamrah", marca: "Lattafa", tipo: "EDP", ml: 5, precio: 95 };
@@ -112,8 +115,45 @@ export function seccionEtiquetasLote(): HTMLElement {
 
   function pintarPrevia() {
     const primero = lote.map(datosDe).find(Boolean) ?? EJEMPLO;
-    previa.replaceChildren(dibujarEtiqueta(armarEtiqueta(primero, campos, fecha.value || hoy), tamanoEtiqueta(preferencias().tamano), 3));
+    const texto = armarEtiqueta(primero, campos, fecha.value || hoy);
+    const dibujar = () => previa.replaceChildren(dibujarEtiqueta(texto, tamanoEtiqueta(preferencias().tamano), 3));
+    dibujar();
+    if (texto.logo) void logoListo().then(dibujar);
   }
+
+  /** Cambiar el nombre que sale impreso de ese perfume (se recuerda en este aparato). */
+  function editorNombre(presentacionId: number, alTerminar: () => void): HTMLElement {
+    const x = buscar(presentacionId)!;
+    const actual = nombreEnEtiqueta(x.p.id, x.p.nombre, preferencias().nombres);
+    const entrada = h("input", { type: "text", value: actual, maxlength: MAX_NOMBRE_ETIQUETA, "aria-label": "Nombre en la etiqueta", clase: "etiqueta-nombre-entrada" });
+    const guardar = () => {
+      guardarPreferencias({ nombres: cambiarNombreEtiqueta(preferencias().nombres, x.p.id, x.p.nombre, entrada.value) });
+      alTerminar();
+    };
+    entrada.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") guardar();
+      if (e.key === "Escape") alTerminar();
+    });
+    setTimeout(() => entrada.focus(), 0);
+    return h(
+      "div",
+      { clase: "etiqueta-nombre-editor" },
+      entrada,
+      h("button", { type: "button", clase: "boton boton-primario boton-chico", al: { click: guardar } }, "Guardar"),
+      h(
+        "button",
+        {
+          type: "button",
+          clase: "boton boton-fantasma boton-chico",
+          title: `Volver a "${x.p.nombre}"`,
+          al: { click: () => { entrada.value = ""; guardar(); } },
+        },
+        "Como en el catálogo",
+      ),
+      h("p", { clase: "campo-ayuda" }, `En el catálogo: ${x.p.nombre}. Vacío = el del catálogo. También sale así al vender.`),
+    );
+  }
+  let editando: number | null = null;
   fecha.addEventListener("change", pintarPrevia);
 
   // ------------------------------------------------ 2. sugeridos
@@ -237,6 +277,7 @@ export function seccionEtiquetasLote(): HTMLElement {
                 cambiarLote(lote.map((x, j) => (j === i ? { ...x, cantidad: Math.max(0, Math.min(Math.floor(n) || 0, MAX_LOTE - resto)) } : x)));
               };
               cantidad.addEventListener("change", () => poner(Number(cantidad.value)));
+              const terminar = () => { editando = null; pintarLote(); pintarPrevia(); };
               return h(
                 "li",
                 { clase: "etiqueta-renglon" },
@@ -245,6 +286,14 @@ export function seccionEtiquetasLote(): HTMLElement {
                   { clase: "decant-frasco-info" },
                   h("strong", null, d ? `${d.marca} ${d.nombre}` : "Perfume"),
                   h("span", { clase: "ac-detalle" }, d ? armarEtiqueta(d, { ...campos, ml: true }, fecha.value || hoy).detalle : ""),
+                  d && editando !== r.presentacionId
+                    ? h(
+                        "button",
+                        { type: "button", clase: "enlace-boton", al: { click: () => { editando = r.presentacionId; pintarLote(); } } },
+                        "✎ Cambiar nombre en la etiqueta",
+                      )
+                    : null,
+                  d && editando === r.presentacionId ? editorNombre(r.presentacionId, terminar) : null,
                 ),
                 h(
                   "div",

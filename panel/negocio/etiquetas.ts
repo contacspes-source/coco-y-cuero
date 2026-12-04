@@ -63,8 +63,10 @@ export interface TextoEtiqueta {
   detalle: string;
   /** renglón chico arriba (la marca) */
   arriba?: string;
-  /** renglón chico abajo (p. ej. "Coco & Cuero") */
+  /** renglón chico abajo (p. ej. "Coco & Cuero" o "cocoycuero.com") */
   abajo?: string;
+  /** el monograma de Coco & Cuero a la izquierda */
+  logo?: boolean;
 }
 
 const fmtDia = (fecha: Date | string) =>
@@ -94,10 +96,16 @@ export interface CamposEtiqueta {
   precio: boolean;
   /** "Coco & Cuero" abajo */
   tienda: boolean;
+  /** "cocoycuero.com" abajo */
+  sitio: boolean;
+  /** el monograma (C + L con el coco) a la izquierda */
+  logo: boolean;
 }
 
 /** Lo de siempre: nombre, ml y fecha. */
-export const CAMPOS_POR_OMISION: CamposEtiqueta = { marca: false, concentracion: false, ml: true, fecha: true, precio: false, tienda: false };
+export const CAMPOS_POR_OMISION: CamposEtiqueta = { marca: false, concentracion: false, ml: true, fecha: true, precio: false, tienda: false, sitio: false, logo: false };
+
+export const SITIO = "cocoycuero.com";
 
 export const NOMBRES_CAMPOS: { clave: keyof CamposEtiqueta; nombre: string }[] = [
   { clave: "marca", nombre: "Marca" },
@@ -105,7 +113,9 @@ export const NOMBRES_CAMPOS: { clave: keyof CamposEtiqueta; nombre: string }[] =
   { clave: "ml", nombre: "ml" },
   { clave: "fecha", nombre: "Fecha" },
   { clave: "precio", nombre: "Precio" },
+  { clave: "logo", nombre: "Logo" },
   { clave: "tienda", nombre: "Coco & Cuero" },
+  { clave: "sitio", nombre: SITIO },
 ];
 
 export interface DatosDeEtiqueta {
@@ -131,8 +141,34 @@ export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date
     .join(" · ");
   const t: TextoEtiqueta = { nombre, detalle };
   if (c.marca && d.marca?.trim()) t.arriba = limpio(d.marca).toUpperCase();
-  if (c.tienda) t.abajo = "Coco & Cuero";
+  const abajo = [c.tienda ? "Coco & Cuero" : null, c.sitio ? SITIO : null].filter(Boolean).join(" · ");
+  if (abajo) t.abajo = abajo;
+  if (c.logo) t.logo = true;
   return t;
+}
+
+// ------------------------------------------------------------------
+// Nombre que sale en la etiqueta (si quieres otro que el del catálogo)
+// ------------------------------------------------------------------
+
+/** perfumeId → nombre corto para la etiqueta. */
+export type NombresEtiqueta = Record<string, string>;
+
+export const MAX_NOMBRE_ETIQUETA = 40;
+
+/** El nombre que va impreso: el que pusiste tú o, si no, el del catálogo. */
+export function nombreEnEtiqueta(perfumeId: number, nombreCatalogo: string, nombres: NombresEtiqueta): string {
+  const propio = nombres[String(perfumeId)]?.trim();
+  return propio ? propio : nombreCatalogo;
+}
+
+/** Guarda (o borra, si lo dejas vacío o igual al del catálogo) el nombre propio. Regresa un objeto nuevo. */
+export function cambiarNombreEtiqueta(nombres: NombresEtiqueta, perfumeId: number, nombreCatalogo: string, nuevo: string): NombresEtiqueta {
+  const limpio = nuevo.trim().replace(/\s+/g, " ").slice(0, MAX_NOMBRE_ETIQUETA);
+  const r = { ...nombres };
+  if (!limpio || limpio === nombreCatalogo.trim()) delete r[String(perfumeId)];
+  else r[String(perfumeId)] = limpio;
+  return r;
 }
 
 /** Un renglón de la lista para imprimir: qué perfume, de cuántos ml y cuántas etiquetas. */

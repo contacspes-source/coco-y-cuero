@@ -8,6 +8,9 @@ import {
   esActivo,
   esFiado,
   filtrarPedidos,
+  filtrarPorPago,
+  contarPorPago,
+  type PagoEntregados,
   mensajeParaCliente,
   resumirPedidos,
   siguienteEstado,
@@ -21,7 +24,7 @@ import {
 import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { preferencias, tarjetaEtiqueta } from "../etiqueta";
-import { armarEtiqueta } from "../../negocio/etiquetas";
+import { armarEtiqueta, nombreEnEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
@@ -71,6 +74,8 @@ export function botonAvanzar(p: PedidoAdmin, alTerminar: () => void, alSesionVen
 export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
   const resumen = h("div", { clase: "tarjetas-resumen" });
   const pestanas = h("div", { clase: "pestanas", role: "tablist" });
+  const subPago = h("div", { clase: "chips-pago", role: "group", "aria-label": "Pagados o fiados" });
+  let pagoEntregados: PagoEntregados = "todos";
   const lista = h("div", { clase: "lista", role: "list" });
   const contador = h("p", { clase: "contador" });
 
@@ -124,7 +129,8 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
   });
 
   function pintarLista() {
-    const visibles = filtrarPedidos(estado.pedidos, vistaActual, busqueda);
+    const enVista = filtrarPedidos(estado.pedidos, vistaActual, busqueda);
+    const visibles = vistaActual === "entregado" ? filtrarPorPago(enVista, pagoEntregados) : enVista;
     contador.textContent = `${visibles.length} ${visibles.length === 1 ? "pedido" : "pedidos"}`;
     vaciar(
       lista,
@@ -192,7 +198,34 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
         ),
       ),
     );
+    pintarSubPago();
     pintarLista();
+  }
+
+  function pintarSubPago() {
+    subPago.hidden = vistaActual !== "entregado";
+    if (subPago.hidden) return;
+    const c = contarPorPago(estado.pedidos);
+    const chips: [PagoEntregados, string][] = [
+      ["todos", `Todos (${c.todos})`],
+      ["pagados", `Ya pagaron (${c.pagados})`],
+      ["fiados", `Fiados (${c.fiados})`],
+    ];
+    vaciar(
+      subPago,
+      ...chips.map(([v, t]) =>
+        h(
+          "button",
+          {
+            type: "button",
+            clase: `chip-pago${v === "fiados" ? " chip-pago-fiado" : ""}${pagoEntregados === v ? " activa" : ""}`,
+            "aria-pressed": String(pagoEntregados === v),
+            al: { click: () => { pagoEntregados = v; pintarSubPago(); pintarLista(); } },
+          },
+          t,
+        ),
+      ),
+    );
   }
 
   const vista = h(
@@ -206,6 +239,7 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
     ),
     resumen,
     pestanas,
+    subPago,
     h("div", { clase: "barra barra-sola" }, buscador),
     contador,
     lista,
@@ -555,7 +589,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
         p.decantMl && p.perfume
           ? h("section", { clase: "panel" }, h("h2", null, "Etiqueta del decant"), tarjetaEtiqueta(
                 armarEtiqueta(
-                  { nombre: p.perfume, marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: p.decantMl, precio: p.precioPactado },
+                  { nombre: p.perfumeId ? nombreEnEtiqueta(p.perfumeId, p.perfume ?? "", preferencias().nombres) : p.perfume, marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: p.decantMl, precio: p.precioPactado },
                   preferencias().campos,
                   new Date(p.creadoEn),
                 ),
