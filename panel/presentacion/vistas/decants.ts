@@ -30,6 +30,7 @@ import {
   frascoAbierto,
   mlEnVenta,
   nivelFrasco,
+  capacidadFrasco,
   precioDecant,
   precioFinalDecant,
   resumenDecants,
@@ -216,11 +217,11 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       } else if (f) {
         vaciar(
           cajaFrasco,
-          barraFrasco(f),
+          barraFrasco(f, presentacion.ml),
           h(
             "p",
             { clase: "decant-frasco-texto" },
-            `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(f.mlInicial)}${f.mlVendido ? ` (vendidos ${fmtMl(f.mlVendido)})` : ""}`,
+            `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(capacidadFrasco(f, presentacion.ml))}${f.mlVendido ? ` (vendidos ${fmtMl(f.mlVendido)})` : ""}`,
             apartados() > 0 ? ` · ya llevas ${fmtMl(apartados())} en esta venta` : "",
             ...tamanosActivos(estado.decants).map((t) => ` · salen ${decantsQueSalen({ mlRestante: Math.max(0, f.mlRestante - apartados()) }, t.ml)} de ${t.ml} ml`),
           ),
@@ -867,6 +868,13 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   // ================================================================ frascos abiertos
   function seccionFrascos(): HTMLElement {
     const frascos = estado.decants.frascos;
+    const mlBotella = (f: FrascoDecant) => {
+      for (const p of estado.perfumes) {
+        const pr = p.presentaciones.find((x) => x.id === f.presentacionId);
+        if (pr) return pr.ml;
+      }
+      return null;
+    };
     const nombreDe = (f: FrascoDecant) => {
       for (const p of estado.perfumes) {
         const pr = p.presentaciones.find((x) => x.id === f.presentacionId);
@@ -919,7 +927,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
                 { clase: "decant-frasco-renglon" },
                 f.sinMedir
                   ? h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), h("span", { clase: "ac-detalle" }, `De tu colección, sin medir · llevas ${fmtMl(f.mlVendido)} vendidos · costo ${fmtPesos(Math.round((f.costo / f.mlInicial) * 100) / 100)} por ml`))
-                  : h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), barraFrasco(f), h("span", { clase: "ac-detalle" }, `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(f.mlInicial)}${f.mlVendido ? ` · vendidos ${fmtMl(f.mlVendido)}` : ""} · costo ${fmtPesos(f.costo)}`)),
+                  : h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), barraFrasco(f, mlBotella(f)), h("span", { clase: "ac-detalle" }, `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(capacidadFrasco(f, mlBotella(f)))}${f.mlVendido ? ` · vendidos ${fmtMl(f.mlVendido)}` : ""} · costo ${fmtPesos(f.costo)}`)),
                 h("div", { clase: "decant-frasco-acciones" }, f.sinMedir ? null : ml, f.sinMedir ? null : guardar, cerrar),
               );
             }),
@@ -1013,13 +1021,13 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   return raiz;
 }
 
-function barraFrasco(f: FrascoDecant): HTMLElement {
-  const nivel = nivelFrasco(f);
+function barraFrasco(f: FrascoDecant, mlBotella?: number | null): HTMLElement {
+  const nivel = nivelFrasco(f, mlBotella);
   const lleno = h("span");
   lleno.style.width = `${Math.round(nivel * 100)}%`; // CSSOM: la CSP no deja style="…"
   return h(
     "div",
-    { clase: `decant-barra${nivel < 0.15 ? " poco" : ""}`, role: "meter", "aria-valuemin": "0", "aria-valuemax": String(f.mlInicial), "aria-valuenow": String(f.mlRestante), "aria-label": "ml que le quedan" },
+    { clase: `decant-barra${nivel < 0.15 ? " poco" : ""}`, role: "meter", "aria-valuemin": "0", "aria-valuemax": String(capacidadFrasco(f, mlBotella)), "aria-valuenow": String(f.mlRestante), "aria-label": "ml que le quedan" },
     lleno,
   );
 }

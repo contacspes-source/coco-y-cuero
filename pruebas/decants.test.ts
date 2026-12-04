@@ -3,6 +3,8 @@ import type { DatosDecants, FrascoDecant, LineaDecant, NuevaVentaDecant, NuevaVe
 import type { RepositorioDecants } from "../panel/datos/contratos";
 import {
   ServicioDecants,
+  capacidadFrasco,
+  nivelFrasco,
   cobroDecant,
   cobroDecants,
   costoDecant,
@@ -280,5 +282,17 @@ describe("varios decants en una venta", () => {
 
   test("pagado sin forma de pago", () => {
     expect(validarVentaDecants(varios({ formaPago: null }), frascoDe, mostrador).map((x) => x.campo)).toEqual(["forma"]);
+  });
+});
+
+describe("frasco de tu colección más grande que lo que le queda", () => {
+  test("frasco de 200 ml abierto con 100: se ve 100 de 200, a la mitad", () => {
+    const f = { mlInicial: 100, mlRestante: 100 };
+    expect(capacidadFrasco(f, 200)).toBe(200);
+    expect(nivelFrasco(f, 200)).toBe(0.5);
+  });
+  test("sin el tamaño de la botella, igual que antes", () => {
+    expect(capacidadFrasco({ mlInicial: 100 }, null)).toBe(100);
+    expect(nivelFrasco({ mlInicial: 100, mlRestante: 25 })).toBe(0.25);
   });
 });

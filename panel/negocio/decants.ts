@@ -76,9 +76,19 @@ export function precioDecant(
 /** Cuántos decants de ese tamaño salen todavía del frasco. */
 export const decantsQueSalen = (f: Pick<FrascoDecant, "mlRestante">, ml: number) => (ml > 0 ? Math.floor(f.mlRestante / ml + 1e-9) : 0);
 
+/**
+ * Tamaño real del frasco. Uno de tu colección guarda como ml iniciales lo
+ * que le quedaba al abrirlo (p. ej. 100 de un frasco de 200), así que la
+ * capacidad es el tamaño de la botella del catálogo si es mayor.
+ */
+export const capacidadFrasco = (f: Pick<FrascoDecant, "mlInicial">, mlBotella?: number | null) =>
+  Math.max(f.mlInicial, mlBotella && mlBotella > 0 ? mlBotella : 0);
+
 /** Porcentaje que le queda al frasco (0 a 1), para la barrita. */
-export const nivelFrasco = (f: Pick<FrascoDecant, "mlRestante" | "mlInicial">) =>
-  f.mlInicial > 0 ? Math.max(0, Math.min(1, f.mlRestante / f.mlInicial)) : 0;
+export const nivelFrasco = (f: Pick<FrascoDecant, "mlRestante" | "mlInicial">, mlBotella?: number | null) => {
+  const cap = capacidadFrasco(f, mlBotella);
+  return cap > 0 ? Math.max(0, Math.min(1, f.mlRestante / cap)) : 0;
+};
 
 export const precioFinalDecant = (n: Pick<NuevaVentaDecant, "precioLista" | "descuento">) => n.precioLista - (n.descuento || 0);
 
