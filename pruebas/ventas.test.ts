@@ -10,6 +10,8 @@ import {
   enlaceWhatsApp,
   filtrarClientes,
   filtrarPedidos,
+  filtrarPorPago,
+  contarPorPago,
   mensajeParaCliente,
   normalizarTelefono,
   resumirPedidos,
@@ -177,6 +179,14 @@ describe("listas", () => {
   test("en curso = los que no han terminado", () =>
     expect(filtrarPedidos(lista, "activos", "").map((p) => p.id)).toEqual([1, 2, 3]));
   test("por estado", () => expect(filtrarPedidos(lista, "entregado", "").map((p) => p.id)).toEqual([4]));
+  test("entregados: separa los que ya pagaron de los fiados", () => {
+    const con = [...lista, pedido({ id: 6, estado: "entregado", anticipo: 200, saldo: 800 })];
+    const entregados = filtrarPedidos(con, "entregado", "");
+    expect(filtrarPorPago(entregados, "pagados").map((p) => p.id)).toEqual([4]);
+    expect(filtrarPorPago(entregados, "fiados").map((p) => p.id)).toEqual([6]);
+    expect(filtrarPorPago(entregados, "todos").map((p) => p.id)).toEqual([4, 6]);
+    expect(contarPorPago(con)).toEqual({ todos: 2, pagados: 1, fiados: 1 });
+  });
   test("búsqueda por cliente sin acentos", () => expect(filtrarPedidos(lista, "todos", "beto").map((p) => p.id)).toEqual([2]));
   test("búsqueda por número de pedido", () => expect(filtrarPedidos(lista, "todos", "#3").map((p) => p.id)).toEqual([3]));
 

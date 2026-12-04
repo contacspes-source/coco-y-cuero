@@ -95,6 +95,16 @@ Si un cliente se lleva varios decants, elige el primero (perfume, ml y precio) y
 
 Requiere aplicar una vez `supabase/migrations/20261204000000_027_varios_decants.sql` en el SQL Editor. Sin ella, vender un solo decant funciona igual que antes; con dos o más el panel avisa que falta la 027.
 
+## Inventario (Panel → Inventario)
+
+Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.
+
+## Decants: perfumes de tu colección y etiquetas
+
+- **De mi colección**: en Vender, si buscas un perfume que no está en el catálogo aparece "Agregar «…» de mi colección". Se da de alta oculto en la página (no sale en cocoycuero.com) con su botella y precio, y queda listo para abrir el frasco.
+- **Etiquetas**: se puede agregar el logo (monograma en blanco y negro, `publico/assets/img/logo-etiqueta.png`) y "cocoycuero.com". En la lista para imprimir, "Cambiar nombre en la etiqueta" pone otro nombre para ese perfume (se recuerda en ese aparato y también sale al vender).
+- **Pedidos → Entregados** se separa en Ya pagaron / Fiados.
+
 ## Agregar o cambiar perfumes
 
 Desde el panel (`/panel/`). El sitio los muestra en cuanto guardas: ya no hay que editar archivos ni publicar.

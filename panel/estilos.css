@@ -1302,3 +1302,38 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-anterior-texto .renglon-titulo { white-space: normal; }
 .rifa-anteriores-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .rifa-anteriores-resumen { margin: 0; font-size: 14px; color: var(--tinta-suave); }
+
+/* Entregados: ya pagaron / fiados */
+.chips-pago { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 14px; }
+.chips-pago[hidden] { display: none; }
+.chip-pago { border: 1px solid var(--linea-fuerte); background: var(--papel); color: var(--tinta-suave); padding: 8px 15px; min-height: 40px; border-radius: 999px; font-size: 13.5px; cursor: pointer; }
+.chip-pago.activa { background: var(--sano-fondo); color: var(--sano); border-color: transparent; font-weight: 600; }
+.chip-pago-fiado.activa { background: var(--bajo-fondo); color: var(--bajo); }
+
+/* Etiquetas: cambiar el nombre que sale impreso */
+.enlace-boton { border: 0; background: none; padding: 6px 0; min-height: 34px; color: var(--tinta-suave); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; cursor: pointer; text-align: left; }
+.enlace-boton:hover { color: var(--ebano); }
+.etiqueta-nombre-editor { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.etiqueta-nombre-editor .etiqueta-nombre-entrada { flex: 1 1 180px; min-height: 40px; font-size: 16px; }
+.etiqueta-nombre-editor .campo-ayuda { flex-basis: 100%; margin: 0; }
+
+/* Inventario */
+.inventario-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.inventario-acciones:empty { display: none; }
+.inv-periodo-texto { align-self: center; font-size: 13px; color: var(--tinta-suave); margin-right: 2px; }
+.inv-sobre-pedido { background: transparent; border: 1px dashed var(--linea-fuerte); color: var(--tinta-tenue); }
+.renglon-inventario .renglon-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.renglon-inventario .renglon-etiquetas .chip-estado.e-fiado { margin-left: 0; }
+.inv-surtir { border-left: 3px solid var(--bajo); }
+.inv-motivo { color: var(--bajo); font-weight: 500; }
+.renglon.renglon-inventario { grid-template-columns: 64px minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 2fr); }
+@media (max-width: 1020px) {
+  .renglon.renglon-inventario { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "foto nombre cifras" "foto etiquetas cifras"; row-gap: 6px; }
+  .renglon-inventario .renglon-foto { grid-area: foto; }
+  .renglon-inventario .renglon-nombre { grid-area: nombre; }
+  .renglon-inventario .renglon-etiquetas { display: flex; grid-area: etiquetas; }
+  .renglon-inventario .renglon-cifras { grid-area: cifras; }
+}
+@media (max-width: 680px) {
+  .renglon.renglon-inventario { grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: "foto nombre" "etiquetas etiquetas" "cifras cifras"; }
+}

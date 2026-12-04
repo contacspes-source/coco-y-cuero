@@ -263,6 +263,20 @@ export function filtrarPedidos(lista: PedidoAdmin[], vista: VistaPedidos, texto:
   });
 }
 
+/** Dentro de Entregados: los que ya pagaron todo o los que deben (fiado). */
+export type PagoEntregados = "todos" | "pagados" | "fiados";
+
+export function filtrarPorPago(lista: PedidoAdmin[], pago: PagoEntregados): PedidoAdmin[] {
+  if (pago === "todos") return lista;
+  return lista.filter((p) => (pago === "fiados" ? esFiado(p) : p.estado === "entregado" && p.saldo <= 0));
+}
+
+export function contarPorPago(lista: PedidoAdmin[]): Record<PagoEntregados, number> {
+  const entregados = lista.filter((p) => p.estado === "entregado");
+  const fiados = entregados.filter(esFiado).length;
+  return { todos: entregados.length, pagados: entregados.length - fiados, fiados };
+}
+
 export function resumirPedidos(lista: PedidoAdmin[]) {
   const de = (e: EstadoPedido) => lista.filter((p) => p.estado === e);
   const activos = lista.filter((p) => esActivo(p.estado));

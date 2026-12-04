@@ -20,6 +20,7 @@ import {
   medidasEtiqueta,
   tamanoEtiqueta,
   type CamposEtiqueta,
+  type NombresEtiqueta,
   type TamanoEtiqueta,
   type TextoEtiqueta,
 } from "../negocio/etiquetas";
@@ -36,15 +37,18 @@ export interface PreferenciasEtiqueta {
   alVender: boolean;
   /** qué lleva la etiqueta (nombre siempre) */
   campos: CamposEtiqueta;
+  /** perfumeId → nombre que quieres en la etiqueta (si no, el del catálogo) */
+  nombres: NombresEtiqueta;
 }
 
 const CLAVE = "cyc-etiqueta";
-const POR_OMISION: PreferenciasEtiqueta = { tamano: "40x12", densidad: 3, voltear: false, alVender: true, campos: CAMPOS_POR_OMISION };
+const POR_OMISION: PreferenciasEtiqueta = { tamano: "40x12", densidad: 3, voltear: false, alVender: true, campos: CAMPOS_POR_OMISION, nombres: {} };
 
 export function preferencias(): PreferenciasEtiqueta {
   try {
     const guardadas = JSON.parse(localStorage.getItem(CLAVE) ?? "{}") as Partial<PreferenciasEtiqueta>;
-    return { ...POR_OMISION, ...guardadas, campos: { ...CAMPOS_POR_OMISION, ...guardadas.campos } };
+    const nombres = guardadas.nombres && typeof guardadas.nombres === "object" ? guardadas.nombres : {};
+    return { ...POR_OMISION, ...guardadas, campos: { ...CAMPOS_POR_OMISION, ...guardadas.campos }, nombres };
   } catch {
     return { ...POR_OMISION };
   }
@@ -56,6 +60,28 @@ export function guardarPreferencias(p: Partial<PreferenciasEtiqueta>) {
   } catch {
     /* modo privado: no se recuerdan */
   }
+}
+
+// ------------------------------------------------------------ logo
+/** Monograma de Coco & Cuero ya en blanco y negro (para térmicas), servido junto al sitio. */
+const RUTA_LOGO = "/assets/img/logo-etiqueta.png";
+let logo: HTMLImageElement | null = null;
+let cargaLogo: Promise<void> | null = null;
+
+/** Carga el logo una vez. Si falla, la etiqueta sale sin logo. */
+export function logoListo(): Promise<void> {
+  if (!cargaLogo) {
+    cargaLogo = new Promise((listo) => {
+      const img = new Image();
+      img.onload = () => {
+        logo = img;
+        listo();
+      };
+      img.onerror = () => listo();
+      img.src = RUTA_LOGO;
+    });
+  }
+  return cargaLogo;
 }
 
 // ------------------------------------------------------------ dibujo
@@ -75,16 +101,33 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
 
   // las térmicas 2×1 se comen 1-2 mm de la orilla: ahí se deja más aire
   const margen = t.tienda ? 18 : 6;
-  const util = ancho - margen * 2;
-  const detalle = texto.detalle ? Math.max(12, Math.round(alto * 0.22)) : 0;
-  const chico = Math.max(10, Math.round(alto * 0.15));
+  // logo a la izquierda: un cuadro del alto de la etiqueta; el texto se centra en lo que sobra
+  const conLogo = texto.logo === true && logo !== null;
+  const ladoLogo = conLogo ? Math.round(Math.min(alto - margen * 2, ancho * 0.34)) : 0;
+  const izq = conLogo ? margen + ladoLogo + Math.round(margen / 2) : margen;
+  const util = ancho - izq - margen;
+  const cx = izq + util / 2;
+  if (conLogo) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(logo!, margen, (alto - ladoLogo) / 2, ladoLogo, ladoLogo);
+  }
+  // los renglones chicos se achican hasta caber a lo ancho (sin aplastar las letras)
+  const cabe = (fuente: string, txt: string | undefined) => {
+    if (!txt) return true;
+    ctx.font = fuente;
+    return ctx.measureText(txt).width <= util;
+  };
+  let detalle = texto.detalle ? Math.max(12, Math.round(alto * 0.22)) : 0;
+  while (detalle > 10 && !cabe(`500 ${detalle}px ${FUENTE}`, texto.detalle)) detalle--;
+  let chico = Math.max(10, Math.round(alto * 0.15));
+  while (chico > 9 && !(cabe(`600 ${chico}px ${FUENTE}`, texto.arriba) && cabe(`italic 500 ${chico}px ${FUENTE}`, texto.abajo))) chico--;
   const arriba = texto.arriba ? chico + 2 : 0;
   const abajo = texto.abajo ? chico + 2 : 0;
   const espacioNombre = alto - detalle - arriba - abajo - margen * 2 - (detalle ? 2 : 0);
 
   if (texto.arriba) {
     ctx.font = `600 ${chico}px ${FUENTE}`;
-    ctx.fillText(texto.arriba, ancho / 2, margen + chico * 0.85, util);
+    ctx.fillText(texto.arriba, cx, margen + chico * 0.85, util);
   }
 
   // nombre: una línea lo más grande posible; si no cabe, dos líneas
@@ -116,17 +159,17 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   const altoBloque = tam * lineas.length * 1.05;
   let y = margen + arriba + (espacioNombre - altoBloque) / 2 + tam * 0.85;
   for (const l of lineas) {
-    ctx.fillText(l, ancho / 2, y, util);
+    ctx.fillText(l, cx, y, util);
     y += tam * 1.05;
   }
 
   if (texto.detalle) {
     ctx.font = `500 ${detalle}px ${FUENTE}`;
-    ctx.fillText(texto.detalle, ancho / 2, alto - margen - abajo, util);
+    ctx.fillText(texto.detalle, cx, alto - margen - abajo, util);
   }
   if (texto.abajo) {
     ctx.font = `italic 500 ${chico}px ${FUENTE}`;
-    ctx.fillText(texto.abajo, ancho / 2, alto - margen, util);
+    ctx.fillText(texto.abajo, cx, alto - margen, util);
   }
   return c;
 }
@@ -144,6 +187,7 @@ export function aBitmap(c: HTMLCanvasElement): Bitmap {
 
 /** Comparte la imagen (iPad: "Guardar imagen" → Fotos) o la descarga. */
 export async function compartirEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta): Promise<void> {
+  if (texto.logo) await logoListo();
   const c = dibujarEtiqueta(texto, t, 4);
   const blob = await new Promise<Blob>((r, x) => c.toBlob((b) => (b ? r(b) : x(new Error("No se pudo crear la imagen."))), "image/png"));
   const nombre = `etiqueta-${texto.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "decant"}.png`;
@@ -175,8 +219,9 @@ export function imprimirEnTienda(texto: TextoEtiqueta, t: TamanoEtiqueta, copias
 }
 
 /** Varias etiquetas (distintas o repetidas) en una sola impresión: una página cada una. */
-export function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): Promise<void> {
-  if (textos.length === 0) return Promise.resolve();
+export async function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): Promise<void> {
+  if (textos.length === 0) return;
+  if (textos.some((x) => x.logo)) await logoListo();
   // la misma etiqueta repetida se dibuja una vez
   const urls = new Map<string, string>();
   const urlDe = (x: TextoEtiqueta) => {
@@ -214,7 +259,7 @@ export function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): Promis
     return img;
   });
   Object.assign(doc.body.style, { margin: "0" });
-  return Promise.all(imagenes.map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = () => r(null); })))).then(() => {
+  await Promise.all(imagenes.map((img) => (img.complete ? Promise.resolve() : new Promise((r) => { img.onload = img.onerror = () => r(null); })))).then(() => {
     ventana!.focus();
     ventana!.print();
     // el marco se quita después: algunos navegadores imprimen en segundo plano
@@ -225,6 +270,7 @@ export function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): Promis
 /** Imprime por Bluetooth con las preferencias guardadas. */
 export async function imprimirEtiqueta(texto: TextoEtiqueta, copias = 1): Promise<void> {
   const p = preferencias();
+  if (texto.logo) await logoListo();
   const bitmap = aBitmap(dibujarEtiqueta(texto, tamanoEtiqueta(p.tamano)));
   await servicios.etiquetas.imprimir(bitmap, { densidad: p.densidad, voltear: p.voltear, copias });
 }
@@ -235,6 +281,7 @@ export function tarjetaEtiqueta(texto: TextoEtiqueta): HTMLElement {
   const t = tamanoEtiqueta(preferencias().tamano);
   const previa = h("div", { clase: `etiqueta-previa${t.tienda ? " etiqueta-previa-tienda" : ""}` });
   previa.replaceChildren(dibujarEtiqueta(texto, t, 3));
+  if (texto.logo) void logoListo().then(() => previa.replaceChildren(dibujarEtiqueta(texto, t, 3)));
   const copias = h("input", { type: "number", min: 1, max: 10, value: 1, inputmode: "numeric", clase: "etiqueta-copias", "aria-label": "Copias" });
   const nCopias = () => Math.max(1, Math.min(10, Number(copias.value) || 1));
   const imprimir = h("button", { type: "button", clase: "boton boton-primario" }, "Imprimir etiqueta");

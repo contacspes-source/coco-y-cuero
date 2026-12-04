@@ -41,7 +41,7 @@ import {
   validarVentaDecants,
 } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
-import { armarEtiqueta, tamanoEtiqueta } from "../../negocio/etiquetas";
+import { armarEtiqueta, nombreEnEtiqueta, tamanoEtiqueta } from "../../negocio/etiquetas";
 import { FORMAS_PAGO, type ClienteDeVenta } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { ajustesImpresora, imprimirEtiqueta, imprimirLote, preferencias, tarjetaEtiqueta } from "../etiqueta";
@@ -49,6 +49,7 @@ import { estado, recargar, recargarDecants, recargarVentas, servicios } from "..
 import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
 import { seccionEtiquetasLote } from "./etiquetas-lote";
+import { formularioAltaColeccion } from "../alta-coleccion";
 import { avisoRifa, cargarRifaAbierta, darBoletoDeVenta } from "../rifa-en-venta";
 import { problemasPorRifa } from "../../negocio/rifas";
 import type { Rifa } from "../../../compartido/tipos";
@@ -188,8 +189,13 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       placeholder: "Perfume: khamrah, asad, 9pm…",
       fuente: opciones,
       foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
-      sinResultados: "No está en el catálogo. Dalo de alta primero en Catálogo.",
+      sinResultados: "No está en el catálogo.",
+      extra: (texto) =>
+        texto.trim().length >= 2
+          ? { titulo: `Agregar «${texto.trim()}» de mi colección`, detalle: "¿Lo tienes pero no está en el catálogo? Agrégalo aquí (no sale en la página)", al: () => abrirAltaColeccion(texto) }
+          : null,
       alElegir: (o) => {
+        if (o) cerrarAltaColeccion();
         presentacion = o?.dato ?? null;
         precioTocado = false;
         pintarFrasco();
@@ -197,6 +203,29 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
         refrescar();
       },
     });
+
+    // perfume de tu colección que no está en el catálogo
+    const cajaAlta = h("div", { hidden: true });
+    function cerrarAltaColeccion() {
+      cajaAlta.hidden = true;
+      vaciar(cajaAlta);
+    }
+    function abrirAltaColeccion(texto: string) {
+      vaciar(
+        cajaAlta,
+        formularioAltaColeccion(texto, {
+          alGuardar: (p) => {
+            cerrarAltaColeccion();
+            const o = opciones().find((x) => x.dato.presentacionId === p.presentacionId);
+            if (o) buscaPerfume.elegir(o);
+          },
+          alCancelar: cerrarAltaColeccion,
+          alSesionVencida,
+        }),
+      );
+      cajaAlta.hidden = false;
+      setTimeout(() => cajaAlta.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
+    }
 
     const cajaFrasco = h("div", { clase: "decant-frasco", dataset: { campo: "frasco" } });
     function pintarFrasco() {
@@ -553,6 +582,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       },
       h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "1"), "¿Qué perfume?"),
       h("div", { clase: "campo", dataset: { campo: "presentacion" } }, buscaPerfume.elemento, h("p", { clase: "campo-error", role: "alert" })),
+      cajaAlta,
       cajaFrasco,
       h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "2"), "¿De cuántos ml?"),
       h("div", { clase: "campo", dataset: { campo: "ml" } }, chipsMl, h("p", { clase: "campo-error", role: "alert" })),
@@ -585,7 +615,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     function pintarExito(ids: number[], vendidos: { linea: LineaDecant; p: PresentacionElegible }[], total: number) {
       const textos = vendidos.map(({ linea, p }) =>
         armarEtiqueta(
-          { nombre: p.nombre, marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: linea.ml, precio: precioFinalDecant(linea) },
+          { nombre: nombreEnEtiqueta(p.perfumeId, p.nombre, preferencias().nombres), marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: linea.ml, precio: precioFinalDecant(linea) },
           preferencias().campos,
         ),
       );
@@ -692,13 +722,14 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   // ================================================================ abrir frasco
   function abrirFrascoForm(p: PresentacionElegible, alAbrir: () => Promise<void>): HTMLElement {
-    let deColeccion = false;
+    // un perfume oculto en la página casi siempre es de tu colección
+    let deColeccion = !p.publicado;
     const sinMedir = h("input", { type: "checkbox", checked: true });
     const filaSinMedir = h("label", { clase: "casilla" }, sinMedir, " No sé cuántos ml le quedan: contar lo vendido hasta que se acabe");
     const ml = h("input", { type: "number", min: 1, step: 1, inputmode: "decimal", value: String(p.ml) });
     const costo = h("input", { type: "number", min: 0, step: 10, inputmode: "decimal", value: p.costo === null ? "" : String(p.costo) });
     const ayudaCosto = h("p", { clase: "campo-ayuda" });
-    const nuevo = h("button", { type: "button", clase: "chip-forma elegida" }, "Frasco nuevo");
+    const nuevo = h("button", { type: "button", clase: "chip-forma" }, "Frasco nuevo");
     const coleccion = h("button", { type: "button", clase: "chip-forma" }, "De mi colección");
     const explica = h("p", { clase: "campo-ayuda" });
     const boton = h("button", { type: "button", clase: "boton boton-primario boton-chico" }, "Abrir frasco");
@@ -760,6 +791,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       err,
       boton,
     );
+    if (deColeccion) ml.value = "";
     pintarModo();
     return caja;
   }

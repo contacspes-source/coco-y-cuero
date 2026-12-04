@@ -19,6 +19,8 @@ import {
   totalLote,
   MAX_LOTE,
   trabajoNiimbot,
+  nombreEnEtiqueta,
+  cambiarNombreEtiqueta,
 } from "../panel/negocio/etiquetas";
 
 describe("texto de la etiqueta: nombre, ml y fecha", () => {
@@ -104,7 +106,7 @@ describe("ServicioEtiquetas", () => {
 
 describe("etiqueta con los campos que elijas", () => {
   const d = { nombre: " Khamrah  Qahwa ", marca: "Lattafa", tipo: "EDP", ml: 5, precio: 95 };
-  const todos = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true };
+  const todos = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true, sitio: false, logo: false };
 
   test("por omisión sale igual que antes: nombre, ml y fecha", () => {
     const f = new Date("2026-11-30T01:00:00Z");
@@ -121,8 +123,16 @@ describe("etiqueta con los campos que elijas", () => {
   });
 
   test("solo el nombre", () => {
-    const nada = { marca: false, concentracion: false, ml: false, fecha: false, precio: false, tienda: false };
+    const nada = { marca: false, concentracion: false, ml: false, fecha: false, precio: false, tienda: false, sitio: false, logo: false };
     expect(armarEtiqueta(d, nada)).toEqual({ nombre: "Khamrah Qahwa", detalle: "" });
+  });
+
+  test("logo y sitio", () => {
+    const t = armarEtiqueta(d, { ...CAMPOS_POR_OMISION, logo: true, sitio: true, tienda: true }, "2026-12-07");
+    expect(t.logo).toBe(true);
+    expect(t.abajo).toBe("Coco & Cuero · cocoycuero.com");
+    expect(armarEtiqueta(d, { ...CAMPOS_POR_OMISION, sitio: true }).abajo).toBe("cocoycuero.com");
+    expect(armarEtiqueta(d, CAMPOS_POR_OMISION).logo).toBeUndefined();
   });
 
   test("la fecha AAAA-MM-DD es ese día en México, sin brincar por la zona horaria", () => {
@@ -177,5 +187,18 @@ describe("sugerencias de lo que tienes", () => {
       ["Khamrah", true, "Frasco abierto"],
       ["9pm", false, "3 en existencia · 100 ml"],
     ]);
+  });
+});
+
+describe("nombre propio en la etiqueta", () => {
+  test("usa el tuyo si lo pusiste; si no, el del catálogo", () => {
+    expect(nombreEnEtiqueta(7, "Khamrah Qahwa", {})).toBe("Khamrah Qahwa");
+    expect(nombreEnEtiqueta(7, "Khamrah Qahwa", { "7": "Qahwa" })).toBe("Qahwa");
+  });
+  test("vacío o igual al del catálogo lo borra", () => {
+    const n = cambiarNombreEtiqueta({}, 7, "Khamrah Qahwa", "  Qahwa   café ");
+    expect(n).toEqual({ "7": "Qahwa café" });
+    expect(cambiarNombreEtiqueta(n, 7, "Khamrah Qahwa", "")).toEqual({});
+    expect(cambiarNombreEtiqueta(n, 7, "Khamrah Qahwa", "Khamrah Qahwa")).toEqual({});
   });
 });
