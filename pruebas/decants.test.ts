@@ -1,15 +1,19 @@
 import { describe, expect, test } from "vitest";
-import type { DatosDecants, FrascoDecant, NuevaVentaDecant, PedidoAdmin } from "../compartido/tipos";
+import type { DatosDecants, FrascoDecant, LineaDecant, NuevaVentaDecant, NuevaVentaDecants, PedidoAdmin } from "../compartido/tipos";
 import type { RepositorioDecants } from "../panel/datos/contratos";
 import {
   ServicioDecants,
   cobroDecant,
+  cobroDecants,
   costoDecant,
   decantsQueSalen,
   precioDecant,
   precioSugeridoDecant,
+  mlEnVenta,
   resumenDecants,
+  totalDecants,
   validarVentaDecant,
+  validarVentaDecants,
 } from "../panel/negocio/decants";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 
@@ -130,7 +134,7 @@ describe("resumen del día", () => {
 
 describe("ServicioDecants", () => {
   function repoFalso() {
-    const llamadas: { vender: NuevaVentaDecant[]; abrir: unknown[][]; borrar: number[] } = { vender: [], abrir: [], borrar: [] };
+    const llamadas: { vender: NuevaVentaDecant[]; varios: NuevaVentaDecants[]; abrir: unknown[][]; borrar: number[] } = { vender: [], varios: [], abrir: [], borrar: [] };
     const repo: RepositorioDecants = {
       cargar: async () => datos,
       guardarTamano: async () => {},
@@ -139,6 +143,7 @@ describe("ServicioDecants", () => {
       abrirFrasco: async (...a) => { llamadas.abrir.push(a); return 2; },
       ajustarFrasco: async () => {},
       venderDecant: async (v) => { llamadas.vender.push(v); return 55; },
+      venderDecants: async (v) => { llamadas.varios.push(v); return v.lineas.map((_, i) => 60 + i); },
       borrarVenta: async (id) => { llamadas.borrar.push(id); },
     };
     return { repo, llamadas };
@@ -190,9 +195,90 @@ describe("ServicioDecants", () => {
     expect(llamadas.borrar).toEqual([55]);
   });
 
+  test("varios decants: un solo cliente de mostrador, cobra el total", async () => {
+    const { repo, llamadas } = repoFalso();
+    let creados = 0;
+    const s = new ServicioDecants(repo, { guardarCliente: async () => { creados++; return 77; } });
+    const r = await s.venderVarios(varios(), frascoDe, { tipo: "mostrador", id: null });
+    expect(r).toEqual({ pedidoIds: [60, 61, 62], clienteId: 77 });
+    expect(creados).toBe(1);
+    expect(llamadas.varios[0]).toMatchObject({ clienteId: 77, abono: 270, formaPago: "efectivo" });
+  });
+
+  test("varios decants que no caben en el frasco: no toca la base", async () => {
+    const { repo, llamadas } = repoFalso();
+    const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
+    const lineas = [linea({ ml: 10 }), linea({ ml: 10 }), linea({ ml: 10 }), linea({ ml: 10 }), linea({ ml: 10 })];
+    await expect(s.venderVarios(varios({ lineas }), frascoDe, { tipo: "existente", id: 3 })).rejects.toBeInstanceOf(ErrorDeValidacion);
+    expect(llamadas.varios).toEqual([]);
+  });
+
   test("corregir ml fuera de rango", async () => {
     const { repo } = repoFalso();
     const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
     await expect(s.ajustarFrasco(frasco as FrascoDecant, 120)).rejects.toBeInstanceOf(ErrorDeValidacion);
+  });
+});
+
+// ------------------------------------------------------------------ varios
+const otro: FrascoDecant = { ...frasco, id: 2, presentacionId: 80, mlRestante: 8 };
+const frascoDe = (id: number) => (id === 70 ? frasco : id === 80 ? otro : null);
+const linea = (l: Partial<LineaDecant> = {}): LineaDecant => ({ presentacionId: 70, ml: 10, precioLista: 110, descuento: 0, recordarPrecio: false, ...l });
+const varios = (v: Partial<NuevaVentaDecants> = {}): NuevaVentaDecants => ({
+  clienteId: 3,
+  lineas: [linea(), linea(), linea({ presentacionId: 80, ml: 5, precioLista: 60, descuento: 10 })],
+  pago: "pagado",
+  abono: 0,
+  formaPago: "efectivo",
+  notaInterna: "",
+  ...v,
+});
+const mostrador = { tipo: "mostrador", id: 1 } as const;
+const beto = { tipo: "existente", id: 3 } as const;
+
+describe("varios decants en una venta", () => {
+  test("total y cobro suman todos los decants (con descuento)", () => {
+    expect(totalDecants(varios().lineas)).toBe(270);
+    expect(cobroDecants(varios())).toBe(270);
+    expect(cobroDecants(varios({ pago: "fiado", abono: 100 }))).toBe(100);
+    expect(cobroDecants(varios({ pago: "fiado", abono: 0 }))).toBe(0);
+  });
+
+  test("una venta válida no tiene problemas", () => {
+    expect(validarVentaDecants(varios(), frascoDe, mostrador)).toEqual([]);
+  });
+
+  test("sin decants pide elegir el perfume", () => {
+    expect(validarVentaDecants(varios({ lineas: [] }), frascoDe, mostrador).map((p) => p.campo)).toEqual(["presentacion"]);
+  });
+
+  test("los del mismo perfume se suman contra su frasco", () => {
+    // al frasco le quedan 42 ml: 4 de 10 caben, 5 no
+    const cuatro = Array.from({ length: 4 }, () => linea());
+    expect(validarVentaDecants(varios({ lineas: cuatro }), frascoDe, mostrador)).toEqual([]);
+    const p = validarVentaDecants(varios({ lineas: [...cuatro, linea()] }), frascoDe, mostrador);
+    expect(p.map((x) => x.campo)).toEqual(["ml"]);
+    expect(p[0]!.mensaje).toContain("2 ml");
+  });
+
+  test("ml en la venta por perfume", () => {
+    expect(mlEnVenta(varios().lineas, 70)).toBe(20);
+    expect(mlEnVenta(varios().lineas, 80)).toBe(5);
+    expect(mlEnVenta(varios().lineas, null)).toBe(0);
+  });
+
+  test("perfume sin frasco abierto", () => {
+    const p = validarVentaDecants(varios({ lineas: [linea({ presentacionId: 99 })] }), frascoDe, mostrador);
+    expect(p.map((x) => x.campo)).toContain("frasco");
+  });
+
+  test("fiado: el abono se compara con el total, no con un decant", () => {
+    expect(validarVentaDecants(varios({ pago: "fiado", abono: 150 }), frascoDe, beto)).toEqual([]);
+    expect(validarVentaDecants(varios({ pago: "fiado", abono: 270 }), frascoDe, beto).map((x) => x.campo)).toContain("abono");
+    expect(validarVentaDecants(varios({ pago: "fiado", abono: 0 }), frascoDe, mostrador).map((x) => x.campo)).toContain("pago");
+  });
+
+  test("pagado sin forma de pago", () => {
+    expect(validarVentaDecants(varios({ formaPago: null }), frascoDe, mostrador).map((x) => x.campo)).toEqual(["forma"]);
   });
 });

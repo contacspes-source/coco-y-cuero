@@ -89,6 +89,12 @@ Las ventas fiadas y el inventario necesitan dos archivos SQL. Sin ellos el panel
 
 Requiere aplicar una vez `supabase/migrations/20261201010000_022_compras_y_gastos.sql` en el SQL Editor (igual que arriba). Funciona aplicada antes o después de la 021 (decants).
 
+## Varios decants en una venta (Panel → Decants → Vender)
+
+Si un cliente se lleva varios decants, elige el primero (perfume, ml y precio) y toca **＋ Agregar otro perfume**. Ese decant pasa a la lista "En esta venta" y eliges el siguiente. El cliente y el pago se capturan una sola vez, por el total, y al registrar se guardan todos juntos: si uno no se puede (por ejemplo, al frasco ya no le alcanza), no se guarda ninguno. Al final puedes imprimir todas las etiquetas de una vez. Cada decant sigue siendo su propia venta, así que Ventas, Frascos, Reportes y "borrar venta" funcionan igual. La rifa automática da un boleto por compra.
+
+Requiere aplicar una vez `supabase/migrations/20261204000000_027_varios_decants.sql` en el SQL Editor. Sin ella, vender un solo decant funciona igual que antes; con dos o más el panel avisa que falta la 027.
+
 ## Agregar o cambiar perfumes
 
 Desde el panel (`/panel/`). El sitio los muestra en cuanto guardas: ya no hay que editar archivos ni publicar.

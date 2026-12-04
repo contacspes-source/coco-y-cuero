@@ -20,6 +20,7 @@ import type {
   ClienteAdmin,
   ClienteEditable,
   NuevaVentaDecant,
+  NuevaVentaDecants,
   NuevoPedido,
   PedidoAdmin,
   Perfume,
@@ -118,6 +119,8 @@ export interface RepositorioDecants {
   ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void>;
   /** `abono` ya trae lo que se cobra al registrar. Devuelve el id del pedido. */
   venderDecant(v: NuevaVentaDecant): Promise<number>;
+  /** Varios decants en una sola transacción. `abono` ya trae lo que se cobra. Devuelve los ids, en orden. */
+  venderDecants(v: NuevaVentaDecants): Promise<number[]>;
   /** Borra una venta de decant (con pagos y costo) y regresa los ml al frasco. */
   borrarVenta(pedidoId: number): Promise<void>;
 }
