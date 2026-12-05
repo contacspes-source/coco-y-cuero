@@ -13,7 +13,7 @@ import { opcionesDePerfume, type PresentacionElegible } from "../negocio/busqued
 import { perfumeRapido, separarMarca } from "../negocio/catalogo";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../negocio/errores";
 import { leerNumero } from "../negocio/precios-costos";
-import { estado, recargar, servicios } from "./estado";
+import { estado, recargar, recargarDecants, servicios } from "./estado";
 import { avisar, campo, conBotonOcupado, h, marcarErrores, selector } from "./ui";
 
 export function formularioAltaColeccion(
@@ -55,7 +55,9 @@ export function formularioAltaColeccion(
     try {
       const id = await conBotonOcupado(guardar, "Guardando…", async () => {
         const id = await servicios.catalogo.guardar(p);
-        await recargar();
+        // aparece en Decants → Mi colección (sin la migración 028 se adivina igual)
+        await servicios.decants.marcarColeccion(id, true).catch(() => {});
+        await Promise.all([recargar(), recargarDecants()]);
         return id;
       });
       const o = opcionesDePerfume(estado.perfumes).find((x) => x.dato.perfumeId === id && x.dato.ml === p.presentaciones[0]!.ml);

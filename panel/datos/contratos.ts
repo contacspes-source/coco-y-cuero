@@ -113,6 +113,12 @@ export interface RepositorioDecants {
   guardarTamano(t: TamanoDecant): Promise<void>;
   borrarTamano(ml: number): Promise<void>;
   borrarPrecio(perfumeId: number, ml: number): Promise<void>;
+  /** Precio fijo de decant de un perfume en un tamaño. */
+  guardarPrecio(perfumeId: number, ml: number, precio: number): Promise<void>;
+  /** Marca o desmarca un perfume como de tu colección (migración 028). */
+  marcarColeccion(perfumeId: number, deColeccion: boolean): Promise<void>;
+  /** Nombre que sale en la etiqueta; null = el del catálogo (migración 028). */
+  guardarNombreEtiqueta(perfumeId: number, nombre: string | null): Promise<void>;
   /** Devuelve el id del frasco. `descontar` saca una pieza del inventario. `sinMedir`: se vende sin tope de ml. */
   abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean, sinMedir: boolean): Promise<number>;
   /** mlRestante null = no cambiarlo. */

@@ -16,6 +16,8 @@
 import type { Bitmap } from "../negocio/etiquetas";
 import {
   CAMPOS_POR_OMISION,
+  cambiarNombreEtiqueta,
+  nombreEnEtiqueta,
   TAMANOS_ETIQUETA,
   medidasEtiqueta,
   tamanoEtiqueta,
@@ -25,7 +27,7 @@ import {
   type TextoEtiqueta,
 } from "../negocio/etiquetas";
 import { mensajeDe } from "../negocio/errores";
-import { servicios } from "./estado";
+import { estado, recargarDecants, servicios } from "./estado";
 import { avisar, conBotonOcupado, h } from "./ui";
 
 // ------------------------------------------------------------ preferencias
@@ -60,6 +62,62 @@ export function guardarPreferencias(p: Partial<PreferenciasEtiqueta>) {
   } catch {
     /* modo privado: no se recuerdan */
   }
+}
+
+// ------------------------------------------------------------ nombre en la etiqueta
+/**
+ * Nombres propios de etiqueta. Con la migración 028 viven en la base
+ * (los comparten el iPad y la compu de la tienda); los que guardaste
+ * antes en este aparato siguen valiendo si la base no tiene uno.
+ */
+export function nombresDeEtiqueta(): NombresEtiqueta {
+  return { ...preferencias().nombres, ...(estado.decants.nombresEtiqueta ?? {}) };
+}
+
+/** El nombre que va impreso para ese perfume. */
+export const nombreDeEtiqueta = (perfumeId: number, nombreCatalogo: string) => nombreEnEtiqueta(perfumeId, nombreCatalogo, nombresDeEtiqueta());
+
+/** Guarda el nombre propio (vacío o igual al del catálogo = el del catálogo). */
+export async function guardarNombreDeEtiqueta(perfumeId: number, nombreCatalogo: string, nuevo: string): Promise<void> {
+  const local = cambiarNombreEtiqueta(preferencias().nombres, perfumeId, nombreCatalogo, nuevo);
+  if (!estado.decants.conColeccion) {
+    guardarPreferencias({ nombres: local });
+    return;
+  }
+  const limpio = cambiarNombreEtiqueta({}, perfumeId, nombreCatalogo, nuevo)[String(perfumeId)] ?? "";
+  await servicios.decants.guardarNombreEtiqueta(perfumeId, limpio);
+  // ya está en la base: se quita la copia de este aparato
+  const sinLocal = { ...preferencias().nombres };
+  delete sinLocal[String(perfumeId)];
+  guardarPreferencias({ nombres: sinLocal });
+  const nombres = { ...(estado.decants.nombresEtiqueta ?? {}) };
+  if (limpio) nombres[String(perfumeId)] = limpio;
+  else delete nombres[String(perfumeId)];
+  estado.decants = { ...estado.decants, nombresEtiqueta: nombres };
+}
+
+/**
+ * Una sola vez por aparato: los nombres que guardaste aquí antes de la
+ * migración 028 se suben a la base para que los vea el otro aparato.
+ */
+export async function subirNombresDeEsteAparato(): Promise<void> {
+  if (!estado.decants.conColeccion) return;
+  const locales = Object.entries(preferencias().nombres);
+  if (!locales.length) return;
+  const enBase = estado.decants.nombresEtiqueta ?? {};
+  const existe = new Set(estado.perfumes.map((p) => p.id));
+  let subidos = 0;
+  for (const [id, nombre] of locales) {
+    if (enBase[id] || !existe.has(Number(id))) continue;
+    try {
+      await servicios.decants.guardarNombreEtiqueta(Number(id), nombre);
+      subidos++;
+    } catch {
+      return; // sin red o sin permiso: se intenta la próxima vez
+    }
+  }
+  guardarPreferencias({ nombres: {} });
+  if (subidos) await recargarDecants().catch(() => {});
 }
 
 // ------------------------------------------------------------ logo
@@ -265,6 +323,27 @@ export async function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): 
     // el marco se quita después: algunos navegadores imprimen en segundo plano
     setTimeout(() => marco.remove(), 60_000);
   });
+}
+
+/**
+ * Varias etiquetas de una vez con lo que tengas: la impresora de la
+ * tienda (una sola ventana de imprimir) o la Niimbot por Bluetooth.
+ */
+export async function imprimirVarias(textos: TextoEtiqueta[]): Promise<void> {
+  if (!textos.length) return;
+  const t = tamanoEtiqueta(preferencias().tamano);
+  try {
+    if (t.tienda) return await imprimirLote(textos, t);
+    if (!servicios.etiquetas.disponible()) {
+      avisar('Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Decants → Ajustes.', "error");
+      return;
+    }
+    if (!servicios.etiquetas.conectada()) await servicios.etiquetas.conectar();
+    for (const x of textos) await imprimirEtiqueta(x);
+    avisar(textos.length === 1 ? "Etiqueta enviada." : `${textos.length} etiquetas enviadas.`, "exito");
+  } catch (e) {
+    if ((e as { name?: string }).name !== "NotFoundError") avisar(`No se imprimió: ${mensajeDe(e)}`, "error");
+  }
 }
 
 /** Imprime por Bluetooth con las preferencias guardadas. */

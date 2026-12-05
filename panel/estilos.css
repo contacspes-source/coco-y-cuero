@@ -1338,3 +1338,54 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 @media (max-width: 680px) {
   .renglon.renglon-inventario { grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: "foto nombre" "etiquetas etiquetas" "cifras cifras"; }
 }
+
+/* ---------------------------------------------------------- decants: mi colección */
+.coleccion-cabecera .aviso-reporte { margin: 10px 0 0; }
+.coleccion-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.coleccion-catalogo { margin-top: 12px; }
+.coleccion-alta .coleccion-pregunta { margin: 16px 0 6px; }
+.coleccion-alta details.venta-mas { margin-top: 10px; }
+.coleccion-filtros { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.coleccion-filtros .pestanas { margin: 0; }
+.coleccion-buscar { flex: 1 1 200px; max-width: 320px; min-height: 38px; font-size: 16px; }
+.coleccion-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.coleccion-vacia { padding: 18px 4px; color: var(--tinta-suave); font-size: 14.5px; }
+.coleccion-tarjeta {
+  padding: 12px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--papel);
+  transition: border-color 0.15s ease;
+}
+.coleccion-tarjeta.abierta { border-left: 3px solid var(--caramelo); }
+.coleccion-tarjeta.con-caja { border-color: var(--caramelo); }
+.coleccion-tarjeta.recien { animation: compra-recien 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .coleccion-tarjeta.recien { animation: none; } }
+.coleccion-fila { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
+.coleccion-foto { width: 64px; height: 64px; border-radius: var(--radio-chico); object-fit: contain; background: #fff; border: 1px solid var(--linea); }
+.coleccion-foto.mini-vacia { display: grid; place-items: center; font-size: 11px; color: var(--tinta-tenue); }
+.coleccion-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.coleccion-info strong { font-size: 15.5px; overflow-wrap: anywhere; }
+.coleccion-info .decant-barra { margin: 4px 0 2px; max-width: 280px; }
+.coleccion-frasco { font-size: 13.5px; color: var(--tinta-suave); }
+.coleccion-frasco.abierto { color: var(--ebano); font-weight: 500; }
+.coleccion-precios { font-size: 13px; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.coleccion-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 78px; }
+.coleccion-acciones .boton-fantasma.activo { background: var(--arena); border-color: var(--caramelo); }
+.coleccion-acciones .boton-primario.activo { box-shadow: 0 0 0 3px var(--arena); }
+.coleccion-caja { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--linea-fuerte); }
+.coleccion-caja .decant-abrir { margin: 0; }
+.coleccion-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.coleccion-corregir input { width: 110px; min-height: 38px; font-size: 16px; }
+.coleccion-corregir label { font-size: 13.5px; color: var(--tinta-suave); }
+.coleccion-etiquetas .chips-forma { margin: 8px 0 10px; }
+.coleccion-editar .campos-2, .coleccion-editar .campos-3 { margin-top: 12px; }
+.coleccion-editar input, .coleccion-editar select { font-size: 16px; }
+.coleccion-editar .venta-etiqueta { margin: 16px 0 0; }
+.coleccion-editar .aviso-reporte { margin: 0 0 4px; }
+.coleccion-editar-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.coleccion-espacio { flex: 1; }
+.coleccion-quitar { color: var(--bajo); }
+@media (max-width: 760px) {
+  .coleccion-acciones { padding-left: 0; }
+  .coleccion-acciones .boton { flex: 1 1 auto; min-height: 40px; }
+  .coleccion-editar .campos-3 { grid-template-columns: 1fr 1fr; }
+  .coleccion-buscar { max-width: none; }
+}
