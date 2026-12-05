@@ -27,6 +27,7 @@ const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" 
 // se recuerdan mientras el panel esté abierto
 let vista: VistaInventario = "surtir";
 let dias: (typeof DIAS_PERIODO)[number] = 30;
+let busqueda = "";
 
 export function vistaInventario(alSesionVencida: () => void): HTMLElement {
   const resumen = h("div", { clase: "tarjetas-resumen" });
@@ -35,7 +36,6 @@ export function vistaInventario(alSesionVencida: () => void): HTMLElement {
   const acciones = h("div", { clase: "inventario-acciones" });
   const lista = h("div", { clase: "lista", role: "list" });
   const contador = h("p", { clase: "contador" });
-  let busqueda = "";
   let filas: FilaInventario[] = [];
 
   const buscador = h("input", {
@@ -43,6 +43,7 @@ export function vistaInventario(alSesionVencida: () => void): HTMLElement {
     clase: "buscador",
     placeholder: "Buscar perfume…",
     "aria-label": "Buscar",
+    value: busqueda,
     al: { input: () => { busqueda = buscador.value; pintarLista(); } },
   });
 

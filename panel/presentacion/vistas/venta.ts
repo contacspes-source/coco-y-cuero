@@ -39,6 +39,7 @@ import {
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarVentas, servicios } from "../estado";
 import { avisar, campo, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
+import { botonCancelar, enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
 import { controlDescuento } from "./pedidos";
 
@@ -473,7 +474,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       h(
         "div",
         null,
-        h("a", { clase: "volver", href: "#/pedidos" }, "← Pedidos"),
+        enlaceVolver("#/pedidos"),
         h("h1", null, modo === "venta" ? "Registrar venta" : "Registrar pedido"),
       ),
       h(
@@ -519,7 +520,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
         campo("Nota interna", notaInterna, { ayuda: "Privada, solo tú la ves." }),
       ),
     ),
-    h("div", { clase: "barra-guardar" }, h("a", { clase: "boton boton-fantasma", href: "#/pedidos" }, "Cancelar"), totalBarra, boton),
+    h("div", { clase: "barra-guardar" }, botonCancelar("#/pedidos"), totalBarra, boton),
   );
 
   // cliente que viene de su ficha (#/venta?cliente=12)

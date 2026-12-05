@@ -19,10 +19,12 @@ function textoDias(d: number): string {
   return d === 0 ? "desde hoy" : d === 1 ? "desde ayer" : `hace ${d} días`;
 }
 
+// se recuerda al ir a un cliente o pedido y regresar
+let busqueda = "";
+
 export function vistaDeudores(alSesionVencida: () => void): HTMLElement {
   const resumen = h("div", { clase: "tarjetas-resumen tarjetas-2" });
   const lista = h("div", { clase: "lista", role: "list" });
-  let busqueda = "";
   let abierto: number | null = null;
 
   const buscador = h("input", {
@@ -30,6 +32,7 @@ export function vistaDeudores(alSesionVencida: () => void): HTMLElement {
     clase: "buscador",
     placeholder: "Buscar por nombre o teléfono…",
     "aria-label": "Buscar deudor",
+    value: busqueda,
     al: { input: () => { busqueda = buscador.value; pintar(); } },
   });
 

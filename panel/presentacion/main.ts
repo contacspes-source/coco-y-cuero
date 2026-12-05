@@ -21,6 +21,8 @@ import { vistaCompras } from "./vistas/compras";
 import { vistaInventario } from "./vistas/inventario";
 import { vistaDecants } from "./vistas/decants";
 import { vistaRifas } from "./vistas/rifas";
+import { tituloDeRuta } from "../negocio/navegacion";
+import { conectar, entrarA, iniciar, irAlScroll, numeroActual, numeroDelNavegador, recordarScroll, reemplazar, seccionDelMenu } from "./navegacion";
 
 const raiz = document.getElementById("app")!;
 
@@ -58,7 +60,8 @@ async function entrar(correo: string) {
     );
     return;
   }
-  if (!/^#\//.test(location.hash)) history.replaceState(null, "", "#/");
+  if (!/^#\//.test(location.hash)) history.replaceState(history.state, "", "#/");
+  iniciar();
   pintarMarco();
   enrutar();
 }
@@ -129,24 +132,29 @@ function pintarMarco() {
 // ------------------------------------------------------------ rutas
 let rutaActual = "";
 
+/**
+ * Después de guardar algo: muestra el resultado en lugar de la pantalla
+ * actual (no se agrega otra entrada, así "atrás" no regresa al
+ * formulario ya guardado).
+ */
 function navegar(ruta: string) {
   estado.sucio = false;
-  if (location.hash === ruta) enrutar(true);
-  else location.hash = ruta;
+  reemplazar(ruta);
 }
+conectar(() => enrutar(true));
 
 function enrutar(forzar = false) {
   if (!estado.correo) return;
   const ruta = location.hash || "#/";
   if (ruta === rutaActual && !forzar) return;
-  // al salir de la lista se guarda dónde ibas, para volver ahí
+  // al salir de una pantalla se guarda hasta dónde bajaste, para volver ahí
+  if (rutaActual && ruta !== rutaActual) recordarScroll();
   if (rutaActual === "#/" && ruta !== "#/") estado.posicionCatalogo = window.scrollY;
   rutaActual = ruta;
+  const { nueva, scroll } = entrarA(ruta);
 
   document.querySelectorAll<HTMLElement>(".navegacion a").forEach((a) => {
-    const r = a.dataset.ruta!;
-    const seccion = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario)/.exec(ruta)?.[0] ?? "#/";
-    a.classList.toggle("activo", r === seccion);
+    a.classList.toggle("activo", a.dataset.ruta === seccionDelMenu(ruta));
   });
 
   // secciones de ventas: se recargan al entrar para ver siempre lo último
@@ -155,7 +163,7 @@ function enrutar(forzar = false) {
     vaciar(contenido, cargando());
     recargarVentas()
       .then(() => {
-        if (rutaActual === ruta) pintarRuta(ruta);
+        if (rutaActual === ruta) pintarRuta(ruta, nueva, scroll);
       })
       .catch((e) => {
         avisar(mensajeDe(e), "error");
@@ -163,76 +171,65 @@ function enrutar(forzar = false) {
       });
     return;
   }
-  pintarRuta(ruta);
+  pintarRuta(ruta, nueva, scroll);
 }
 
-function pintarRuta(ruta: string) {
+function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   let vista: HTMLElement;
-  let titulo = "Catálogo";
   const perfume = ruta.match(/^#\/perfume\/(nuevo|\d+)$/);
   const pedido = ruta.match(/^#\/pedidos\/(\d+)$/);
   const nuevoPedido = ruta.match(/^#\/pedidos\/nuevo(?:\?cliente=(\d+))?$/);
   const venta = ruta.match(/^#\/venta(?:\?cliente=(\d+))?$/);
   const cliente = ruta.match(/^#\/clientes\/(nuevo|\d+)$/);
+  const rifa = ruta.match(/^#\/rifas(?:\/(nueva|\d+))?$/);
   if (perfume) {
-    vista = vistaFormulario(perfume[1]!, navegar, sesionVencida);
-    titulo = "Perfume";
+    vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);
-    titulo = "Reportes";
   } else if (ruta === "#/compras" || ruta === "#/compras/gastos") {
     vista = vistaCompras(ruta === "#/compras" ? "mercancia" : "gastos", sesionVencida);
-    titulo = ruta === "#/compras" ? "Compras de mercancía" : "Gastos operativos";
   } else if (ruta === "#/precios") {
     vista = vistaPreciosCostos(sesionVencida);
-    titulo = "Precios y costos";
   } else if (ruta === "#/precios/masivo") {
     vista = vistaPrecios(sesionVencida);
-    titulo = "Ajuste masivo de precios";
   } else if (ruta === "#/inventario") {
     vista = vistaInventario(sesionVencida);
-    titulo = "Inventario";
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
-    titulo = "Decants";
-  } else if (ruta === "#/rifas") {
-    vista = vistaRifas(sesionVencida);
-    titulo = "Rifas";
+  } else if (rifa) {
+    vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
-    titulo = "Me deben";
   } else if (venta) {
     vista = vistaVenta("venta", venta[1] ? Number(venta[1]) : null, navegar, sesionVencida);
-    titulo = "Registrar venta";
   } else if (nuevoPedido) {
     vista = vistaVenta("pedido", nuevoPedido[1] ? Number(nuevoPedido[1]) : null, navegar, sesionVencida);
-    titulo = "Nuevo pedido";
   } else if (pedido) {
     vista = vistaPedido(Number(pedido[1]), navegar, sesionVencida);
-    titulo = `Pedido #${pedido[1]}`;
   } else if (ruta.startsWith("#/pedidos")) {
     vista = vistaPedidos(sesionVencida);
-    titulo = "Pedidos";
   } else if (cliente) {
     vista = vistaCliente(cliente[1]!, navegar, sesionVencida);
-    titulo = "Cliente";
   } else if (ruta.startsWith("#/clientes")) {
     vista = vistaClientes();
-    titulo = "Clientes";
   } else {
     vista = vistaCatalogo(sesionVencida);
   }
-  document.title = `${titulo} · Panel Coco & Cuero`;
+  document.title = `${tituloDeRuta(ruta)} · Panel Coco & Cuero`;
   vaciar(contenido, vista);
-  if (ruta === "#/") volverALaLista();
-  else window.scrollTo({ top: 0 });
+  if (ruta === "#/") volverALaLista(nueva, scroll);
+  else {
+    estado.resaltar = null;
+    // regresaste: quedas donde ibas; pantalla nueva: arriba
+    irAlScroll(nueva ? 0 : scroll);
+  }
 }
 
 /**
  * De regreso a la lista: si acabas de guardar un perfume, se centra en
  * él y parpadea; si no, vuelves a donde ibas.
  */
-function volverALaLista() {
+function volverALaLista(nueva: boolean, scroll: number) {
   const id = estado.resaltar;
   estado.resaltar = null;
   const renglon = id === null ? null : contenido.querySelector<HTMLElement>(`[data-perfume="${id}"]`);
@@ -241,15 +238,33 @@ function volverALaLista() {
     renglon.classList.add("recien-guardado");
     setTimeout(() => renglon.classList.remove("recien-guardado"), 2400);
   } else {
-    window.scrollTo({ top: estado.posicionCatalogo });
+    irAlScroll(nueva ? estado.posicionCatalogo : scroll);
   }
 }
 
+/** true mientras se deshace un "atrás" para preguntar si sales sin guardar */
+let deshaciendo = false;
+
 window.addEventListener("hashchange", async () => {
   if (!/^#\//.test(location.hash)) return; // hash de Supabase, no es una ruta
+  if (deshaciendo) {
+    deshaciendo = false;
+    return;
+  }
   if (estado.sucio && location.hash !== rutaActual) {
     const destino = location.hash;
-    history.replaceState(null, "", rutaActual); // regresa mientras decide
+    const n = numeroDelNavegador();
+    const desde = numeroActual();
+    // regresa a la pantalla con cambios mientras decides
+    if (n === null) {
+      deshaciendo = true;
+      history.back();
+    } else if (n !== desde) {
+      deshaciendo = true;
+      history.go(desde - n);
+    } else {
+      history.replaceState({ n: desde }, "", rutaActual);
+    }
     const salir = await confirmar({
       titulo: "¿Salir sin guardar?",
       texto: "Tienes cambios sin guardar en este perfume. Si sales, se pierden.",
@@ -258,7 +273,8 @@ window.addEventListener("hashchange", async () => {
     });
     if (!salir) return;
     estado.sucio = false;
-    location.hash = destino;
+    if (n !== null && n !== desde) history.go(n - desde);
+    else location.hash = destino;
     return;
   }
   enrutar();

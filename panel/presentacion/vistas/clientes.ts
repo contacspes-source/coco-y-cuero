@@ -4,6 +4,7 @@ import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores"
 import { duplicadosPorTelefono, enlaceWhatsApp, esActivo, filtrarClientes } from "../../negocio/ventas";
 import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, confirmar, iconoWhatsApp, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
+import { enlaceVolver } from "../navegacion";
 import { chipEstado } from "./pedidos";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
@@ -114,7 +115,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
   const esNuevo = idTexto === "nuevo";
   const c = esNuevo ? null : estado.clientes.find((x) => x.id === Number(idTexto));
   if (!esNuevo && !c) {
-    return h("section", { clase: "vista" }, h("div", { clase: "vacio" }, h("p", null, "Ese cliente no existe."), h("a", { clase: "boton boton-fantasma", href: "#/clientes" }, "Volver")));
+    return h("section", { clase: "vista" }, h("div", { clase: "vacio" }, h("p", null, "Ese cliente no existe."), enlaceVolver("#/clientes", "boton boton-fantasma")));
   }
 
   const nombre = h("input", { value: c?.nombre ?? "", maxlength: 80, autocomplete: "off" });
@@ -231,7 +232,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
       h(
         "div",
         null,
-        h("a", { clase: "volver", href: "#/clientes" }, "← Clientes"),
+        enlaceVolver("#/clientes"),
         h("h1", null, esNuevo ? "Nuevo cliente" : c!.nombre),
         c
           ? h(

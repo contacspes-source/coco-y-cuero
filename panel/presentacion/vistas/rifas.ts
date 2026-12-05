@@ -34,6 +34,7 @@ import { enlaceWhatsApp } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, servicios } from "../estado";
 import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, vaciar } from "../ui";
+import { enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
 
 type Pestana = "boletos" | "compradores" | "sorteo" | "datos";
@@ -44,13 +45,19 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: "datos", nombre: "Datos" },
 ];
 
-// se recuerdan mientras el panel esté abierto
-let abierta: number | "nueva" | null = null;
+// la pestaña se recuerda mientras el panel esté abierto (por rifa)
 let pestana: Pestana = "boletos";
+let ultimaAbierta: number | null = null;
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
-export function vistaRifas(alSesionVencida: () => void): HTMLElement {
+/**
+ * `abierta` viene de la ruta: #/rifas (lista), #/rifas/nueva o #/rifas/12.
+ * Así "atrás" del navegador o del teléfono regresa de la rifa a la lista.
+ */
+export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: string) => void, alSesionVencida: () => void): HTMLElement {
+  if (typeof abierta === "number" && abierta !== ultimaAbierta) pestana = "boletos";
+  if (typeof abierta === "number") ultimaAbierta = abierta;
   const raiz = h("div", { clase: "vista vista-rifas" });
   let datos: DatosRifas = { rifas: [], boletos: [] };
 
@@ -86,11 +93,9 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     pintarLista();
   }
 
+  /** abre otra pantalla de rifas (queda en el historial para "atrás") */
   function abrir(id: number | "nueva" | null) {
-    abierta = id;
-    if (typeof id === "number") pestana = "boletos";
-    pintar();
-    window.scrollTo({ top: 0 });
+    location.hash = id === null ? "#/rifas" : `#/rifas/${id}`;
   }
 
   // ---------------------------------------------------------- lista
@@ -319,13 +324,10 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
   function pintarNueva() {
     vaciar(
       raiz,
-      h("a", { clase: "volver", href: "#/rifas", al: { click: (e) => { e.preventDefault(); abrir(null); } } }, "← Rifas"),
+      enlaceVolver("#/rifas"),
       h("header", { clase: "vista-cabecera" }, h("div", null, h("h1", null, "Nueva rifa"), h("p", { clase: "vista-sub" }, "Después puedes cambiar todo mientras no la sortees."))),
-      formularioRifa(rifaNueva(), [], (id) => {
-        abierta = id;
-        pestana = "boletos";
-        void refrescar().catch(fallo);
-      }),
+      // ya creada: se muestra en lugar de "Nueva rifa" (atrás no regresa al formulario)
+      formularioRifa(rifaNueva(), [], (id) => navegar(`#/rifas/${id}`)),
     );
   }
 
@@ -367,7 +369,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
     }
     vaciar(
       raiz,
-      h("a", { clase: "volver", href: "#/rifas", al: { click: (e) => { e.preventDefault(); abrir(null); } } }, "← Rifas"),
+      enlaceVolver("#/rifas"),
       h(
         "header",
         { clase: "vista-cabecera rifa-cabecera" },
@@ -998,8 +1000,7 @@ export function vistaRifas(alSesionVencida: () => void): HTMLElement {
                   try {
                     await servicios.rifas.borrar(r.id);
                     avisar("Rifa borrada.", "exito");
-                    abierta = null;
-                    await refrescar();
+                    navegar("#/rifas");
                   } catch (err) {
                     fallo(err);
                   }
