@@ -136,12 +136,15 @@ describe("resumen del día", () => {
 
 describe("ServicioDecants", () => {
   function repoFalso() {
-    const llamadas: { vender: NuevaVentaDecant[]; varios: NuevaVentaDecants[]; abrir: unknown[][]; borrar: number[] } = { vender: [], varios: [], abrir: [], borrar: [] };
+    const llamadas: { vender: NuevaVentaDecant[]; varios: NuevaVentaDecants[]; abrir: unknown[][]; borrar: number[]; nombres: unknown[][] } = { vender: [], varios: [], abrir: [], borrar: [], nombres: [] };
     const repo: RepositorioDecants = {
       cargar: async () => datos,
       guardarTamano: async () => {},
       borrarTamano: async () => {},
       borrarPrecio: async () => {},
+      guardarPrecio: async () => {},
+      marcarColeccion: async () => {},
+      guardarNombreEtiqueta: async (...a) => { llamadas.nombres.push(a); },
       abrirFrasco: async (...a) => { llamadas.abrir.push(a); return 2; },
       ajustarFrasco: async () => {},
       venderDecant: async (v) => { llamadas.vender.push(v); return 55; },

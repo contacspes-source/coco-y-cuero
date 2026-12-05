@@ -284,6 +284,22 @@ export class ServicioDecants {
   borrarTamano = (ml: number) => this.repo.borrarTamano(ml);
   borrarPrecio = (perfumeId: number, ml: number) => this.repo.borrarPrecio(perfumeId, ml);
 
+  /** Precio fijo de decant (Mi colección → Editar). */
+  async guardarPrecio(perfumeId: number, ml: number, precio: number): Promise<void> {
+    if (!Number.isFinite(precio) || precio <= 0 || precio > 100000) {
+      throw new ErrorDeValidacion([{ campo: `decant-${ml}`, mensaje: "Escribe un precio mayor a $0." }]);
+    }
+    await this.repo.guardarPrecio(perfumeId, ml, centavos(precio));
+  }
+
+  marcarColeccion = (perfumeId: number, deColeccion: boolean) => this.repo.marcarColeccion(perfumeId, deColeccion);
+
+  /** Vacío = volver al nombre del catálogo. */
+  async guardarNombreEtiqueta(perfumeId: number, nombre: string): Promise<void> {
+    const limpio = nombre.trim().replace(/\s+/g, " ").slice(0, 40);
+    await this.repo.guardarNombreEtiqueta(perfumeId, limpio || null);
+  }
+
   /**
    * Abre un frasco. `descontar` = es un frasco nuevo del inventario
    * (sale una pieza). Uno de tu colección: sin descontar, con los ml que

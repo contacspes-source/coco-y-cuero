@@ -21,11 +21,14 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
   async cargar(): Promise<DatosDecants> {
     const db = supabase();
     const frascos = (columnas: string) => db.from("decant_frasco").select(columnas).is("cerrado_en", null).order("abierto_en");
-    const [t, p, f0] = await Promise.all([
+    const [t, p, f0, c] = await Promise.all([
       db.from("decant_tamano").select("ml, recargo, costo_envase, activo").order("ml"),
       db.from("decant_precio").select("perfume_id, ml, precio"),
       frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en, sin_medir, ml_vendido"),
+      // sin la migración 028 la tabla no existe: Decants funciona igual, sin colección compartida
+      db.from("perfume_panel").select("perfume_id, de_coleccion, nombre_etiqueta"),
     ]);
+    const filasPanel = c.error ? [] : ((c.data ?? []) as Record<string, unknown>[]);
     // sin la migración 023 no existen sin_medir ni ml_vendido: se leen sin ellas
     const f = f0.error && ["42703", "PGRST204"].includes((f0.error as { code?: string }).code ?? "")
       ? await frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en")
@@ -48,7 +51,40 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
         sinMedir: x.sin_medir === true,
         mlVendido: num(x.ml_vendido),
       })),
+      coleccion: filasPanel.filter((x) => x.de_coleccion === true).map((x) => num(x.perfume_id)),
+      nombresEtiqueta: Object.fromEntries(
+        filasPanel.filter((x) => typeof x.nombre_etiqueta === "string" && x.nombre_etiqueta.trim()).map((x) => [String(num(x.perfume_id)), String(x.nombre_etiqueta).trim()]),
+      ),
+      conColeccion: !c.error,
     };
+  }
+
+  private async panel(perfumeId: number, cambios: { de_coleccion?: boolean; nombre_etiqueta?: string | null }): Promise<void> {
+    const r = await supabase()
+      .from("perfume_panel")
+      .upsert({ perfume_id: perfumeId, ...cambios, actualizado_en: new Date().toISOString() }, { onConflict: "perfume_id" })
+      .select("perfume_id");
+    if (r.error && ["PGRST205", "42P01"].includes((r.error as { code?: string }).code ?? "")) {
+      throw new ErrorDeDatos("desconocido", "Para guardar tu colección falta aplicar en Supabase la migración 028 (ver el PR).", "falta_migracion");
+    }
+    revisar(r);
+  }
+
+  marcarColeccion(perfumeId: number, deColeccion: boolean): Promise<void> {
+    return this.panel(perfumeId, { de_coleccion: deColeccion });
+  }
+
+  guardarNombreEtiqueta(perfumeId: number, nombre: string | null): Promise<void> {
+    return this.panel(perfumeId, { nombre_etiqueta: nombre });
+  }
+
+  async guardarPrecio(perfumeId: number, ml: number, precio: number): Promise<void> {
+    revisar(
+      await supabase()
+        .from("decant_precio")
+        .upsert({ perfume_id: perfumeId, ml, precio, actualizado_en: new Date().toISOString() }, { onConflict: "perfume_id,ml" })
+        .select("perfume_id"),
+    );
   }
 
   async guardarTamano(t: TamanoDecant): Promise<void> {

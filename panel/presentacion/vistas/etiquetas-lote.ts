@@ -16,8 +16,6 @@ import {
   MAX_NOMBRE_ETIQUETA,
   agregarAlLote,
   armarEtiqueta,
-  cambiarNombreEtiqueta,
-  nombreEnEtiqueta,
   etiquetasDelLote,
   sugerenciasDeEtiquetas,
   tamanoEtiqueta,
@@ -27,7 +25,7 @@ import {
   type RenglonLote,
 } from "../../negocio/etiquetas";
 import { crearBuscador } from "../buscador";
-import { dibujarEtiqueta, guardarPreferencias, imprimirEtiqueta, imprimirLote, logoListo, preferencias } from "../etiqueta";
+import { dibujarEtiqueta, guardarNombreDeEtiqueta, guardarPreferencias, imprimirEtiqueta, imprimirLote, logoListo, nombreDeEtiqueta, preferencias } from "../etiqueta";
 import { estado, servicios } from "../estado";
 import { avisar, conBotonOcupado, h, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
@@ -65,7 +63,15 @@ function datosDe(r: { presentacionId: number; ml: number }): DatosDeEtiqueta | n
   const x = buscar(r.presentacionId);
   if (!x) return null;
   const { precio } = precioDecant(estado.decants, { perfumeId: x.p.id, precio: x.precio, ml: x.ml }, r.ml);
-  return { nombre: nombreEnEtiqueta(x.p.id, x.p.nombre, preferencias().nombres), marca: x.p.marca, tipo: x.p.tipo, ml: r.ml, precio };
+  return { nombre: nombreDeEtiqueta(x.p.id, x.p.nombre), marca: x.p.marca, tipo: x.p.tipo, ml: r.ml, precio };
+}
+
+/** Desde otra pestaña (p. ej. Mi colección): agrega a la lista para imprimir. */
+export function agregarALaLista(r: RenglonLote): boolean {
+  const lote = leerLote();
+  if (totalLote(lote) + r.cantidad > MAX_LOTE) return false;
+  guardarLote(agregarAlLote(lote, r));
+  return true;
 }
 
 const EJEMPLO: DatosDeEtiqueta = { nombre: "Khamrah", marca: "Lattafa", tipo: "EDP", ml: 5, precio: 95 };
@@ -124,12 +130,10 @@ export function seccionEtiquetasLote(): HTMLElement {
   /** Cambiar el nombre que sale impreso de ese perfume (se recuerda en este aparato). */
   function editorNombre(presentacionId: number, alTerminar: () => void): HTMLElement {
     const x = buscar(presentacionId)!;
-    const actual = nombreEnEtiqueta(x.p.id, x.p.nombre, preferencias().nombres);
+    const actual = nombreDeEtiqueta(x.p.id, x.p.nombre);
     const entrada = h("input", { type: "text", value: actual, maxlength: MAX_NOMBRE_ETIQUETA, "aria-label": "Nombre en la etiqueta", clase: "etiqueta-nombre-entrada" });
-    const guardar = () => {
-      guardarPreferencias({ nombres: cambiarNombreEtiqueta(preferencias().nombres, x.p.id, x.p.nombre, entrada.value) });
-      alTerminar();
-    };
+    const guardar = () =>
+      void guardarNombreDeEtiqueta(x.p.id, x.p.nombre, entrada.value).then(alTerminar, (e) => avisar(mensajeDe(e), "error"));
     entrada.addEventListener("keydown", (e) => {
       if (e.key === "Enter") guardar();
       if (e.key === "Escape") alTerminar();
@@ -150,7 +154,7 @@ export function seccionEtiquetasLote(): HTMLElement {
         },
         "Como en el catálogo",
       ),
-      h("p", { clase: "campo-ayuda" }, `En el catálogo: ${x.p.nombre}. Vacío = el del catálogo. También sale así al vender.`),
+      h("p", { clase: "campo-ayuda" }, `En el catálogo: ${x.p.nombre}. Vacío = el del catálogo. También sale así al vender${estado.decants.conColeccion ? " y en tus otros aparatos" : ""}.`),
     );
   }
   let editando: number | null = null;

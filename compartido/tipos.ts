@@ -376,6 +376,12 @@ export interface DatosDecants {
   tamanos: TamanoDecant[];
   precios: PrecioDecant[];
   frascos: FrascoDecant[];
+  /** ids de los perfumes de tu colección (Decants → Mi colección) */
+  coleccion?: number[];
+  /** perfumeId → nombre que sale en la etiqueta (compartido entre aparatos) */
+  nombresEtiqueta?: Record<string, string>;
+  /** false = falta aplicar la migración 028: la colección se adivina y los nombres viven en cada aparato */
+  conColeccion?: boolean;
 }
 
 export interface NuevaVentaDecant {

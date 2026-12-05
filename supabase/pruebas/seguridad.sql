@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 181 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 192 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1244,6 +1244,39 @@ begin
   begin perform public.vender_decants(beto, lineas, 250, 'efectivo'); r := 'VENDIO';
   exception when raise_exception then r := 'bloqueado'; end;
   reset role; insert into _p values (190,'pagado con monto distinto al total','bloqueado',r);
+end $$;
+
+-- ===== 028 · MI COLECCIÓN =====
+do $$
+declare r text; pid bigint; pid2 bigint;
+begin
+  select id into pid from public.perfume order by id limit 1;
+  select id into pid2 from public.perfume order by id desc limit 1;
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  insert into public.perfume_panel (perfume_id, de_coleccion, nombre_etiqueta) values (pid, true, 'Mi Khamrah')
+    on conflict (perfume_id) do update set de_coleccion = true, nombre_etiqueta = excluded.nombre_etiqueta;
+  select de_coleccion || ' ' || nombre_etiqueta into r from public.perfume_panel where perfume_id = pid;
+  reset role; insert into _p values (191,'admin marca un perfume de su colección','true Mi Khamrah',r);
+
+  set local role authenticated;
+  begin update public.perfume_panel set nombre_etiqueta = '   ' where perfume_id = pid; r := 'GUARDO';
+  exception when check_violation then r := 'bloqueado'; end;
+  reset role; insert into _p values (192,'nombre de etiqueta vacío','bloqueado',r);
+
+  -- el cliente no ve ni escribe; anon tampoco
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*)::text into r from public.perfume_panel;
+  reset role; insert into _p values (193,'cliente lee mi colección','0',r);
+  set local role authenticated;
+  begin insert into public.perfume_panel (perfume_id, de_coleccion) values (pid2, true); r := 'GUARDO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (194,'cliente marca un perfume de colección','bloqueado',r);
+  set local role anon;
+  begin select count(*)::text into r from public.perfume_panel; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (195,'anon lee mi colección','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,
