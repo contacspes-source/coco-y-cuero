@@ -203,8 +203,9 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaDecants(sesionVencida);
   } else if (rifa) {
     vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
-  } else if (ruta === "#/vitrina" || ruta === "#/vitrina/qr" || ruta === "#/vitrina/precios") {
-    vista = vistaVitrina(ruta === "#/vitrina/qr" ? "qr" : ruta === "#/vitrina/precios" ? "precios" : "pantalla", sesionVencida);
+  } else if (/^#\/vitrina(\/(qr|precios|conteo))?$/.test(ruta)) {
+    const p = ruta.split("/")[2];
+    vista = vistaVitrina(p === "qr" || p === "precios" || p === "conteo" ? p : "pantalla", sesionVencida);
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
   } else if (venta) {
