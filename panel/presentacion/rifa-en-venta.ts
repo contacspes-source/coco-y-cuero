@@ -43,3 +43,22 @@ export async function darBoletoDeVenta(pedidoId: number, despuesDe?: Element | n
     avisar(`La venta quedó, pero no se dio el boleto de la rifa: ${mensajeDe(e)}. Apártalo a mano en Rifas.`, "error");
   }
 }
+
+/**
+ * "No entra a la rifa": para quien no tiene WhatsApp o no quiere
+ * participar. Marcada, la venta se registra como si no hubiera rifa
+ * (se puede vender "sin datos" y no se pide teléfono) y no se da boleto.
+ */
+export function casillaSinRifa(alCambiar: (sinRifa: boolean) => void): { elemento: HTMLElement; marcada: () => boolean; quitar: () => void } {
+  const casilla = h("input", { type: "checkbox", al: { change: () => alCambiar(casilla.checked) } }) as HTMLInputElement;
+  return {
+    elemento: h(
+      "label",
+      { clase: "rifa-sin" },
+      casilla,
+      h("span", null, h("strong", null, "No entra a la rifa"), h("span", { clase: "ac-detalle" }, " · no tiene WhatsApp o no quiere participar")),
+    ),
+    marcada: () => casilla.checked,
+    quitar: () => { casilla.checked = false; },
+  };
+}
