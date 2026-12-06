@@ -15,10 +15,12 @@
  * guardar como imagen.
  *
  * Todo va en pestañas para no tener todo abierto a la vez:
- *   Vender · Ventas (resumen del día, consultar y borrar) · Mi colección
- *   (tus perfumes personales) · Frascos · Etiquetas · Ajustes
+ *   Venta rápida (tocar tamaño y cobrar, ver decants-rapida.ts) ·
+ *   Con detalle (esta venta paso a paso: fiado con abono, descuento, nota) ·
+ *   Ventas (resumen con gráficas, consultar y borrar; decants-resumen.ts) ·
+ *   Mi colección · Frascos (abrir, corregir y cerrar) · Etiquetas · Ajustes
  */
-import type { ClienteAdmin, FormaPago, FrascoDecant, LineaDecant, NuevaVentaDecant, NuevaVentaDecants, PedidoAdmin } from "../../../compartido/tipos";
+import type { ClienteAdmin, FormaPago, FrascoDecant, LineaDecant, NuevaVentaDecant, NuevaVentaDecants } from "../../../compartido/tipos";
 import { opcionesDeCliente, opcionesDePerfume, puedeCrearCliente, clienteMostrador, type OpcionDeBusqueda, type PresentacionElegible } from "../../negocio/busqueda";
 import {
   FORMAS_DECANT,
@@ -26,14 +28,12 @@ import {
   cobroDecants,
   costoDecant,
   decantsQueSalen,
-  diaMexico,
   fmtMl,
   frascoAbierto,
   mlEnVenta,
   capacidadFrasco,
   precioDecant,
   precioFinalDecant,
-  resumenDecants,
   tamanoDe,
   tamanosActivos,
   totalDecants,
@@ -54,13 +54,16 @@ import { formularioAltaColeccion } from "../alta-coleccion";
 import { barraFrasco, formularioAbrirFrasco } from "../abrir-frasco";
 import { avisoRifa, cargarRifaAbierta, darBoletoDeVenta } from "../rifa-en-venta";
 import { problemasPorRifa } from "../../negocio/rifas";
+import { seccionVentaRapida } from "./decants-rapida";
+import { seccionResumenDecants } from "./decants-resumen";
 import type { Rifa } from "../../../compartido/tipos";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
-type Pestana = "vender" | "ventas" | "coleccion" | "frascos" | "etiquetas" | "ajustes";
+type Pestana = "rapida" | "vender" | "ventas" | "coleccion" | "frascos" | "etiquetas" | "ajustes";
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
-  { clave: "vender", nombre: "Vender" },
+  { clave: "rapida", nombre: "Venta rápida" },
+  { clave: "vender", nombre: "Con detalle" },
   { clave: "ventas", nombre: "Ventas" },
   { clave: "coleccion", nombre: "Mi colección" },
   { clave: "frascos", nombre: "Frascos" },
@@ -68,8 +71,7 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: "ajustes", nombre: "Ajustes" },
 ];
 // se recuerda mientras el panel esté abierto
-let pestana: Pestana = "vender";
-const horaMx = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "numeric", minute: "2-digit" });
+let pestana: Pestana = "rapida";
 
 export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   const raiz = h("div", { clase: "vista vista-decants" });
@@ -96,6 +98,9 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   /** la venta en curso se conserva al cambiar de pestaña */
   let zonaVenta: HTMLElement | null = null;
+  let zonaRapida: HTMLElement | null = null;
+  /** lo que buscabas en la venta rápida al tocar "Abrir frasco" */
+  let buscarFrasco = "";
   const pestanas = h("div", { clase: "pestanas pestanas-decants", role: "tablist", "aria-label": "Secciones de decants" });
   const cuerpo = h("div", { clase: "decant-cuerpo" });
 
@@ -121,13 +126,23 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   function mostrar() {
     pintarPestanas();
+    raiz.classList.toggle("decants-ancho", pestana === "rapida" || pestana === "ventas");
     switch (pestana) {
+      case "rapida":
+        zonaRapida ??= seccionVentaRapida({
+          alSesionVencida,
+          alCambiarFrascos: () => { zonaVenta = null; pintarPestanas(); },
+          irAFrascos: (texto) => { buscarFrasco = texto ?? ""; pestana = "frascos"; mostrar(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+          irAVentas: () => { pestana = "ventas"; mostrar(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+        });
+        vaciar(cuerpo, zonaRapida);
+        break;
       case "vender":
         zonaVenta ??= h("div", null, formularioVenta());
         vaciar(cuerpo, zonaVenta);
         break;
       case "ventas":
-        vaciar(cuerpo, seccionResumen());
+        vaciar(cuerpo, seccionResumenDecants({ alCambiarFrascos: frascosCambiaron, fallo }));
         break;
       case "coleccion":
         vaciar(
@@ -154,11 +169,13 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   /** abriste, cerraste o regresaron ml a un frasco: la venta se arma con los datos nuevos */
   function frascosCambiaron() {
     zonaVenta = null;
+    zonaRapida = null;
     pintarPestanas();
   }
 
   function pintar() {
     zonaVenta = null; // cambiaron tamaños o precios: la venta se arma de nuevo
+    zonaRapida = null;
     vaciar(
       raiz,
       h(
@@ -737,107 +754,6 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     return f;
   }
 
-  // ================================================================ resumen del día
-  function seccionResumen(): HTMLElement {
-    const hoy = diaMexico(new Date());
-    const fecha = h("input", { type: "date", value: hoy, max: hoy });
-    const cuerpo = h("div");
-    const pintarResumen = () => {
-      const r = resumenDecants(estado.pedidos, fecha.value || hoy);
-      const tarjeta = (t: string, v: string, n = "") => h("div", { clase: "tarjeta-resumen" }, h("p", { clase: "tarjeta-titulo" }, t), h("p", { clase: "tarjeta-valor" }, v), h("p", { clase: "tarjeta-nota" }, n));
-      vaciar(
-        cuerpo,
-        h(
-          "div",
-          { clase: "tarjetas-resumen decant-tarjetas" },
-          tarjeta("Vendido", fmtPesos(r.ingresos), `${r.ventas} ${r.ventas === 1 ? "decant" : "decants"} · ${fmtMl(r.ml)}`),
-          tarjeta("Ganancia", fmtPesos(r.ganancia), `costo ${fmtPesos(r.costo)}`),
-          tarjeta("Efectivo", fmtPesos(r.efectivo), `transferencia ${fmtPesos(r.transferencia)}${r.otro ? ` · otro ${fmtPesos(r.otro)}` : ""}`),
-          tarjeta("Fiado", fmtPesos(r.fiado), "pendiente de cobrar"),
-        ),
-        r.porPerfume.length
-          ? h(
-              "ul",
-              { clase: "decant-lista" },
-              r.porPerfume.map((x) => h("li", null, h("span", null, x.nombre), h("span", { clase: "ac-detalle" }, `${x.ventas} · ${fmtMl(x.ml)} · ${fmtPesos(x.ingresos)}`))),
-            )
-          : h("p", { clase: "campo-ayuda" }, "Sin decants vendidos ese día."),
-      );
-      vaciar(lista, ...listaVentas(fecha.value || hoy));
-    };
-
-    // ---- consultar y dar de baja las ventas de ese día
-    const lista = h("div");
-    function listaVentas(dia: string): HTMLElement[] {
-      const ventas = estado.pedidos
-        .filter((p) => p.decantMl !== null && p.estado !== "cancelado" && diaMexico(p.creadoEn) === dia)
-        .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
-      if (!ventas.length) return [h("p", { clase: "campo-ayuda" }, "No hay ventas ese día.")];
-      return [
-        h(
-          "ul",
-          { clase: "decant-lista decant-ventas" },
-          ventas.map((p) =>
-            h(
-              "li",
-              null,
-              h(
-                "div",
-                { clase: "decant-venta-info" },
-                h("strong", null, `${p.marca} ${p.perfume} · ${fmtMl(p.decantMl!)}`),
-                h("span", { clase: "ac-detalle" }, `${horaMx.format(new Date(p.creadoEn))} · ${comoPago(p)} · ${p.clienteNombre}`),
-              ),
-              h("span", { clase: "decant-venta-precio" }, fmtPesos(p.precioPactado)),
-              h(
-                "div",
-                { clase: "decant-venta-acciones" },
-                h("a", { clase: "boton boton-fantasma boton-chico", href: `#/pedidos/${p.id}` }, "Ver"),
-                h("button", { type: "button", clase: "boton boton-peligro boton-chico", al: { click: (e) => void borrarVenta(p, e.currentTarget as HTMLButtonElement) } }, "Borrar"),
-              ),
-            ),
-          ),
-        ),
-      ];
-    }
-
-    async function borrarVenta(p: PedidoAdmin, boton: HTMLButtonElement) {
-      const ml = fmtMl(p.decantMl!);
-      const ok = await confirmar({
-        titulo: "¿Borrar esta venta?",
-        texto: `${p.marca} ${p.perfume} · ${ml} · ${fmtPesos(p.precioPactado)}. Se borra junto con su pago, deja de contar en los reportes y los ${ml} regresan al frasco. No se puede deshacer.`,
-        aceptar: "Borrar venta",
-        peligro: true,
-      });
-      if (!ok) return;
-      try {
-        await conBotonOcupado(boton, "…", () => servicios.decants.borrarVenta(p.id));
-        await refrescarTodo().catch(() => {});
-        avisar("Venta borrada.", "exito");
-        frascosCambiaron();
-        pintarResumen();
-      } catch (e) {
-        fallo(e);
-      }
-    }
-
-    fecha.addEventListener("change", pintarResumen);
-    pintarResumen();
-    return h(
-      "section",
-      { clase: "panel panel-angosto decant-resumen" },
-      h("div", { clase: "decant-titulo-fila" }, h("h2", null, "Resumen del día"), fecha),
-      cuerpo,
-      h("h3", { clase: "decant-subtitulo" }, "Ventas de ese día"),
-      lista,
-    );
-  }
-
-  function comoPago(p: PedidoAdmin): string {
-    if (p.saldo > 0) return p.pagos.length ? "fiado (dejó algo)" : "fiado";
-    const formas = [...new Set(p.pagos.map((x) => FORMAS_PAGO[x.forma]?.toLowerCase() ?? x.forma))];
-    return formas.join(" + ") || "pagado";
-  }
-
   // ================================================================ frascos abiertos
   function seccionFrascos(): HTMLElement {
     const frascos = estado.decants.frascos;
@@ -858,6 +774,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     return h(
       "section",
       { clase: "panel panel-angosto decant-frascos" },
+      abrirUnFrasco(),
       h("h2", null, "Frascos abiertos"),
       frascos.length
         ? h(
@@ -905,8 +822,54 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
               );
             }),
           )
-        : h("p", { clase: "campo-ayuda" }, "Ninguno. Se abre al elegir un perfume en la venta."),
+        : h("p", { clase: "campo-ayuda" }, "Ninguno todavía. Ábrelo arriba (o al elegir un perfume en la venta)."),
     );
+  }
+
+  /** Abrir un frasco sin pasar por la venta: buscas el perfume y lo abres. */
+  function abrirUnFrasco(): HTMLElement {
+    const caja = h("div", { clase: "decant-abrir-aqui" });
+    const busca = crearBuscador<PresentacionElegible>({
+      placeholder: "¿De qué perfume? khamrah, asad…",
+      fuente: () =>
+        opcionesDePerfume(estado.perfumes).map((o) => {
+          const f = frascoAbierto(estado.decants, o.dato.presentacionId);
+          return f ? { ...o, detalle: `Ya tiene frasco abierto · ${o.detalle}`, tenue: true } : o;
+        }),
+      foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
+      sinResultados: "No está en el catálogo. Agrégalo en Mi colección.",
+      alElegir: (o) => {
+        if (!o) return vaciar(caja);
+        const f = frascoAbierto(estado.decants, o.dato.presentacionId);
+        if (f) {
+          vaciar(caja, h("p", { clase: "campo-ayuda" }, `${o.titulo} ya tiene un frasco abierto (${f.sinMedir ? `de tu colección, ${fmtMl(f.mlVendido)} vendidos` : `quedan ${fmtMl(f.mlRestante)}`}). Ciérralo abajo si quieres abrir otro.`));
+          return;
+        }
+        vaciar(
+          caja,
+          formularioAbrirFrasco(o.dato, alSesionVencida, async () => {
+            await recargarDecants();
+            await recargar().catch(() => {});
+            raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
+            frascosCambiaron();
+          }, { titulo: `${o.titulo} · ${o.dato.ml} ml.` }),
+        );
+      },
+    });
+    const sec = h(
+      "div",
+      { clase: "decant-abrir-bloque" },
+      h("h2", null, "Abrir un frasco"),
+      h("p", { clase: "campo-ayuda" }, "Déjalo listo antes de que llegue la gente: luego sale en Venta rápida."),
+      busca.elemento,
+      caja,
+    );
+    if (buscarFrasco) {
+      busca.entrada.value = buscarFrasco;
+      buscarFrasco = "";
+      setTimeout(() => { busca.entrada.dispatchEvent(new Event("input")); busca.enfocar(); }, 0);
+    }
+    return sec;
   }
 
   // ================================================================ tamaños y precios
