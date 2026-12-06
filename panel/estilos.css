@@ -1425,9 +1425,18 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .vitrina-muestra .vt-diapositiva { position: absolute; inset: 0; }
 
 /* una diapositiva: en la muestra y en la pantalla completa, medida en % del contenedor */
-.vt-diapositiva { display: grid; grid-template-columns: 52% 48%; align-items: center; height: 100%; padding: 6cqh 5cqw 6cqh 3cqw; box-sizing: border-box; transition: opacity 1s ease, transform 1.2s ease; }
-.vt-diapositiva.entrando { opacity: 0; transform: translateX(3%); }
-.vt-diapositiva.saliendo { opacity: 0; transform: translateX(-3%); }
+/* Cada diapositiva lleva su propio fondo crema: así el "multiply" de la foto
+   ya funciona mientras aparece (con opacidad < 1 se mezcla dentro de la
+   diapositiva, no con lo de atrás, y sin fondo propio se veía blanco). */
+.vt-fondo { background: radial-gradient(ellipse at 30% 50%, #fffaf3 0%, #f3e6d6 60%, #e2ccb5 100%); }
+.vt-diapositiva { display: grid; grid-template-columns: 52% 48%; align-items: center; height: 100%; padding: 6cqh 5cqw 6cqh 3cqw; box-sizing: border-box; transition: opacity 1s ease; isolation: isolate; }
+/* el movimiento va en la foto misma y en el texto, nunca en el contenedor de
+   la foto: un contenedor con transform aísla la mezcla y regresa el blanco */
+.vt-foto img, .vt-texto { transition: transform 1.2s ease; }
+.vt-diapositiva.entrando { opacity: 0; }
+.vt-diapositiva.entrando .vt-foto img, .vt-diapositiva.entrando .vt-texto { transform: translateX(3%); }
+.vt-diapositiva.saliendo { opacity: 0; }
+.vt-diapositiva.saliendo .vt-foto img, .vt-diapositiva.saliendo .vt-texto { transform: translateX(-3%); }
 .vt-foto { height: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
 /* multiply: el fondo blanco de la foto desaparece contra el crema */
 .vt-foto img { max-width: 100%; max-height: 100%; object-fit: contain; mix-blend-mode: multiply; filter: contrast(1.04); }
@@ -1465,7 +1474,7 @@ html.con-vitrina, html.con-vitrina body { overflow: hidden; }
 .vt-contador { padding: 0 8px; font-size: 14px; font-variant-numeric: tabular-nums; opacity: 0.8; }
 /* con QR abajo a la derecha, el texto sube para que los precios no queden debajo */
 .vt-capa.con-qr .vt-texto { padding-bottom: 24cqh; }
-@media (prefers-reduced-motion: reduce) { .vt-diapositiva { transition: opacity 0.6s; transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { .vt-diapositiva { transition: opacity 0.6s; } .vt-foto img, .vt-texto { transform: none !important; } }
 
 /* vertical (iPad parado o teléfono): foto arriba, texto abajo */
 @container (max-aspect-ratio: 1 / 1) {
@@ -1510,3 +1519,33 @@ html.con-vitrina, html.con-vitrina body { overflow: hidden; }
   html.imprimiendo-qr .qr-codigo { width: 11cm; box-shadow: none; }
 }
 .vista-vitrina .pestanas a.pestana { text-decoration: none; }
+
+/* precios de decants: para consultar rápido en el puesto */
+.precios-decants-barra { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.precios-decants-barra .buscador { flex: 1; min-height: 52px; font-size: 17px; }
+.precios-decants { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 10px; }
+.precio-decant { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); }
+.precio-decant-foto { width: 64px; height: 64px; }
+.precio-decant-nombre { display: flex; flex-direction: column; min-width: 0; }
+.precio-decant-nombre small { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); }
+.precio-decant-nombre strong { font-family: var(--display); font-size: 22px; font-weight: 500; line-height: 1.1; }
+.precio-decant-quedan { font-size: 12.5px; color: var(--tinta-suave); margin-top: 2px; }
+.precio-decant-precios { display: flex; gap: 8px; }
+.precio-decant-tamano { display: flex; flex-direction: column; align-items: center; min-width: 74px; padding: 6px 10px; border-radius: 12px; background: var(--cuero); color: var(--crema); }
+.precio-decant-tamano span { font-size: 12px; opacity: 0.85; }
+.precio-decant-tamano strong { font-size: 21px; font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .precio-decant { grid-template-columns: 52px minmax(0, 1fr); }
+  .precio-decant-foto { width: 52px; height: 52px; }
+  .precio-decant-precios { grid-column: 1 / -1; }
+  .precio-decant-tamano { flex: 1; }
+  .precios-decants-barra .boton { display: none; }
+}
+@media print {
+  html.imprimiendo-precios .barra-lateral, html.imprimiendo-precios .vista-cabecera, html.imprimiendo-precios .pestanas,
+  html.imprimiendo-precios .precios-decants-barra, html.imprimiendo-precios .vitrina-ayuda, html.imprimiendo-precios .avisos { display: none !important; }
+  html.imprimiendo-precios #app.con-marco { display: block; }
+  html.imprimiendo-precios .precios-decants { grid-template-columns: 1fr 1fr; gap: 6px; }
+  html.imprimiendo-precios .precio-decant { break-inside: avoid; padding: 6px 8px; }
+  html.imprimiendo-precios .precio-decant-tamano { background: none; color: #000; border: 1px solid #999; }
+}

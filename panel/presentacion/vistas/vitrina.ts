@@ -11,6 +11,7 @@
  * Lo puro (qué perfumes y en qué orden) vive en negocio/vitrina.ts.
  */
 import { esDeSesion, mensajeDe } from "../../negocio/errores";
+import { fmtMl } from "../../negocio/decants";
 import { sinAcentos } from "../../../compartido/texto";
 import {
   SEGUNDOS_VITRINA,
@@ -18,6 +19,7 @@ import {
   datosQr,
   filtrarVitrina,
   leerPreferenciasVitrina,
+  listaPreciosDecants,
   ordenVitrina,
   SITIO,
   type DestinoQr,
@@ -50,13 +52,20 @@ function guardar(p: PreferenciasVitrina) {
 
 let destinoQr: DestinoQr = "sitio";
 
-export function vistaVitrina(pestana: "pantalla" | "qr", alSesionVencida: () => void): HTMLElement {
+export type PestanaTianguis = "pantalla" | "precios" | "qr";
+
+export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => void): HTMLElement {
   const cuerpo = h("div", null, cargando());
   const pestanas = h(
     "div",
     { clase: "pestanas pestanas-decants", role: "tablist" },
-    h("a", { clase: `pestana${pestana === "pantalla" ? " activa" : ""}`, href: "#/vitrina", role: "tab", "aria-selected": String(pestana === "pantalla") }, "Pantalla de perfumes"),
-    h("a", { clase: `pestana${pestana === "qr" ? " activa" : ""}`, href: "#/vitrina/qr", role: "tab", "aria-selected": String(pestana === "qr") }, "Código QR"),
+    ...([
+      ["pantalla", "#/vitrina", "Vitrina"],
+      ["precios", "#/vitrina/precios", "Precios de decants"],
+      ["qr", "#/vitrina/qr", "Código QR"],
+    ] as const).map(([v, ruta, texto]) =>
+      h("a", { clase: `pestana${pestana === v ? " activa" : ""}`, href: ruta, role: "tab", "aria-selected": String(pestana === v) }, texto),
+    ),
   );
   const raiz = h(
     "section",
@@ -64,7 +73,7 @@ export function vistaVitrina(pestana: "pantalla" | "qr", alSesionVencida: () => 
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, h("p", { clase: "rotulo" }, "Tianguis"), h("h1", null, pestana === "qr" ? "Código QR" : "Vitrina")),
+      h("div", null, h("p", { clase: "rotulo" }, "Tianguis"), h("h1", null, pestana === "qr" ? "Código QR" : pestana === "precios" ? "Precios de decants" : "Vitrina")),
     ),
     pestanas,
     cuerpo,
@@ -74,13 +83,15 @@ export function vistaVitrina(pestana: "pantalla" | "qr", alSesionVencida: () => 
     vaciar(cuerpo, panelQr());
     return raiz;
   }
+  const pintar = () => vaciar(cuerpo, pestana === "precios" ? panelPrecios() : panelVitrina());
   recargarDecants()
-    .then(() => vaciar(cuerpo, panelVitrina()))
+    .then(pintar)
     .catch((e) => {
       // sin decants igual se puede mostrar la vitrina con precios de botella
       avisar(mensajeDe(e), "error");
       if (esDeSesion(e)) alSesionVencida();
-      else vaciar(cuerpo, panelVitrina());
+      else if (pestana === "precios") vaciar(cuerpo, h("p", { clase: "campo-error" }, mensajeDe(e)));
+      else pintar();
     });
   return raiz;
 }
@@ -239,7 +250,7 @@ function diapositiva(d: DiapositivaVitrina, pref: PreferenciasVitrina): HTMLElem
       : null;
   return h(
     "article",
-    { clase: "vt-diapositiva" },
+    { clase: "vt-diapositiva vt-fondo" },
     h("div", { clase: "vt-foto" }, src ? h("img", { src, alt: `${d.marca} ${d.nombre}`, decoding: "async" }) : null),
     h(
       "div",
@@ -393,17 +404,28 @@ function pantallaVitrina(pref: PreferenciasVitrina, recargarLista: () => Promise
     if (src) new Image().src = src;
   }
 
-  function mostrar() {
+  let turno = 0;
+  /** Espera a que la foto esté lista antes de mostrarla: así nunca se ve a medias. */
+  async function mostrar() {
     clearTimeout(reloj);
+    const mio = ++turno;
     const d = lista[i]!;
     const nueva = diapositiva(d, pref);
     nueva.classList.add("entrando");
     const img = nueva.querySelector("img");
-    img?.addEventListener("error", () => {
-      // foto rota: se brinca sin dejar la pantalla vacía
-      if (++fallidos < lista.length) ir(1);
-    });
-    img?.addEventListener("load", () => { fallidos = 0; });
+    if (img) {
+      const cargo = await Promise.race([
+        img.decode().then(() => true, () => false),
+        new Promise<boolean>((ok) => setTimeout(() => ok(true), 4000)),
+      ]);
+      if (mio !== turno || !capa.isConnected) return;
+      if (!cargo) {
+        // foto rota: se brinca sin dejar la pantalla vacía
+        if (++fallidos < 20) ir(1);
+        return;
+      }
+      fallidos = 0;
+    }
     const vieja = escenario.querySelector(".vt-diapositiva:not(.saliendo)");
     vieja?.classList.add("saliendo");
     setTimeout(() => vieja?.remove(), 1200);
@@ -431,12 +453,12 @@ function pantallaVitrina(pref: PreferenciasVitrina, recargarLista: () => Promise
       if (otra.length) lista = otra;
       i = 0;
     } else i += 1;
-    if (capa.isConnected) mostrar();
+    if (capa.isConnected) void mostrar();
   }
 
   function ir(paso: number) {
     i = (i + paso + lista.length) % lista.length;
-    mostrar();
+    void mostrar();
   }
 
   function alternarPausa() {
@@ -444,7 +466,7 @@ function pantallaVitrina(pref: PreferenciasVitrina, recargarLista: () => Promise
     botonPausa.textContent = pausa ? "▶" : "❚❚";
     botonPausa.setAttribute("aria-label", pausa ? "Seguir" : "Pausa");
     capa.classList.toggle("en-pausa", pausa);
-    mostrar();
+    void mostrar();
   }
 
   function teclas(e: KeyboardEvent) {
@@ -456,7 +478,77 @@ function pantallaVitrina(pref: PreferenciasVitrina, recargarLista: () => Promise
     } else if (e.key === "Escape") cerrar();
   }
   document.addEventListener("keydown", teclas);
-  mostrar();
+  void mostrar();
+}
+
+// ------------------------------------------------------------ precios de decants
+let busquedaPrecios = "";
+
+/** Lista grande y fácil de leer: qué hay en decants hoy y cuánto cuesta. */
+function panelPrecios(): HTMLElement {
+  const lista = h("div", { clase: "precios-decants" });
+  const contador = h("p", { clase: "contador" });
+  const buscador = h("input", {
+    type: "search",
+    clase: "buscador buscador-grande",
+    placeholder: "Buscar perfume o marca…",
+    "aria-label": "Buscar perfume",
+    value: busquedaPrecios,
+    al: { input: () => { busquedaPrecios = buscador.value; pintar(); } },
+  });
+  const total = listaPreciosDecants(estado.perfumes, estado.decants).length;
+
+  function pintar() {
+    const filas = listaPreciosDecants(estado.perfumes, estado.decants, busquedaPrecios);
+    contador.textContent = busquedaPrecios.trim() ? `${filas.length} de ${total} perfumes` : `${total} perfumes en decants hoy`;
+    if (!filas.length) {
+      vaciar(
+        lista,
+        h(
+          "p",
+          { clase: "vacio" },
+          total ? "No hay decant de ese perfume hoy. Busca otro o revisa cómo se escribe." : "Todavía no hay frascos abiertos para decants. Ábrelos en Decants → Frascos o Mi colección.",
+        ),
+      );
+      return;
+    }
+    vaciar(
+      lista,
+      ...filas.map((f) =>
+        h(
+          "article",
+          { clase: "precio-decant" },
+          miniatura(f.imagenUrl, "", "mini precio-decant-foto"),
+          h(
+            "div",
+            { clase: "precio-decant-nombre" },
+            h("small", null, f.marca),
+            h("strong", null, f.nombre),
+            h("span", { clase: "precio-decant-quedan" }, f.quedan === null ? "Frasco de colección" : `Quedan ${fmtMl(f.quedan)}`),
+          ),
+          h(
+            "div",
+            { clase: "precio-decant-precios" },
+            ...f.decants.map((d) => h("div", { clase: "precio-decant-tamano" }, h("span", null, `${d.ml} ml`), h("strong", null, fmtPesos(d.precio)))),
+          ),
+        ),
+      ),
+    );
+  }
+  pintar();
+  return h(
+    "div",
+    { clase: "precios-decants-vista" },
+    h(
+      "div",
+      { clase: "precios-decants-barra" },
+      buscador,
+      h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => imprimirCon("imprimiendo-precios") } }, "🖨 Imprimir lista"),
+    ),
+    h("p", { clase: "vitrina-ayuda" }, "Precio por tamaño de lo que hay hoy en frascos abiertos. Ya incluye el precio fijo si guardaste uno. Para cobrar, usa Decants → Vender."),
+    contador,
+    lista,
+  );
 }
 
 // ------------------------------------------------------------ QR
@@ -523,9 +615,13 @@ function pantallaQr(destino: DestinoQr) {
 }
 
 function imprimirQr() {
-  document.documentElement.classList.add("imprimiendo-qr");
+  imprimirCon("imprimiendo-qr");
+}
+
+function imprimirCon(clase: string) {
+  document.documentElement.classList.add(clase);
   const quitar = () => {
-    document.documentElement.classList.remove("imprimiendo-qr");
+    document.documentElement.classList.remove(clase);
     window.removeEventListener("afterprint", quitar);
   };
   window.addEventListener("afterprint", quitar);

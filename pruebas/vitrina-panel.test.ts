@@ -9,6 +9,7 @@ import {
   leerPreferenciasVitrina,
   ordenVitrina,
   revolverVitrina,
+  listaPreciosDecants,
 } from "../panel/negocio/vitrina";
 import { perfume } from "./fabrica";
 
@@ -134,5 +135,23 @@ describe("QR", () => {
     expect(datosQr("sitio").url).toBe("https://cocoycuero.com");
     expect(datosQr("whatsapp").url).toMatch(/^https:\/\/wa\.me\/525654454067\?text=/);
     expect(datosQr("instagram").texto).toBe("@cocoycuero");
+  });
+});
+
+describe("lista de precios de decants", () => {
+  test("solo los que tienen frasco abierto, con precio y ml que quedan", () => {
+    const filas = listaPreciosDecants(perfumes, datos);
+    expect(filas.map((f) => f.nombre)).toEqual(["Aventus", "Khamrah"]);
+    expect(filas[1]).toMatchObject({ quedan: 40, decants: [{ ml: 5, precio: 60 }, { ml: 10, precio: 199 }] });
+  });
+
+  test("busca por marca o nombre sin acentos y con varias palabras", () => {
+    expect(listaPreciosDecants(perfumes, datos, "lattafa khám").map((f) => f.perfumeId)).toEqual([1]);
+    expect(listaPreciosDecants(perfumes, datos, "dior")).toEqual([]);
+  });
+
+  test("frasco sin medir no dice cuántos ml quedan", () => {
+    const d = { ...datos, frascos: [frasco(50, { sinMedir: true })] };
+    expect(listaPreciosDecants(perfumes, d)[0]!.quedan).toBeNull();
   });
 });

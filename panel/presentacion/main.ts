@@ -99,7 +99,7 @@ function pintarMarco() {
         enlace("#/rifas", "Rifas", "rifas"),
         enlace("#/clientes", "Clientes", "clientes"),
         h("p", { clase: "nav-grupo" }, "Tianguis"),
-        enlace("#/vitrina", "Vitrina y QR", "vitrina"),
+        enlace("#/vitrina", "Tianguis", "vitrina"),
         h("p", { clase: "nav-grupo" }, "Negocio"),
         enlace("#/", "Catálogo", "catalogo"),
         enlace("#/precios", "Precios", "precios"),
@@ -112,7 +112,7 @@ function pintarMarco() {
         { clase: "usuario" },
         h("a", { href: "/", target: "_blank", rel: "noopener", clase: "ver-sitio" }, "Ver sitio ↗"),
         // en el teléfono el menú de abajo ya no tiene lugar: la vitrina va arriba
-        h("a", { href: "#/vitrina", clase: "atajo-vitrina", dataset: { ruta: "#/vitrina" } }, icono("vitrina"), "Vitrina"),
+        h("a", { href: "#/vitrina", clase: "atajo-vitrina", dataset: { ruta: "#/vitrina" } }, icono("vitrina"), "Tianguis"),
         h("span", { clase: "usuario-correo", title: estado.correo ?? "" }, estado.correo ?? ""),
         h(
           "button",
@@ -203,8 +203,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaDecants(sesionVencida);
   } else if (rifa) {
     vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
-  } else if (ruta === "#/vitrina" || ruta === "#/vitrina/qr") {
-    vista = vistaVitrina(ruta === "#/vitrina/qr" ? "qr" : "pantalla", sesionVencida);
+  } else if (ruta === "#/vitrina" || ruta === "#/vitrina/qr" || ruta === "#/vitrina/precios") {
+    vista = vistaVitrina(ruta === "#/vitrina/qr" ? "qr" : ruta === "#/vitrina/precios" ? "precios" : "pantalla", sesionVencida);
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
   } else if (venta) {
