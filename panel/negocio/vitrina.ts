@@ -7,6 +7,7 @@
  * Pruebas en pruebas/vitrina-panel.test.ts.
  */
 import type { DatosDecants, Opcion, Perfume, TipoPerfume } from "../../compartido/tipos";
+import { sinAcentos } from "../../compartido/texto";
 import { frascoAbierto, precioDecant, tamanosActivos } from "./decants";
 
 /** Qué perfumes pasan en la pantalla. */
@@ -155,6 +156,36 @@ export function revolverVitrina<T extends { marca: string }>(lista: readonly T[]
 export function ordenVitrina(candidatos: DiapositivaVitrina[], pref: PreferenciasVitrina, semilla: number): DiapositivaVitrina[] {
   const lista = filtrarVitrina(candidatos, pref);
   return pref.revolver ? revolverVitrina(lista, semilla) : lista;
+}
+
+// ------------------------------------------------------------ lista de precios de decants
+
+export interface PrecioDeDecants {
+  perfumeId: number;
+  marca: string;
+  nombre: string;
+  imagenUrl: string | null;
+  decants: PrecioEnVitrina[];
+  /** ml que quedan en el frasco; null si es de tu colección sin medir */
+  quedan: number | null;
+}
+
+/**
+ * Lo que se puede vender hoy en decants, con su precio, para consultarlo
+ * rápido (p. ej. cuando atiende alguien más). Busca por marca o nombre
+ * sin importar acentos.
+ */
+export function listaPreciosDecants(perfumes: Perfume[], datos: DatosDecants, texto = ""): PrecioDeDecants[] {
+  const q = sinAcentos(texto.trim());
+  const filas: PrecioDeDecants[] = [];
+  for (const p of perfumes) {
+    const decants = decantsDisponibles(p, datos);
+    if (!decants.length) continue;
+    if (q && !q.split(/\s+/).every((t) => sinAcentos(`${p.marca} ${p.nombre}`).includes(t))) continue;
+    const f = p.presentaciones.map((x) => frascoAbierto(datos, x.id)).find(Boolean)!;
+    filas.push({ perfumeId: p.id, marca: p.marca, nombre: p.nombre, imagenUrl: p.imagenUrl, decants, quedan: f.sinMedir ? null : f.mlRestante });
+  }
+  return filas.sort((a, b) => a.marca.localeCompare(b.marca, "es") || a.nombre.localeCompare(b.nombre, "es"));
 }
 
 // ------------------------------------------------------------ QR

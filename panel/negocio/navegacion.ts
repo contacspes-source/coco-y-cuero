@@ -73,6 +73,7 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/inventario") return "Inventario";
   if (r === "#/decants") return "Decants";
   if (r === "#/vitrina/qr") return "Código QR";
+  if (r === "#/vitrina/precios") return "Precios de decants";
   if (r === "#/vitrina") return "Vitrina";
   if (r === "#/rifas/nueva") return "Nueva rifa";
   if (/^#\/rifas\/\d+$/.test(r)) return "Rifa";
