@@ -56,7 +56,7 @@ export function rutaAnterior(h: Historial): string | null {
 
 /** La sección a la que pertenece una ruta (la que se marca en el menú). */
 export function seccionDe(ruta: string): string {
-  return /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario)/.exec(ruta)?.[0] ?? "#/";
+  return /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario|vitrina)/.exec(ruta)?.[0] ?? "#/";
 }
 
 /** Nombre corto de una pantalla, para el título y para "← …". */
@@ -72,6 +72,8 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/precios/masivo") return "Ajuste masivo";
   if (r === "#/inventario") return "Inventario";
   if (r === "#/decants") return "Decants";
+  if (r === "#/vitrina/qr") return "Código QR";
+  if (r === "#/vitrina") return "Vitrina";
   if (r === "#/rifas/nueva") return "Nueva rifa";
   if (/^#\/rifas\/\d+$/.test(r)) return "Rifa";
   if (r.startsWith("#/rifas")) return "Rifas";
