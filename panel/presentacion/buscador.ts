@@ -68,7 +68,9 @@ export function crearBuscador<T>(opciones: {
 
   function pintar() {
     const texto = entrada.value;
-    resultados = buscar(opciones.fuente(), texto, opciones.limite ?? 8);
+    // sin texto basta con unos cuantos; al buscar se muestran todos los que
+    // coinciden (la lista se desplaza): con 8, "versace" escondía perfumes
+    resultados = buscar(opciones.fuente(), texto, opciones.limite ?? (texto.trim() ? 60 : 8));
     extra = opciones.extra?.(texto) ?? null;
     if (activo >= total()) activo = total() - 1;
     if (activo < 0 && total() > 0 && texto.trim()) activo = 0;
