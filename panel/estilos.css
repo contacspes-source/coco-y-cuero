@@ -1549,3 +1549,44 @@ html.con-vitrina, html.con-vitrina body { overflow: hidden; }
   html.imprimiendo-precios .precio-decant { break-inside: avoid; padding: 6px 8px; }
   html.imprimiendo-precios .precio-decant-tamano { background: none; color: #000; border: 1px solid #999; }
 }
+
+/* conteo de inventario (salida y regreso del tianguis) */
+.conteo-paso-panel { margin-bottom: 14px; }
+.conteo-paso-panel h2 { margin: 2px 0 6px; }
+.conteo-etapa { margin: 0; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cuero); font-weight: 500; }
+.conteo-resumen { display: flex; flex-wrap: wrap; gap: 6px; }
+.conteo-ok { background: var(--sano-fondo); color: var(--sano); }
+.conteo-falta { background: var(--bajo-fondo); color: var(--bajo); }
+.conteo-sobra { background: var(--justo-fondo); color: var(--justo); }
+.conteo-barra { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.conteo-barra .buscador { flex: 1; min-height: 48px; }
+.conteo-lista { display: flex; flex-direction: column; gap: 8px; padding-bottom: 90px; }
+.conteo-renglon { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-chico); }
+.conteo-renglon .mini { width: 48px; height: 48px; flex: none; }
+.conteo-renglon.marcado, .conteo-renglon.bien { border-color: var(--sano); background: var(--sano-fondo); }
+.conteo-renglon.mal { border-color: var(--bajo); background: var(--bajo-fondo); }
+.conteo-nombre { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.conteo-nombre small { font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta-tenue); }
+.conteo-nombre strong { font-weight: 500; font-size: 16px; }
+.conteo-nombre span { font-size: 13px; color: var(--tinta-suave); }
+.conteo-nombre .conteo-diferencia { color: var(--bajo); font-weight: 600; }
+.conteo-contador { display: flex; align-items: center; gap: 4px; flex: none; }
+.conteo-paso { width: 46px; height: 46px; border-radius: 999px; border: 1px solid var(--linea-fuerte); background: var(--papel); font-size: 22px; cursor: pointer; color: var(--ebano); }
+.conteo-paso:active { background: var(--arena); }
+.conteo-cifra { min-width: 34px; text-align: center; font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.conteo-pie { position: sticky; bottom: 12px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 10px; background: rgba(248, 241, 232, 0.95); border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); z-index: 5; }
+.conteo-guardar { min-height: 52px; font-size: 16px; flex: 1; justify-content: center; max-width: 420px; }
+.conteo-final.cuadra { border-color: var(--sano); background: var(--sano-fondo); }
+.conteo-final.no-cuadra { border-color: var(--bajo); background: var(--bajo-fondo); }
+.conteo-final h2 { font-size: 30px; margin: 6px 0; }
+.conteo-linea { margin: 4px 0; font-weight: 500; }
+.conteo-linea.falta { color: var(--bajo); }
+.conteo-linea.sobra { color: var(--justo); }
+.conteo-final + .conteo-pie { margin-top: 14px; }
+@media (max-width: 680px) {
+  .conteo-pie { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .conteo-renglon { flex-wrap: wrap; }
+  .conteo-renglon .conteo-nombre { flex-basis: calc(100% - 64px); }
+  .conteo-renglon > .boton, .conteo-renglon > .conteo-contador { margin-left: auto; }
+  .conteo-barra .boton { padding: 0 12px; }
+}

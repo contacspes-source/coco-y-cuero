@@ -27,7 +27,8 @@ import {
   type FiltroVitrina,
   type PreferenciasVitrina,
 } from "../../negocio/vitrina";
-import { estado, recargarDecants } from "../estado";
+import { estado, recargar, recargarDecants, recargarVentas } from "../estado";
+import { panelConteo } from "./conteo";
 import { avisar, cargando, fmtPesos, h, urlDeFoto, vaciar } from "../ui";
 import { dibujarQr, svgQr } from "../qr";
 import { miniatura } from "./catalogo";
@@ -52,7 +53,7 @@ function guardar(p: PreferenciasVitrina) {
 
 let destinoQr: DestinoQr = "sitio";
 
-export type PestanaTianguis = "pantalla" | "precios" | "qr";
+export type PestanaTianguis = "pantalla" | "precios" | "conteo" | "qr";
 
 export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => void): HTMLElement {
   const cuerpo = h("div", null, cargando());
@@ -62,6 +63,7 @@ export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => vo
     ...([
       ["pantalla", "#/vitrina", "Vitrina"],
       ["precios", "#/vitrina/precios", "Precios de decants"],
+      ["conteo", "#/vitrina/conteo", "Conteo"],
       ["qr", "#/vitrina/qr", "Código QR"],
     ] as const).map(([v, ruta, texto]) =>
       h("a", { clase: `pestana${pestana === v ? " activa" : ""}`, href: ruta, role: "tab", "aria-selected": String(pestana === v) }, texto),
@@ -73,7 +75,7 @@ export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => vo
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, h("p", { clase: "rotulo" }, "Tianguis"), h("h1", null, pestana === "qr" ? "Código QR" : pestana === "precios" ? "Precios de decants" : "Vitrina")),
+      h("div", null, h("p", { clase: "rotulo" }, "Tianguis"), h("h1", null, { qr: "Código QR", precios: "Precios de decants", conteo: "Conteo de inventario", pantalla: "Vitrina" }[pestana])),
     ),
     pestanas,
     cuerpo,
@@ -81,6 +83,16 @@ export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => vo
 
   if (pestana === "qr") {
     vaciar(cuerpo, panelQr());
+    return raiz;
+  }
+  if (pestana === "conteo") {
+    // piezas, frascos y ventas al día: el regreso resta lo vendido
+    Promise.all([recargar(), recargarDecants(), recargarVentas()])
+      .then(() => vaciar(cuerpo, panelConteo()))
+      .catch((e) => {
+        vaciar(cuerpo, h("p", { clase: "campo-error" }, mensajeDe(e)));
+        if (esDeSesion(e)) alSesionVencida();
+      });
     return raiz;
   }
   const pintar = () => vaciar(cuerpo, pestana === "precios" ? panelPrecios() : panelVitrina());
