@@ -18,6 +18,7 @@ import { crearServicioVentas } from "./ventas";
 import { crearServicioDecants } from "./decants";
 import { crearServicioEtiquetas } from "./etiquetas";
 import { crearServicioRifas } from "./rifas";
+import { crearServicioPreventa } from "./preventa";
 
 export class ServicioCatalogo {
   constructor(
@@ -197,6 +198,7 @@ export function crearServicios() {
     decants: crearServicioDecants(ventas),
     etiquetas: crearServicioEtiquetas(),
     rifas: crearServicioRifas(),
+    preventa: crearServicioPreventa((n) => ventas.crearPedido(n)),
   };
 }
 

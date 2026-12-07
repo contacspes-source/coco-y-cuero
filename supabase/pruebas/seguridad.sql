@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 192 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 200 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1277,6 +1277,60 @@ begin
   begin select count(*)::text into r from public.perfume_panel; r := 'LEYO ' || r;
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (195,'anon lee mi colección','bloqueado',r);
+end $$;
+
+-- ===== 029 · COTIZACIONES Y PREVENTA =====
+do $$
+declare r text; cid bigint; beto bigint; pres bigint; prods jsonb;
+begin
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  select id into pres from public.presentacion order by id limit 1;
+  prods := jsonb_build_array(
+    jsonb_build_object('presentacion_id', pres, 'descripcion', 'Perfume 100 ml', 'precio_lista', 2000, 'costo', 1200, 'precio', 1800, 'cantidad', 2),
+    jsonb_build_object('presentacion_id', pres, 'descripcion', 'Perfume 100 ml', 'precio_lista', 2000, 'costo', 1200, 'precio', 1700, 'cantidad', 1));
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  cid := public.guardar_cotizacion(null, jsonb_build_object('cliente_id', beto, 'descuento_pct', 10, 'anticipo_pct', 50), prods);
+  select count(*)::text || ' ' || (select estado from public.cotizacion where id = cid)
+    into r from public.cotizacion_producto where cotizacion_id = cid;
+  reset role; insert into _p values (196,'admin crea cotización con perfumes','2 cotizada',r);
+
+  -- el cambio de estado queda en el historial solo
+  set local role authenticated;
+  update public.cotizacion set estado = 'aceptada' where id = cid;
+  select string_agg(estado, ' ' order by id) into r from public.cotizacion_evento where cotizacion_id = cid;
+  reset role; insert into _p values (197,'historial de estados automático','cotizada aceptada',r);
+
+  -- ya con anticipo no se cambian los precios
+  set local role authenticated;
+  insert into public.cotizacion_pago (cotizacion_id, monto, forma) values (cid, 2650, 'efectivo');
+  update public.cotizacion set estado = 'anticipo' where id = cid;
+  begin perform public.guardar_cotizacion(cid, jsonb_build_object('cliente_id', beto), prods); r := 'EDITO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (198,'no se editan precios con anticipo','bloqueado',r);
+
+  set local role authenticated;
+  begin perform public.guardar_cotizacion(null, jsonb_build_object('cliente_id', beto), '[]'); r := 'GUARDO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (199,'cotización sin perfumes','bloqueado',r);
+
+  -- el cliente no ve ni escribe (ni sus propias cotizaciones); anon tampoco
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  select (select count(*) from public.cotizacion) + (select count(*) from public.cotizacion_producto) + (select count(*) from public.cotizacion_pago) into r;
+  reset role; insert into _p values (200,'cliente lee cotizaciones, productos o pagos','0',r);
+  set local role authenticated;
+  begin perform public.guardar_cotizacion(null, jsonb_build_object('cliente_id', beto), prods); r := 'GUARDO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (201,'cliente crea cotización','bloqueado',r);
+  set local role authenticated;
+  begin insert into public.cotizacion_pago (cotizacion_id, monto, forma) values (cid, 1, 'efectivo'); r := 'GUARDO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (202,'cliente registra un pago','bloqueado',r);
+  set local role anon;
+  begin select count(*)::text into r from public.cotizacion; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (203,'anon lee cotizaciones','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

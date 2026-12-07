@@ -32,6 +32,7 @@ import type {
   Usuario,
   BoletoDeVenta,
 } from "../../compartido/tipos";
+import type { CambioDeEstado, Cotizacion, CotizacionEditable, FormaPagoPreventa } from "../../compartido/preventa";
 
 export interface RepositorioCatalogo {
   cargarCatalogos(): Promise<Catalogos>;
@@ -147,6 +148,18 @@ export interface RepositorioRifas {
   boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null>;
   /** numero null = al azar entre los pagados. Devuelve el ganador y cierra la rifa. */
   sortear(rifaId: number, numero: number | null): Promise<number>;
+}
+
+export interface RepositorioPreventa {
+  /** Todas las cotizaciones (la más nueva primero) con productos, pagos e historial. Solo admin. */
+  listar(): Promise<Cotizacion[]>;
+  /** Crea o edita con sus productos (todo o nada). Solo cotizada o aceptada. Devuelve su id. */
+  guardar(c: CotizacionEditable): Promise<number>;
+  cambiarEstado(id: number, cambio: CambioDeEstado): Promise<void>;
+  registrarPago(id: number, monto: number, forma: FormaPagoPreventa, nota: string | null): Promise<void>;
+  borrarPago(pagoId: number): Promise<void>;
+  /** Para siempre, con productos, pagos e historial. */
+  borrar(id: number): Promise<void>;
 }
 
 /** Bitmap de 1 bit: 1 = punto negro. `filas` × `ancho` pixeles, renglón por renglón. */

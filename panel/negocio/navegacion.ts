@@ -56,7 +56,7 @@ export function rutaAnterior(h: Historial): string | null {
 
 /** La sección a la que pertenece una ruta (la que se marca en el menú). */
 export function seccionDe(ruta: string): string {
-  return /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario|vitrina)/.exec(ruta)?.[0] ?? "#/";
+  return /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
 }
 
 /** Nombre corto de una pantalla, para el título y para "← …". */
@@ -79,6 +79,11 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/rifas/nueva") return "Nueva rifa";
   if (/^#\/rifas\/\d+$/.test(r)) return "Rifa";
   if (r.startsWith("#/rifas")) return "Rifas";
+  if (r.startsWith("#/preventa/nueva")) return "Nueva cotización";
+  if (/^#\/preventa\/\d+\/editar$/.test(r)) return "Editar cotización";
+  const cot = /^#\/preventa\/(\d+)$/.exec(r);
+  if (cot) return `Cotización #${cot[1]}`;
+  if (r.startsWith("#/preventa")) return "Cotizaciones";
   if (r === "#/deudores") return "Me deben";
   if (r.startsWith("#/venta")) return "Venta";
   if (r.startsWith("#/pedidos/nuevo")) return "Nuevo pedido";
