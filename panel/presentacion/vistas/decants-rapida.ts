@@ -22,7 +22,7 @@ import { FORMAS_PAGO, type ClienteDeVenta } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { compartirEtiqueta, imprimirEtiqueta, imprimirVarias, nombreDeEtiqueta, preferencias } from "../etiqueta";
 import { estado, recargarDecants, recargarVentas, servicios } from "../estado";
-import { avisoRifa, cargarRifaAbierta, darBoletoDeVenta } from "../rifa-en-venta";
+import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
 import { avisar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
 import { barraFrasco } from "../abrir-frasco";
 import { miniatura } from "./catalogo";
@@ -44,6 +44,13 @@ export function seccionVentaRapida(op: {
   const ticket: Renglon[] = [];
   let cliente: ClienteDeVenta = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
   let rifaAbierta: Rifa | null = null;
+  // "No entra a la rifa" (sin WhatsApp o no quiere): como si no hubiera rifa
+  const sinRifa = casillaSinRifa((marcada) => {
+    if (marcada && cliente.tipo === "existente" && !cliente.id) cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
+    if (!marcada && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
+    pintarCliente();
+  });
+  const rifaVigente = () => (sinRifa.marcada() ? null : rifaAbierta);
   let ocupado = false;
 
   const presentaciones = () => new Map(opcionesDePerfume(estado.perfumes).map((o) => [o.dato.presentacionId, o.dato]));
@@ -162,13 +169,14 @@ export function seccionVentaRapida(op: {
     h("button", { type: "button", clase: "enlace", al: { click: () => { cliente = { tipo: "existente", id: null }; pintarCliente(); } } }, "Buscar uno que ya existe"),
   );
   function pintarCliente() {
-    sinDatos.hidden = rifaAbierta !== null;
+    sinDatos.hidden = rifaVigente() !== null;
     cajaMostrador.hidden = cliente.tipo !== "mostrador";
     cajaBusca.hidden = cliente.tipo !== "existente";
     cajaNuevo.hidden = cliente.tipo !== "nuevo";
     pintarBotones();
   }
   function clienteInicial() {
+    sinRifa.quitar();
     cliente = rifaAbierta ? { tipo: "existente", id: null } : { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
     buscaCliente.elegir(null);
     nombreNuevo.value = "";
@@ -177,7 +185,7 @@ export function seccionVentaRapida(op: {
   void cargarRifaAbierta("decant").then((a) => {
     rifaAbierta = a?.rifa ?? null;
     if (!a) return;
-    vaciar(cajaRifa, avisoRifa(a));
+    vaciar(cajaRifa, avisoRifa(a), sinRifa.elemento);
     if (cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
     pintarCliente();
   });
@@ -241,11 +249,12 @@ export function seccionVentaRapida(op: {
     marcarErrores(ticketCaja, []);
     errorGeneral.textContent = "";
     const v: NuevaVentaDecants = { clienteId: cliente.tipo === "nuevo" ? null : cliente.id, lineas: lineas(), pago, abono: 0, formaPago: forma, notaInterna: "" };
-    const problemas = [...validarVentaDecants(v, frascoDe, cliente), ...problemasPorRifa(rifaAbierta, cliente)];
+    const problemas = [...validarVentaDecants(v, frascoDe, cliente), ...problemasPorRifa(rifaVigente(), cliente)];
     if (problemas.length) {
       mostrarProblemas(problemas);
       return;
     }
+    const conBoleto = rifaVigente() !== null;
     const vendidos = ticket.map((r) => ({ ...r }));
     const total = totalDecants(v.lineas);
     const alCrear = (id: number) => {
@@ -264,7 +273,7 @@ export function seccionVentaRapida(op: {
       ticket.length = 0;
       clienteInicial();
       pintarExito(ids, vendidos, total, pago === "fiado" ? "fiado" : FORMAS_PAGO[forma!].toLowerCase());
-      void darBoletoDeVenta(ids[0]!, exito.querySelector(".rapida-exito-texto"));
+      if (conBoleto) void darBoletoDeVenta(ids[0]!, exito.querySelector(".rapida-exito-texto"));
       // los ml del frasco, ya: así la siguiente venta no se pasa
       await recargarDecants().catch(() => {});
       op.alCambiarFrascos();

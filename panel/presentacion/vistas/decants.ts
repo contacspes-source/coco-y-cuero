@@ -52,7 +52,7 @@ import { seccionEtiquetasLote } from "./etiquetas-lote";
 import { seccionColeccion } from "./coleccion";
 import { formularioAltaColeccion } from "../alta-coleccion";
 import { barraFrasco, formularioAbrirFrasco } from "../abrir-frasco";
-import { avisoRifa, cargarRifaAbierta, darBoletoDeVenta } from "../rifa-en-venta";
+import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
 import { problemasPorRifa } from "../../negocio/rifas";
 import { seccionVentaRapida } from "./decants-rapida";
 import { seccionResumenDecants } from "./decants-resumen";
@@ -432,11 +432,18 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     const botonSinDatos = h("button", { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => { cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null }; buscaCliente.elegir(null); pintarCliente(); } } }, "Sin datos");
     // rifa automática de decants: si hay una abierta, se piden los datos del cliente
     let rifaAbierta: Rifa | null = null;
+    // "No entra a la rifa" (sin WhatsApp o no quiere): como si no hubiera rifa
+    const sinRifa = casillaSinRifa((marcada) => {
+      if (marcada && cliente.tipo === "existente" && !cliente.id) cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
+      if (!marcada && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
+      pintarCliente();
+    });
+    const rifaVigente = () => (sinRifa.marcada() ? null : rifaAbierta);
     const cajaRifa = h("div");
     void cargarRifaAbierta("decant").then((a) => {
       rifaAbierta = a?.rifa ?? null;
       if (!a) return;
-      vaciar(cajaRifa, avisoRifa(a));
+      vaciar(cajaRifa, avisoRifa(a), sinRifa.elemento);
       if (cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
       pintarCliente();
     });
@@ -466,7 +473,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
     nombreNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.nombre = nombreNuevo.value; });
     telNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.telefono = telNuevo.value; });
     function pintarCliente() {
-      botonSinDatos.hidden = rifaAbierta !== null;
+      botonSinDatos.hidden = rifaVigente() !== null;
       cajaMostrador.hidden = cliente.tipo !== "mostrador";
       cajaBusca.hidden = cliente.tipo !== "existente";
       cajaNuevo.hidden = cliente.tipo !== "nuevo";
@@ -570,13 +577,14 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
             const problemas = [
               ...(presentacion ? validarLineaDecant(lineaActual(), frasco(), apartados()) : []),
               ...validarVentaDecants(v, frascoDe, cliente),
-              ...problemasPorRifa(rifaAbierta, cliente),
+              ...problemasPorRifa(rifaVigente(), cliente),
             ].filter((x, k, todos) => todos.findIndex((y) => y.campo === x.campo) === k);
             if (problemas.length) {
               marcarErrores(form, problemas);
               return;
             }
             const total = totalDecants(v.lineas);
+            const conBoleto = rifaVigente() !== null;
             const comoPaga = d.pago === "fiado" ? "fiado" : d.formaPago ? FORMAS_PAGO[d.formaPago].toLowerCase() : "";
             const ok = await confirmar({
               titulo: uno ? "¿Registrar esta venta?" : `¿Registrar estos ${vendidos.length} decants?`,
@@ -600,7 +608,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
               await refrescarTodo().catch(() => {});
               pintarExito(ids, vendidos, total);
               // un boleto por compra, aunque sean varios decants
-              void darBoletoDeVenta(ids[0]!, contenedor.querySelector(".decant-exito h2"));
+              if (conBoleto) void darBoletoDeVenta(ids[0]!, contenedor.querySelector(".decant-exito h2"));
             } catch (err) {
               if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
               else {
