@@ -9,6 +9,12 @@ let dialogo: HTMLDialogElement | null = null;
 let alCerrarActual: (() => void) | null = null;
 /** Si existe y devuelve false, la hoja no se cierra (p. ej. registro a medias). */
 let antesDeCerrarActual: (() => boolean) | null = null;
+/**
+ * Si existe, decide cómo se cierra (p. ej. la foto regresa volando a su
+ * tarjeta). Recibe la función que cierra en seco; devuelve false si no
+ * pudo hacerlo y entonces se cierra con la salida suave de siempre.
+ */
+let cerrarConActual: ((cerrarYa: () => void) => boolean) | null = null;
 
 let reloj: number | undefined;
 const SALIDA_MS = 220;
@@ -35,7 +41,9 @@ function cerrarSuave(d: HTMLDialogElement) {
 function intentarCerrar() {
   if (!dialogo?.open) return;
   if (antesDeCerrarActual && !antesDeCerrarActual()) return;
-  cerrarSuave(dialogo);
+  const d = dialogo;
+  if (cerrarConActual && !d.classList.contains("cerrando") && cerrarConActual(() => d.close())) return;
+  cerrarSuave(d);
 }
 
 export interface Hoja {
@@ -51,6 +59,8 @@ export function abrirHoja(opciones: {
   alCerrar?: () => void;
   /** devuelve false para no cerrar (se puede preguntar antes con un confirm) */
   antesDeCerrar?: () => boolean;
+  /** cierre especial (ver cerrarConActual); false = cierre normal */
+  cerrarCon?: (cerrarYa: () => void) => boolean;
 }): Hoja {
   if (!dialogo) {
     const nuevo = h("dialog", { clase: "hoja" });
@@ -107,6 +117,7 @@ export function abrirHoja(opciones: {
   );
   alCerrarActual = opciones.alCerrar ?? null;
   antesDeCerrarActual = opciones.antesDeCerrar ?? null;
+  cerrarConActual = opciones.cerrarCon ?? null;
   if (!d.open) {
     d.showModal();
     document.documentElement.classList.add("con-hoja");

@@ -3,7 +3,7 @@
  * clics a cambios de filtros. Las reglas viven en ../negocio.
  */
 import "../estilos.css";
-import { abrirConFoto, activarOndas, animarEntrada, revelarAlBajar } from "./movimiento";
+import { abrirConFoto, activarOndas, cerrarConFoto, animarEntrada, revelarAlBajar } from "./movimiento";
 import { h, vaciar } from "../../compartido/dom";
 import { SUPABASE_URL } from "../../compartido/config";
 import { nombresDeEnlace, perfumeDeRuta, rutaDePerfume, sinAcentos, urlDeFoto, urlDirectaDeFoto, usarFotosPorNuestroDominio } from "../../compartido/texto";
@@ -126,6 +126,8 @@ function abrirDetalle(p: PerfumePublico, empujar = true) {
   const hoja = abrirHoja({
     etiqueta: `${p.marca} ${p.nombre}`,
     clase: "hoja-detalle",
+    // la foto regresa volando a su tarjeta (si está a la vista)
+    cerrarCon: (cerrarYa) => cerrarConFoto(tarjetasPorId.get(p.id)?.querySelector<HTMLElement>(".ficha-foto img") ?? null, cerrarYa),
     alCerrar: () => {
       if (location.pathname.startsWith("/p/") || leerPerfumeAbierto(location.search) !== null) {
         history.replaceState(null, "", tiendaSinPerfume());
@@ -156,6 +158,9 @@ window.addEventListener("popstate", () => {
 });
 
 // ------------------------------------------------------------ tarjeta
+/** La tarjeta de cada perfume en la rejilla (para que la foto regrese a ella). */
+const tarjetasPorId = new Map<number, HTMLElement>();
+
 function tarjeta(p: PerfumePublico): HTMLElement {
   const foto = urlDeFoto(p.imagenUrl);
   const desde = precioDesde(p);
@@ -165,7 +170,7 @@ function tarjeta(p: PerfumePublico): HTMLElement {
   const detalle = [p.presentaciones.map((x) => `${x.ml} ml`).join(" · "), nombreGenero(p.genero)].filter(Boolean).join(" · ");
   const existencia = letreroExistencia(p);
 
-  return h(
+  const ficha = h(
     "article",
     { clase: "ficha" },
     h(
@@ -222,6 +227,8 @@ function tarjeta(p: PerfumePublico): HTMLElement {
       ),
     ),
   );
+  tarjetasPorId.set(p.id, ficha);
+  return ficha;
 }
 
 function esqueleto(): HTMLElement[] {
