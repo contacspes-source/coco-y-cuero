@@ -1353,7 +1353,12 @@ span.onda{
 ::view-transition-group(foto-perfume){animation-duration:.5s;animation-timing-function:var(--suave)}
 /* solo se ve la foto nueva mientras viaja (sin doble imagen ni parpadeo) */
 ::view-transition-old(foto-perfume){display:none}
+/* mientras viaja, el frasco va "recortado": multiply vuelve transparente
+   el blanco de la foto y deja ver la página detrás; al llegar, vuelve a
+   quedar sobre su recuadro blanco */
 ::view-transition-new(foto-perfume){animation:none;height:100%;object-fit:contain}
+/* copia recortada del frasco que viaja (movimiento.ts) */
+.foto-vuelo{position:absolute;margin:0;padding:0;object-fit:contain;pointer-events:none;z-index:1;max-width:none}
 html.transicion-foto .ficha-foto img{transition:none;transform:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.35s}
 
