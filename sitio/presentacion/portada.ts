@@ -50,11 +50,24 @@ function icono(nombre: string): SVGSVGElement {
   return el;
 }
 
+/**
+ * El título va palabra por palabra: cada una sube desde abajo, una tras
+ * otra, cuando la diapositiva aparece (ver "Portada viva" en estilos.css).
+ * Los lectores de pantalla leen el texto normal.
+ */
 function titulo(d: Diapositiva, principal: boolean): HTMLElement {
+  let n = 0;
+  const palabras = (texto: string): Node[] =>
+    texto.split(/(\s+)/).filter(Boolean).map((w) => {
+      if (/^\s+$/.test(w)) return document.createTextNode(w);
+      const el = h("span", { clase: "palabra" }, h("span", null, w));
+      el.style.setProperty("--n", String(n++));
+      return el;
+    });
   return h(
     principal ? "h1" : "h2",
     { clase: "diapo-titulo" },
-    partesDelTitulo(d.titulo).map((p) => (p.cursiva ? h("em", null, p.texto) : document.createTextNode(p.texto))),
+    partesDelTitulo(d.titulo).map((p) => (p.cursiva ? h("em", null, palabras(p.texto)) : h("span", null, palabras(p.texto)))),
   );
 }
 
@@ -283,6 +296,23 @@ export function iniciarPortada(
     inicio = null;
     if (dir) ir(moverIndice(indice, diapos.length, dir), true);
   });
+  // con mouse, los frascos se mueven un poco siguiendo el cursor (profundidad)
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let cuadro = 0;
+    raiz.addEventListener("pointermove", (e) => {
+      if (menosMovimiento.matches || cuadro) return;
+      cuadro = requestAnimationFrame(() => {
+        cuadro = 0;
+        const r = raiz.getBoundingClientRect();
+        raiz.style.setProperty("--px", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+        raiz.style.setProperty("--py", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+      });
+    });
+    raiz.addEventListener("pointerleave", () => {
+      raiz.style.setProperty("--px", "0");
+      raiz.style.setProperty("--py", "0");
+    });
+  }
   document.addEventListener("visibilitychange", programar);
   new IntersectionObserver(([e]) => {
     visible = e!.isIntersecting;

@@ -113,10 +113,19 @@ export function abrirConFoto(origen: HTMLElement | null, abrir: () => void): voi
     document.querySelectorAll<HTMLElement>(".det-foto img").forEach((i) => i.style.removeProperty("view-transition-name"));
   };
   try {
-    const t = doc.startViewTransition(() => {
+    const t = doc.startViewTransition(async () => {
       origen.style.removeProperty("view-transition-name");
       abrir();
-      document.querySelector<HTMLElement>(".hoja[open] .det-foto img")?.style.setProperty("view-transition-name", NOMBRE);
+      // la hoja ya no hace su propia entrada: la transición se encarga.
+      // (se queda así hasta que se cierre; quitarlo al final la repetiría)
+      document.querySelector(".hoja[open]")?.classList.add("sin-entrada");
+      const destino = document.querySelector<HTMLImageElement>(".hoja[open] .det-foto img");
+      if (!destino) return;
+      destino.style.setProperty("view-transition-name", NOMBRE);
+      // la foto del detalle es la misma (ya está en caché), pero el
+      // navegador la tiene que "dibujar" otra vez: se espera a que esté
+      // lista para que no se vea un parpadeo (máximo 300 ms)
+      await Promise.race([destino.decode().catch(() => undefined), new Promise((r) => setTimeout(r, 300))]);
     });
     t.finished.then(limpiar, limpiar);
   } catch {

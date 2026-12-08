@@ -95,7 +95,10 @@ export function abrirHoja(opciones: {
     reloj = undefined;
     d.close();
   };
-  d.className = `hoja ${opciones.clase ?? ""}`.trim();
+  // si ya estaba abierta sin su animación de entrada, se queda así (si no,
+  // al cambiar de clase la entrada se repetiría con la hoja ya abierta)
+  const sinEntrada = yaAbierta && d.classList.contains("sin-entrada");
+  d.className = `hoja ${opciones.clase ?? ""}${sinEntrada ? " sin-entrada" : ""}`.trim();
   d.setAttribute("aria-label", opciones.etiqueta);
   vaciar(
     d,
