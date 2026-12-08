@@ -46,6 +46,7 @@ import {
   ventasDeEntrega,
   type FiltroPreventa,
 } from "../../negocio/preventa";
+import { formularioAltaPerfume } from "../alta-perfume";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarVentas, servicios } from "../estado";
 import { botonCancelar, enlaceVolver } from "../navegacion";
@@ -374,32 +375,65 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
     );
     descuento.addEventListener("input", marcarSucio);
 
+    function agregarPerfume(d: PresentacionElegible) {
+      const ya = productos.find((p) => p.presentacionId === d.presentacionId);
+      if (ya) ya.cantidad = Math.min(99, ya.cantidad + 1);
+      else productos.push(renglonDe(d, leerO(descuento.value, 0)));
+      marcarSucio();
+      pintarProductos();
+    }
+
+    // perfume que no está en el catálogo: se da de alta aquí mismo y entra a la cotización
+    const alta = h("div", { clase: "compra-alta pv-alta", hidden: true });
+    const cerrarAlta = () => { alta.hidden = true; vaciar(alta); };
+    function abrirAlta(texto: string) {
+      vaciar(
+        alta,
+        formularioAltaPerfume(texto, {
+          ayuda: "Se guarda en el catálogo y se agrega a esta cotización. Las notas y otros tamaños se los pones después en Catálogo.",
+          boton: "Dar de alta y agregar",
+          alGuardar: (d) => { cerrarAlta(); agregarPerfume(d); },
+          alCancelar: cerrarAlta,
+          alSesionVencida,
+        }),
+      );
+      alta.hidden = false;
+      buscaPerfume.elegir(null);
+      buscaPerfume.entrada.value = "";
+      setTimeout(() => alta.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
+    }
+
     const buscaPerfume = crearBuscador<PresentacionElegible>({
       placeholder: "Busca un perfume para agregarlo…",
       fuente: () => opcionesDePerfume(estado.perfumes),
       foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
       limite: 60,
+      sinResultados: "No está en el catálogo.",
+      extra: (texto) =>
+        texto.trim().length >= 2 ? { titulo: `Dar de alta «${texto.trim()}»`, detalle: "¿No está en el catálogo? Agrégalo aquí mismo", al: () => abrirAlta(texto) } : null,
       alElegir: (o) => {
         if (!o) return;
-        const ya = productos.find((p) => p.presentacionId === o.dato.presentacionId);
-        if (ya) ya.cantidad = Math.min(99, ya.cantidad + 1);
-        else productos.push(renglonDe(o.dato, leerO(descuento.value, 0)));
-        marcarSucio();
+        agregarPerfume(o.dato);
         buscaPerfume.elegir(null);
         buscaPerfume.entrada.value = "";
-        pintarProductos();
         setTimeout(() => buscaPerfume.enfocar(), 0);
       },
     });
+    const botonAlta = h("button", { type: "button", clase: "boton boton-fantasma pv-boton-alta", al: { click: () => abrirAlta(buscaPerfume.entrada.value) } }, "＋ Perfume nuevo");
     const productosCaja = h("div", { clase: "pv-productos" });
-    const campoProductos = h("div", { clase: "campo", dataset: { campo: "productos" } }, buscaPerfume.elemento, h("p", { clase: "campo-error", role: "alert" }));
+    const campoProductos = h(
+      "div",
+      { clase: "campo", dataset: { campo: "productos" } },
+      h("div", { clase: "pv-busca-perfume" }, buscaPerfume.elemento, botonAlta),
+      h("p", { clase: "campo-error", role: "alert" }),
+    );
 
     function pintarProductos() {
       const bajos = new Set(bajoCosto(productos));
       vaciar(
         productosCaja,
         ...(productos.length === 0
-          ? [h("p", { clase: "pv-productos-vacio" }, "Todavía no agregas perfumes. Búscalos arriba: cada uno entra con el precio de la página y lo puedes cambiar.")]
+          ? [h("p", { clase: "pv-productos-vacio" }, "Todavía no agregas perfumes. Búscalos arriba (o da de alta uno nuevo): cada uno entra con el precio de la página y lo puedes cambiar.")]
           : productos.map((p, i) => {
               const precio = h("input", { type: "number", inputmode: "decimal", min: 0, step: "10", value: String(p.precio), "aria-label": `Precio de ${p.descripcion}` });
               const cantidad = h("span", { clase: "pv-cantidad-num" }, String(p.cantidad));
@@ -510,6 +544,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
           { clase: "panel" },
           h("div", { clase: "pv-titulo-con-accion" }, h("h2", { clase: "panel-titulo" }, "Perfumes y precios"), h("div", { clase: "pv-descuento", dataset: { campo: "descuentoPct" } }, h("label", null, "Descuento %", descuento), aplicarDescuento)),
           campoProductos,
+          alta,
           productosCaja,
         ),
       ),

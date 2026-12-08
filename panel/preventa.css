@@ -183,3 +183,12 @@
   .pv-productos-lista li { grid-template-columns: 48px minmax(0, 1fr) auto; }
   .pv-productos-lista .mini { width: 48px; height: 48px; }
 }
+
+/* ---------------------------------------------------------- alta de perfume nuevo desde la cotización */
+.pv-busca-perfume { display: flex; gap: 10px; align-items: flex-start; }
+.pv-busca-perfume > :first-child { flex: 1; min-width: 0; }
+.pv-boton-alta { flex: none; min-height: 46px; }
+.pv-alta { margin-top: 12px; }
+@media (max-width: 680px) {
+  .pv-busca-perfume { flex-direction: column; align-items: stretch; }
+}

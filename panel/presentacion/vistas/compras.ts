@@ -12,9 +12,7 @@
  * arriba, junto al buscador; un perfume que no está en el catálogo se da
  * de alta ahí mismo ("＋ Dar de alta…" en el buscador).
  */
-import { TIPOS_PERFUME, type CategoriaGasto, type Compra, type FormaPago, type Gasto, type NuevaCompra, type TipoPerfume } from "../../../compartido/tipos";
-import { perfumeRapido, separarMarca } from "../../negocio/catalogo";
-import { validarPerfume } from "../../negocio/validacion";
+import type { CategoriaGasto, Compra, FormaPago, Gasto, NuevaCompra } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -30,8 +28,8 @@ import { etiquetaRango, rangoDe, type Rango } from "../../negocio/reportes";
 import { FORMAS_PAGO } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, servicios } from "../estado";
-import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
-import { ErrorDeFoto, aceptarArrastre, prepararFoto } from "../foto";
+import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
+import { formularioAltaPerfume } from "../alta-perfume";
 import { miniatura } from "./catalogo";
 
 export type PestanaCompras = "mercancia" | "gastos";
@@ -271,142 +269,19 @@ function mercancia(alSesionVencida: () => void): HTMLElement {
     vaciar(alta);
   }
   function abrirAlta(texto: string) {
-    const cat = estado.catalogos;
-    if (!cat) {
-      avisar("Todavía se está cargando el catálogo; intenta en un momento.", "error");
-      return;
-    }
-    const sep = separarMarca(texto, cat.marcas);
-    let tipo: TipoPerfume = "EDP";
-    let generoId = cat.generos[0]?.id ?? 0;
-    let categoriaId = cat.categorias[0]?.id ?? 0;
-    const marca = h("input", { maxlength: 60, value: sep.marca, list: "marcas-compra", autocomplete: "off", autocapitalize: "words", placeholder: "Lattafa, Armaf…" });
-    const marcas = h("datalist", { id: "marcas-compra" }, cat.marcas.map((m) => h("option", { value: m })));
-    const nombre = h("input", { maxlength: 120, value: sep.nombre, autocomplete: "off", autocapitalize: "words" });
-    const ml = h("input", { type: "number", min: 1, max: 1000, step: 1, inputmode: "numeric", value: "100" });
-    const costo = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "$" });
-    const precio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "$" });
-    const publicar = h("input", { type: "checkbox" });
-    const guardarAlta = h("button", { type: "button", clase: "boton boton-primario" }, "Dar de alta y agregar");
-
-    // foto opcional: se arrastra o se elige; se prepara (encuadre y WebP) al momento y se sube al guardar
-    let foto: Blob | null = null;
-    const marcoFoto = h("div", { clase: "compra-alta-foto zona-arrastre", tabindex: 0, title: "Arrastra aquí la foto" });
-    const entradaFoto = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp,image/heic", clase: "solo-lectores" });
-    const botonFoto = h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => entradaFoto.click() } }, "Elegir foto");
-    const quitarFoto = h("button", { type: "button", clase: "enlace", hidden: true, al: { click: () => { foto = null; pintarFotoAlta(); } } }, "Quitar");
-    function pintarFotoAlta() {
-      vaciar(marcoFoto, foto ? h("img", { src: URL.createObjectURL(foto), alt: "Foto del perfume" }) : h("p", { clase: "foto-vacia" }, "Arrastra la foto aquí"));
-      botonFoto.textContent = foto ? "Cambiar foto" : "Elegir foto";
-      quitarFoto.hidden = !foto;
-    }
-    async function ponerFoto(archivo: Blob) {
-      try {
-        foto = await conBotonOcupado(botonFoto, "Preparando…", () => prepararFoto(archivo));
-        publicar.checked = true; // con foto ya se puede mostrar en la página
-        pintarFotoAlta();
-      } catch (e) {
-        avisar(e instanceof ErrorDeFoto ? e.message : mensajeDe(e), "error");
-      }
-    }
-    entradaFoto.addEventListener("change", () => {
-      const a = entradaFoto.files?.[0];
-      entradaFoto.value = "";
-      if (a) void ponerFoto(a);
-    });
-    aceptarArrastre(marcoFoto, (a) => void ponerFoto(a), (m) => avisar(m, "error"));
-    pintarFotoAlta();
-
-    async function darDeAlta() {
-      marcarErrores(alta, []);
-      const datos = {
-        marca: marca.value,
-        nombre: nombre.value,
-        tipo,
-        generoId,
-        categoriaId,
-        ml: Number(ml.value),
-        precio: leerNumero(precio.value) ?? Number.NaN,
-        costo: leerNumero(costo.value),
-        publicado: publicar.checked,
-      };
-      let p = perfumeRapido(cat!, datos);
-      try {
-        const id = await conBotonOcupado(guardarAlta, "Guardando…", async () => {
-          // la foto se sube solo si lo demás está bien (así no quedan fotos huérfanas)
-          if (foto) {
-            const problemas = validarPerfume(p);
-            if (problemas.length) throw new ErrorDeValidacion(problemas);
-            p = perfumeRapido(cat!, { ...datos, imagenUrl: await servicios.catalogo.subirFoto(foto, p.marca, p.nombre) });
-          }
-          const id = await servicios.catalogo.guardar(p);
-          await recargar();
-          return id;
-        });
-        const o = opcionesDePerfume(estado.perfumes).find((x) => x.dato.perfumeId === id && x.dato.ml === p.presentaciones[0]!.ml);
-        cerrarAlta();
-        avisar(`${p.marca} ${p.nombre} quedó en el catálogo${p.publicado ? "" : " (oculto en la página; publícalo en Catálogo cuando quieras)"}.`, "exito");
-        if (o) agregar(o.dato);
-      } catch (err) {
-        if (err instanceof ErrorDeValidacion) marcarErrores(alta, err.problemas);
-        else avisar(mensajeDe(err), "error");
-        if (esDeSesion(err)) alSesionVencida();
-      }
-    }
-    guardarAlta.addEventListener("click", () => void darDeAlta());
-    // Enter dentro del alta no debe mandar la compra
-    alta.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
-        e.preventDefault();
-        void darDeAlta();
-      }
-    });
-
     vaciar(
       alta,
-      h(
-        "div",
-        { clase: "compra-alta-cabecera" },
-        h("strong", null, "Perfume nuevo en el catálogo"),
-        h("button", { type: "button", clase: "boton-quitar", "aria-label": "Cancelar alta", title: "Cancelar", al: { click: cerrarAlta } }, "×"),
-      ),
-      h("p", { clase: "panel-ayuda" }, "Se guarda en el catálogo y se agrega a esta compra. Las notas y otros tamaños se los pones después en Catálogo."),
-      h(
-        "div",
-        { clase: "campos-2" },
-        campo("Marca", marca, { nombre: "marca", obligatorio: true }),
-        campo("Nombre", nombre, { nombre: "nombre", obligatorio: true }),
-      ),
-      marcas,
-      h(
-        "div",
-        { clase: "campos-3" },
-        campo("Tipo", selector(TIPOS_PERFUME.map((t) => ({ valor: t, texto: t })), tipo, (v) => { tipo = v as TipoPerfume; }), { nombre: "tipo" }),
-        campo("Género", selector(cat.generos.map((g) => ({ valor: String(g.id), texto: g.nombre })), String(generoId), (v) => { generoId = Number(v); }), { nombre: "genero" }),
-        campo("Categoría", selector(cat.categorias.map((c) => ({ valor: String(c.id), texto: c.nombre })), String(categoriaId), (v) => { categoriaId = Number(v); }), { nombre: "categoria" }),
-      ),
-      h(
-        "div",
-        { clase: "campos-3" },
-        campo("ml", ml, { nombre: "presentacion.0.ml" }),
-        campo("Costo por pieza", costo, { nombre: "presentacion.0.costo" }),
-        campo("Precio de venta", precio, { nombre: "presentacion.0.precio", obligatorio: true }),
-      ),
-      h(
-        "div",
-        { clase: "compra-alta-foto-fila" },
-        marcoFoto,
-        h("div", { clase: "compra-alta-foto-texto" }, h("strong", null, "Foto (opcional)"), h("span", { clase: "campo-ayuda" }, "Arrástrala desde Fotos o Archivos, o elígela. Se centra y se comprime sola."), h("div", { clase: "foto-acciones" }, botonFoto, quitarFoto), entradaFoto),
-      ),
-      h("label", { clase: "opcion compra-opcion" }, publicar, h("span", null, "Mostrarlo ya en la página ", h("small", null, "(sin foto conviene dejarlo oculto)"))),
-      h("div", { clase: "compra-alta-acciones" }, guardarAlta),
+      formularioAltaPerfume(texto, {
+        ayuda: "Se guarda en el catálogo y se agrega a esta compra. Las notas y otros tamaños se los pones después en Catálogo.",
+        boton: "Dar de alta y agregar",
+        alGuardar: (o) => { cerrarAlta(); agregar(o); },
+        alCancelar: cerrarAlta,
+        alSesionVencida,
+      }),
     );
     alta.hidden = false;
     busca.entrada.value = "";
-    setTimeout(() => {
-      (sep.marca ? (sep.nombre ? costo : nombre) : marca).focus();
-      alta.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 0);
+    setTimeout(() => alta.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
   }
 
   const busca = crearBuscador<PresentacionElegible>({
