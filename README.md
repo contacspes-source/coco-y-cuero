@@ -191,3 +191,16 @@ Todo lo demás lo sirve Cloudflare directo desde `dist/`, sin ejecutar el Worker
 | Apartó un perfume con su cuenta | `generate_lead` | `Lead` |
 
 Para verlos en Google Analytics, en GTM crea una etiqueta "Evento de GA4" por cada nombre con un activador de "Evento personalizado".
+
+## Cotizaciones y preventa (Panel → Cotizaciones)
+
+Para darle precio de varios perfumes a una persona (revendedora, cliente frecuente, pedido grande). En el teléfono el acceso es **Cotizar**, arriba junto a Tianguis; también hay **＋ Cotización** en la ficha de cada cliente.
+
+1. **Cotizar:** busca al cliente (o créalo ahí mismo: queda dado de alta con su cuenta), busca los perfumes y ponle a cada uno el precio que le das. Entran con el precio de la página; con **Descuento % → Aplicar a todos** bajas todos de una vez (redondeado a $10). Ves tu costo, tu ganancia por perfume (en rojo si queda por debajo del costo) y cuántas piezas tienes o si hay que pedirlo.
+2. **Mandar:** al guardar, sale el mensaje listo con cada perfume, su precio, el de la página, el total, el anticipo y la vigencia. Botón de WhatsApp o "Copiar texto". Nunca lleva tu costo.
+3. **Preventa:** Aceptó → registra el anticipo (al cubrirlo pasa solo a "Anticipo") → Ya lo pedí al proveedor → Ya llegó → **Entregar**. Si ya tienes los perfumes, "Ya los tengo: entregar" salta directo. Sin anticipo no deja marcarlo como pedido.
+4. **Entregar:** cada pieza se registra como una venta normal en Pedidos (descuenta inventario y sale en Reportes), con lo que ya pagó repartido del primer perfume al último. Lo que falte queda fiado en **Me deben**.
+
+"Misma lista a otra persona" copia los perfumes y precios para otro cliente o para re-cotizar una vencida. Reglas y pruebas en `panel/negocio/preventa.ts` y `pruebas/preventa.test.ts`.
+
+Requiere aplicar una vez `supabase/migrations/20261207000000_029_preventa.sql` en el SQL Editor. Sin ella, la pantalla avisa que falta la 029; lo demás del panel funciona igual.

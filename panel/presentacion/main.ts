@@ -22,6 +22,7 @@ import { vistaInventario } from "./vistas/inventario";
 import { vistaDecants } from "./vistas/decants";
 import { vistaRifas } from "./vistas/rifas";
 import { vistaVitrina } from "./vistas/vitrina";
+import { pantallaDePreventa, vistaPreventa } from "./vistas/preventa";
 import { tituloDeRuta } from "../negocio/navegacion";
 import { conectar, entrarA, iniciar, irAlScroll, numeroActual, numeroDelNavegador, recordarScroll, reemplazar, seccionDelMenu } from "./navegacion";
 
@@ -96,6 +97,7 @@ function pintarMarco() {
         enlace("#/pedidos", "Pedidos", "pedidos"),
         enlace("#/decants", "Decants", "decants"),
         enlace("#/deudores", "Me deben", "deudores"),
+        enlace("#/preventa", "Cotizaciones", "cotizaciones"),
         enlace("#/rifas", "Rifas", "rifas"),
         enlace("#/clientes", "Clientes", "clientes"),
         h("p", { clase: "nav-grupo" }, "Tianguis"),
@@ -112,6 +114,7 @@ function pintarMarco() {
         { clase: "usuario" },
         h("a", { href: "/", target: "_blank", rel: "noopener", clase: "ver-sitio" }, "Ver sitio ↗"),
         // en el teléfono el menú de abajo ya no tiene lugar: la vitrina va arriba
+        h("a", { href: "#/preventa", clase: "atajo-vitrina atajo-arriba", dataset: { ruta: "#/preventa" } }, icono("cotizaciones"), "Cotizar"),
         h("a", { href: "#/vitrina", clase: "atajo-vitrina", dataset: { ruta: "#/vitrina" } }, icono("vitrina"), "Tianguis"),
         h("span", { clase: "usuario-correo", title: estado.correo ?? "" }, estado.correo ?? ""),
         h(
@@ -163,7 +166,7 @@ function enrutar(forzar = false) {
   });
 
   // secciones de ventas: se recargan al entrar para ver siempre lo último
-  const ventas = /^#\/(pedidos|clientes|venta|deudores|decants|inventario)/.test(ruta);
+  const ventas = /^#\/(pedidos|clientes|venta|deudores|decants|inventario|preventa)/.test(ruta);
   if (ventas) {
     vaciar(contenido, cargando());
     recargarVentas()
@@ -187,6 +190,7 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   const venta = ruta.match(/^#\/venta(?:\?cliente=(\d+))?$/);
   const cliente = ruta.match(/^#\/clientes\/(nuevo|\d+)$/);
   const rifa = ruta.match(/^#\/rifas(?:\/(nueva|\d+))?$/);
+  const preventa = pantallaDePreventa(ruta);
   if (perfume) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
@@ -201,6 +205,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaInventario(sesionVencida);
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
+  } else if (preventa) {
+    vista = vistaPreventa(preventa, navegar, sesionVencida);
   } else if (rifa) {
     vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
   } else if (/^#\/vitrina(\/(qr|precios|conteo))?$/.test(ruta)) {
