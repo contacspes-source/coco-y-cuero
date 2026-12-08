@@ -1351,9 +1351,17 @@ span.onda{
 }
 
 /* la foto viaja de la tarjeta al detalle (View Transitions, movimiento.ts) */
-html.transicion-foto .hoja[open],html.transicion-foto .hoja[open]::backdrop{animation:none}
+.hoja.sin-entrada[open]:not(.cerrando),.hoja.sin-entrada[open]:not(.cerrando)::backdrop{animation:none}
 ::view-transition-group(foto-perfume){animation-duration:.5s;animation-timing-function:var(--suave)}
-::view-transition-old(foto-perfume),::view-transition-new(foto-perfume){height:100%;object-fit:contain}
+/* solo se ve la foto nueva mientras viaja (sin doble imagen ni parpadeo) */
+::view-transition-old(foto-perfume){display:none}
+/* mientras viaja, el frasco va "recortado": multiply vuelve transparente
+   el blanco de la foto y deja ver la página detrás; al llegar, vuelve a
+   quedar sobre su recuadro blanco */
+::view-transition-new(foto-perfume){animation:none;height:100%;object-fit:contain}
+/* copia recortada del frasco que viaja (movimiento.ts) */
+.foto-vuelo{position:absolute;margin:0;padding:0;object-fit:contain;pointer-events:none;z-index:1;max-width:none}
+html.transicion-foto .ficha-foto img{transition:none;transform:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.35s}
 
 /* ===========================================================
@@ -1477,4 +1485,90 @@ html.transicion-foto .hoja[open],html.transicion-foto .hoja[open]::backdrop{anim
   .ff-paloma{width:20px;height:20px;top:6px;right:6px}
   .ff-paloma svg{width:11px;height:11px}
   .ff-foto:hover img{transform:none}
+}
+
+/* ===========================================================
+   Portada viva: al entrar (y en cada diapositiva) el título sube
+   palabra por palabra, los frascos llegan volando y luego flotan,
+   un brillo cruza la portada y la palabra en cursiva destella.
+   Con mouse, los frascos siguen al cursor un poquito.
+   =========================================================== */
+.palabra{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .04em .1em 0;margin:0 -.04em -.1em 0}
+.palabra > span{display:inline-block}
+.diapo.activa .palabra > span{animation:palabra-sube .95s var(--suave) backwards;animation-delay:calc(.12s + var(--n,0) * 75ms)}
+@keyframes palabra-sube{from{transform:translateY(110%) rotate(5deg)}}
+
+/* lo demás del texto entra con animación (las transiciones no corrían al cargar) */
+.diapo.activa .diapo-rotulo{animation:texto-entra .8s var(--suave) backwards}
+.diapo.activa .diapo-entrada{animation:texto-entra .8s var(--suave) .5s backwards}
+.diapo.activa .diapo-boton{animation:boton-entra .8s var(--salto) .7s backwards}
+@keyframes texto-entra{from{opacity:0;transform:translateY(16px)}}
+@keyframes boton-entra{from{opacity:0;transform:translateY(16px) scale(.9)}}
+
+/* la palabra en cursiva destella dos veces */
+.diapo-titulo em .palabra > span{
+  background:linear-gradient(100deg,var(--acento) 42%,#fff4e2 50%,var(--acento) 58%) 100% 0/260% 100% no-repeat;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.diapo.activa .diapo-titulo em .palabra > span{
+  animation:palabra-sube .95s var(--suave) backwards,destello-texto 1.6s ease-in-out 2;
+  animation-delay:calc(.12s + var(--n,0) * 75ms),1.3s;
+}
+@keyframes destello-texto{from{background-position:100% 0}to{background-position:0 0}}
+
+/* el botón: un destello y la flecha empuja para invitar a tocar */
+.diapo.activa .diapo-boton::before{animation:destello-boton 1.1s var(--suave) 1.5s}
+@keyframes destello-boton{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
+.diapo.activa .diapo-boton .flecha{animation:empuje 1.1s ease-in-out 2s 3}
+@keyframes empuje{50%{transform:translateX(7px)}}
+
+/* frascos: llegan volando, luego flotan suave */
+.diapo.activa .diapo-foto{animation:foto-llega 1.1s var(--suave) backwards,flotar 6s ease-in-out infinite}
+.diapo.activa .f1{animation-delay:.25s,1.4s}
+.diapo.activa .f2{animation-delay:.4s,1.6s}
+.diapo.activa .f3{animation-delay:.55s,1.8s}
+@keyframes foto-llega{from{opacity:0;translate:0 140px;scale:.72}}
+@keyframes flotar{0%,100%{translate:0 0}50%{translate:0 -12px}}
+.diapo-foto img{animation:texto-entra .6s ease}
+
+/* profundidad con el mouse */
+.portada .arte{translate:calc(var(--px,0) * -22px) calc(var(--py,0) * -14px);transition:translate .8s var(--suave)}
+.portada .diapo-texto{translate:calc(var(--px,0) * 8px) calc(var(--py,0) * 5px);transition:translate .8s var(--suave)}
+
+/* el resplandor del fondo respira */
+.diapo.activa::before{animation:resplandor 9s ease-in-out infinite alternate}
+@keyframes resplandor{from{transform:translateY(-50%) scale(1)}to{transform:translate(-7%,-56%) scale(1.18)}}
+
+/* un brillo cruza la portada al llegar */
+.portada::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(105deg,transparent 30%,rgba(255,236,210,.18) 48%,rgba(255,236,210,.05) 55%,transparent 68%);
+  transform:translateX(-110%);animation:barrido 2s var(--suave) .35s forwards;
+}
+@keyframes barrido{to{transform:translateX(110%)}}
+
+/* otras diapositivas */
+.diapo.activa .numero-grande{animation:numero-entra 1s var(--salto) .2s backwards}
+@keyframes numero-entra{from{opacity:0;scale:.55}}
+.diapo.activa .sello{animation:sello-entra .9s var(--salto) .2s backwards}
+@keyframes sello-entra{from{opacity:0;scale:1.7}}
+.diapo.activa .pin{animation:pin-cae .7s var(--salto) backwards}
+.diapo.activa .ciudades li:nth-child(1) .pin{animation-delay:.3s}
+.diapo.activa .ciudades li:nth-child(2) .pin{animation-delay:.45s}
+.diapo.activa .ciudades li:nth-child(3) .pin{animation-delay:.6s}
+@keyframes pin-cae{from{opacity:0;translate:0 -36px}}
+.diapo.activa .arte-pasos li,.diapo.activa .arte-pago li{animation:texto-entra .7s var(--suave) backwards}
+.diapo.activa .arte-pasos li:nth-child(2),.diapo.activa .arte-pago li:nth-child(2){animation-delay:.12s}
+.diapo.activa .arte-pasos li:nth-child(3),.diapo.activa .arte-pago li:nth-child(3){animation-delay:.24s}
+
+/* beneficios: entran uno tras otro */
+.beneficios-lista li{animation:texto-entra .7s var(--suave) backwards}
+.beneficios-lista li:nth-child(2){animation-delay:.1s}
+.beneficios-lista li:nth-child(3){animation-delay:.2s}
+.beneficios-lista li:nth-child(4){animation-delay:.3s}
+
+@media (prefers-reduced-motion: reduce){
+  .portada .arte,.portada .diapo-texto{translate:none}
+  .portada::after{display:none}
+  .diapo-titulo em .palabra > span{color:var(--acento);background:none}
 }
