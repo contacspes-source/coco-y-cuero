@@ -572,7 +572,7 @@ a:focus-visible, button:focus-visible, input:focus-visible{
 }
 
 @media (prefers-reduced-motion: reduce){
-  *{animation:none !important;transition:none !important}
+  *,*::before,*::after{animation:none !important;transition:none !important}
   html{scroll-behavior:auto}
 }
 
@@ -928,17 +928,7 @@ a:focus-visible, button:focus-visible, input:focus-visible{
 .ruleta-ayuda{margin:6px 0 0;text-align:center;font-size:12px;letter-spacing:.03em;color:#9d8468}
 
 @media (max-width:760px){
-  /* título y conteo arriba; los botones en una sola fila que se desliza */
-  .panel-barra{padding:14px 0 12px;gap:10px 0}
-  .panel-titulo{order:1;margin:0 0 0 16px;font-size:22px}
-  .panel-cuenta{order:2;margin:0 16px 0 auto;font-size:17px}
-  .panel-botones{
-    order:3;display:flex;gap:8px;width:100%;overflow-x:auto;scrollbar-width:none;
-    padding:2px 16px 4px;scroll-padding:0 16px;
-    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);
-  }
-  .panel-botones::-webkit-scrollbar{display:none}
-  .panel-boton{flex:none;font-size:13.5px;padding:9px 12px 9px 14px}
+  /* la barra de botones se acomoda más abajo (sección "Filtros con aire") */
   .panel-seccion{padding:16px 14px 20px}
   .fichas-filtro,.fichas-tres,.fichas-lisas{grid-template-columns:repeat(2,1fr);gap:8px}
   .ff-nombre{font-size:18px}
@@ -1254,3 +1244,234 @@ html.encabezado-oculto .barra-fija{top:0}
 .det-tamano-existencia{font-size:11px;font-weight:500;color:#3f6b45}
 .det-aviso-disponible{color:#3f6b45;font-weight:500}
 .det-aviso-disponible::before{content:"● ";color:#4f8a57}
+
+/* ===========================================================
+   Movimiento: botones que responden, tarjetas que entran,
+   pantallas que cambian suave. Solo transform y opacity, que el
+   teléfono anima sin esfuerzo. Con "menos movimiento" en el
+   sistema, todo esto se apaga (regla prefers-reduced-motion).
+   =========================================================== */
+:root{
+  --salto:cubic-bezier(.34,1.56,.64,1);   /* rebota un poquito */
+  --suave:cubic-bezier(.22,.9,.3,1);      /* frena con elegancia */
+}
+
+/* --- botones: se levantan al pasar el mouse y se hunden al tocarlos */
+.boton,.cuenta-boton,.panel-boton,.panel-desplegar,.circulo,.barra-fija-boton,.det-tamano,.det-compartir,
+.chip-activo,.marcas-todas,.solo-disponibles,.panel-listo,.promo-boton{
+  position:relative;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent;
+  transition:background-color .25s ease,color .25s ease,border-color .25s ease,box-shadow .3s ease,transform .35s var(--salto);
+}
+.ficha .circulo{position:relative}
+@media (hover:hover){
+  .boton:hover,.cuenta-boton:hover,.barra-fija-boton:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(46,31,22,.18)}
+  .panel-boton:hover,.chip-activo:hover,.det-tamano:hover,.det-compartir:hover,.marcas-todas:hover,.solo-disponibles:hover{transform:translateY(-2px)}
+  .circulo:hover{transform:scale(1.08) rotate(-6deg)}
+  .circulo:hover svg{animation:timbre .6s ease}
+}
+.boton:active,.cuenta-boton:active,.panel-boton:active,.panel-desplegar:active,.barra-fija-boton:active,.det-tamano:active,
+.det-compartir:active,.chip-activo:active,.marcas-todas:active,.solo-disponibles:active,.panel-listo:active,.promo-boton:active{
+  transform:scale(.95);transition-duration:.08s;
+}
+.circulo:active{transform:scale(.88);transition-duration:.08s}
+.ff:active,.marca:active,.det-similar:active{transform:scale(.97);transition-duration:.08s}
+@keyframes timbre{20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(4deg)}}
+
+/* destello que cruza los botones principales */
+.boton-oscuro::before,.boton-arena::before,.cuenta-crear::before,.barra-fija-boton::before,.panel-desplegar::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.3) 50%,transparent 70%);
+  transform:translateX(-130%);transition:transform .75s var(--suave);
+}
+@media (hover:hover){
+  .boton-oscuro:hover::before,.boton-arena:hover::before,.cuenta-crear:hover::before,.barra-fija-boton:hover::before{transform:translateX(130%)}
+}
+
+/* onda que nace donde tocas (movimiento.ts) */
+span.onda{
+  position:absolute;z-index:-1;border-radius:50%;pointer-events:none;
+  background:currentColor;opacity:.25;transform:scale(0);
+  animation:onda .6s ease-out forwards;
+}
+@keyframes onda{to{transform:scale(1);opacity:0}}
+
+/* enlaces del encabezado: una línea que crece desde el centro */
+.cabecera-nav a{position:relative}
+.cabecera-nav a::after{
+  content:"";position:absolute;left:0;right:0;bottom:-4px;height:1px;background:var(--cuero);
+  transform:scaleX(0);transition:transform .35s var(--suave);
+}
+.cabecera-nav a:hover::after{transform:scaleX(1)}
+
+/* filtros elegidos: aparecen con un pequeño salto */
+.chip-activo{animation:chip-entra .35s var(--salto) backwards}
+@keyframes chip-entra{from{opacity:0;transform:scale(.6)}}
+.panel-boton.lleno .panel-valor{animation:chip-entra .35s var(--salto)}
+.det-tamano.activo{animation:elegido .4s var(--salto)}
+@keyframes elegido{50%{transform:scale(1.06)}}
+
+/* WhatsApp flotante: entra con un salto y "late" para que se note */
+.wa-flotante{animation:wa-entra .6s var(--salto) .9s backwards}
+.wa-flotante::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:#1f8f4e;animation:latido 3.2s ease-out 2s infinite;
+}
+@keyframes wa-entra{from{opacity:0;transform:translateY(24px) scale(.7)}}
+@keyframes latido{0%{transform:scale(1);opacity:.55}70%,100%{transform:scale(var(--latido-x,1.08),var(--latido-y,1.32));opacity:0}}
+@media (max-width:620px){.wa-flotante{--latido-x:1.35;--latido-y:1.35}}
+.wa-flotante:active{transform:scale(.94)}
+
+/* --- tarjetas de perfume: entran escalonadas al filtrar (movimiento.ts) */
+.ficha.entra{animation:ficha-entra .5s var(--suave) backwards;animation-delay:calc(var(--i,0) * 40ms)}
+@keyframes ficha-entra{from{opacity:0;transform:translateY(18px) scale(.97)}}
+.ficha-foto img{transition:transform .6s var(--suave)}
+@media (hover:hover){
+  .ficha:hover .ficha-foto img{transform:scale(1.06)}
+}
+
+/* --- secciones de abajo: aparecen al llegar a ellas */
+.revelar{transition:opacity .7s ease,transform .7s var(--suave);transition-delay:calc(var(--orden,0) * 90ms)}
+.revelar:not(.revelado){opacity:0;transform:translateY(22px)}
+
+/* --- hojas (detalle, cuenta): entran y también salen suave */
+.hoja[open]::backdrop{animation:velo-entra .3s ease}
+.hoja.cerrando{animation:salir-hoja .22s cubic-bezier(.4,0,1,1) forwards}
+.hoja.cerrando::backdrop{animation:velo-sale .22s ease forwards}
+@keyframes salir-hoja{to{transform:translateX(48px);opacity:0}}
+@keyframes bajar-hoja{to{transform:translateY(80px);opacity:0}}
+@keyframes velo-entra{from{opacity:0}}
+@keyframes velo-sale{to{opacity:0}}
+/* al cambiar de perfume o de paso dentro de la hoja, el contenido entra suave */
+.hoja-cuerpo.cambio{animation:contenido-entra .38s var(--suave)}
+@keyframes contenido-entra{from{opacity:0;transform:translateY(12px)}}
+@media (max-width:620px){
+  .hoja.cerrando{animation-name:bajar-hoja}
+}
+
+/* la foto viaja de la tarjeta al detalle (View Transitions, movimiento.ts) */
+html.transicion-foto .hoja[open],html.transicion-foto .hoja[open]::backdrop{animation:none}
+::view-transition-group(foto-perfume){animation-duration:.5s;animation-timing-function:var(--suave)}
+::view-transition-old(foto-perfume),::view-transition-new(foto-perfume){height:100%;object-fit:contain}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.35s}
+
+/* ===========================================================
+   Cuadrícula equilibrada: 4 columnas en computadora, 3 en iPad
+   y 2 en teléfono. Nombres de 2 renglones como máximo para que
+   precios y botones queden alineados en cada fila.
+   =========================================================== */
+.rejilla{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.ficha-foto{padding:7%}
+.ficha-marca{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ficha-nombre{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  min-height:2.4em;font-size:21px;
+}
+.familia span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.ficha-cuerpo{padding:16px 18px 18px}
+@media (max-width:1100px){
+  .rejilla{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .ficha-nombre{font-size:20px}
+}
+@media (max-width:620px){
+  .rejilla{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .ficha-foto{padding:6px}
+  .ficha-cuerpo{padding:12px 13px 14px}
+  .ficha-nombre{font-size:18px}
+  .precio{font-size:20px}
+}
+
+/* ===========================================================
+   Filtros con aire
+   Computadora: una barra en un renglón.
+   iPad: los botones en una cuadrícula pareja de 4 columnas.
+   Teléfono: un renglón "Filtros" que despliega una lista; cada
+   filtro abre su sección justo debajo de él.
+   =========================================================== */
+.panel-desplegar{display:none}
+.panel-barra{gap:8px;padding:16px 20px}
+.panel-boton{padding:9px 14px 9px 16px}
+@media (min-width:621px){
+  .ff-foto img{aspect-ratio:1.1}
+}
+
+@media (min-width:621px) and (max-width:1100px){
+  .panel-barra{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:18px 20px 20px}
+  .panel-titulo{grid-row:1;grid-column:1 / 3;margin:0 0 4px}
+  .panel-cuenta{grid-row:1;grid-column:3 / 5;justify-self:end;align-self:center;margin:0 0 4px}
+  .panel-boton{justify-content:space-between;padding:11px 14px 11px 16px;font-size:14px;min-width:0}
+  .panel-boton > span:first-child{overflow:hidden;text-overflow:ellipsis}
+  .panel-boton .panel-valor{margin-right:auto;overflow:hidden;text-overflow:ellipsis}
+  .panel-boton[data-sec="marcas"]{grid-column:span 2}
+}
+
+@media (max-width:620px){
+  .panel-filtros{display:flex;flex-direction:column;border-radius:20px}
+  /* las cajas se "abren" para poder intercalar botón y sección */
+  .panel-barra,.panel-botones,.panel-cajon,.panel-cajon > div{display:contents}
+  .panel-titulo,.panel-cuenta{display:none}
+
+  .panel-desplegar{
+    order:0;display:flex;align-items:center;gap:10px;width:100%;padding:16px 18px;cursor:pointer;
+    border:0;background:none;color:var(--crema);text-align:left;font:inherit;
+  }
+  .panel-desplegar-icono{width:22px;height:22px;flex:none}
+  .panel-desplegar-texto{font-family:var(--display);font-size:23px;line-height:1}
+  .panel-desplegar-num{
+    display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+    background:var(--crema);color:var(--ebano);font-size:12px;font-weight:500;animation:chip-entra .35s var(--salto);
+  }
+  .panel-desplegar-num:empty{display:none}
+  .panel-desplegar-ver{margin-left:auto;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#d9c3ab}
+  .panel-desplegar-flecha{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;transition:transform .35s var(--suave)}
+  .desplegado .panel-desplegar-flecha{transform:rotate(180deg)}
+  .desplegado .panel-desplegar-ver{visibility:hidden}
+
+  /* cada filtro, un renglón cómodo de tocar */
+  .panel-boton{
+    display:none;width:100%;border-radius:0;border:0;border-top:1px solid rgba(248,241,232,.1);
+    background:none;padding:15px 18px;font-size:15px;justify-content:flex-start;gap:8px;
+  }
+  .desplegado .panel-boton{display:flex;animation:renglon-entra .35s var(--suave) backwards}
+  .desplegado .panel-boton:nth-child(2){animation-delay:.03s}
+  .desplegado .panel-boton:nth-child(3){animation-delay:.06s}
+  .desplegado .panel-boton:nth-child(4){animation-delay:.09s}
+  .desplegado .panel-boton:nth-child(5){animation-delay:.12s}
+  .desplegado .panel-boton:nth-child(6){animation-delay:.15s}
+  .desplegado .panel-boton:nth-child(7){animation-delay:.18s}
+  @keyframes renglon-entra{from{opacity:0;transform:translateY(-8px)}}
+  .panel-boton svg{margin-left:auto;width:14px;height:14px}
+  .panel-boton .panel-valor{font-size:16px;color:var(--caramelo)}
+  .panel-boton:hover{background:rgba(255,255,255,.04)}
+  .panel-boton.abierto{background:rgba(248,241,232,.08);border-color:rgba(248,241,232,.1)}
+  .panel-boton.lleno{background:none;color:var(--crema);border-color:rgba(248,241,232,.1)}
+  .panel-boton.lleno .panel-valor{color:var(--caramelo)}
+
+  /* la sección se abre debajo de su renglón */
+  .panel-boton[data-sec="generos"]{order:1}       #sec-generos{order:2}
+  .panel-boton[data-sec="categorias"]{order:3}    #sec-categorias{order:4}
+  .panel-boton[data-sec="aromas"]{order:5}        #sec-aromas{order:6}
+  .panel-boton[data-sec="presentaciones"]{order:7} #sec-presentaciones{order:8}
+  .panel-boton[data-sec="precios"]{order:9}       #sec-precios{order:10}
+  .panel-boton[data-sec="tipos"]{order:11}        #sec-tipos{order:12}
+  .panel-boton[data-sec="marcas"]{order:13}       #sec-marcas{order:14}
+  .panel-filtros:not(.desplegado) .panel-seccion{display:none}
+  .panel-seccion{border-top:0;padding:4px 14px 18px;background:rgba(0,0,0,.18)}
+  .panel-encabezado{margin:10px 4px 12px}
+  .panel-encabezado .panel-nombre{display:none}
+  .panel-detalle{font-size:14.5px}
+
+  /* opciones compactas: foto chica a la izquierda y el nombre a un lado */
+  .fichas-filtro,.fichas-tres,.fichas-lisas{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ff-foto{display:flex;align-items:center}
+  .ff-foto img{width:54px;height:54px;flex:none;aspect-ratio:1;margin:8px 0 8px 8px;border-radius:12px}
+  .ff-foto .ff-texto{flex:1;min-width:0;padding:8px 10px;border-top:0;background:none}
+  .ff-foto.activa{background:linear-gradient(135deg,#f8f1e8,#e6d5c4)}
+  .ff-foto.activa .ff-texto{background:none}
+  .ff-lisa{min-height:70px}
+  .ff-lisa .ff-texto{padding:13px 14px}
+  .ff-nombre,.ff-lisa .ff-nombre{font-size:17.5px}
+  .ff-cuenta{font-size:10.5px;letter-spacing:.02em;white-space:nowrap}
+  .ff-paloma{width:20px;height:20px;top:6px;right:6px}
+  .ff-paloma svg{width:11px;height:11px}
+  .ff-foto:hover img{transform:none}
+}

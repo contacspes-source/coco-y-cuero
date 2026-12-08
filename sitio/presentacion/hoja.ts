@@ -10,11 +10,32 @@ let alCerrarActual: (() => void) | null = null;
 /** Si existe y devuelve false, la hoja no se cierra (p. ej. registro a medias). */
 let antesDeCerrarActual: (() => boolean) | null = null;
 
+let reloj: number | undefined;
+const SALIDA_MS = 220;
+
+/**
+ * Cierra con una salida suave (se desliza y se desvanece). Si mientras
+ * sale se abre otra hoja, abrirHoja cancela el cierre.
+ */
+function cerrarSuave(d: HTMLDialogElement) {
+  if (!d.open || d.classList.contains("cerrando")) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    d.close();
+    return;
+  }
+  d.classList.add("cerrando");
+  reloj = window.setTimeout(() => {
+    reloj = undefined;
+    d.classList.remove("cerrando");
+    d.close();
+  }, SALIDA_MS);
+}
+
 /** Cerrar respetando la guarda (Esc, fondo, ×, botón Atrás). */
 function intentarCerrar() {
   if (!dialogo?.open) return;
   if (antesDeCerrarActual && !antesDeCerrarActual()) return;
-  dialogo.close();
+  cerrarSuave(dialogo);
 }
 
 export interface Hoja {
@@ -52,6 +73,12 @@ export function abrirHoja(opciones: {
     document.body.append(nuevo);
   }
   const d = dialogo;
+  // si iba saliendo, se queda: la nueva hoja la reemplaza
+  if (reloj !== undefined) {
+    clearTimeout(reloj);
+    reloj = undefined;
+  }
+  const yaAbierta = d.open;
   // si ya había una abierta, se avisa a su dueño que se reemplazó
   const anterior = alCerrarActual;
   alCerrarActual = null;
@@ -60,8 +87,12 @@ export function abrirHoja(opciones: {
 
   // el foco inicial va al contenido, no al botón de cerrar
   const cuerpo = h("div", { clase: "hoja-cuerpo", tabindex: -1, autofocus: true });
+  // si reemplaza a otra hoja abierta (otro perfume), el contenido entra suave
+  if (yaAbierta) cuerpo.classList.add("cambio");
   const cerrar = () => {
     antesDeCerrarActual = null; // cierre pedido por la propia pantalla
+    if (reloj !== undefined) clearTimeout(reloj);
+    reloj = undefined;
     d.close();
   };
   d.className = `hoja ${opciones.clase ?? ""}`.trim();
@@ -78,7 +109,21 @@ export function abrirHoja(opciones: {
     document.documentElement.classList.add("con-hoja");
   }
   d.scrollTop = 0;
-  return { cuerpo, cerrar, pintar: (...n) => { vaciar(cuerpo, ...n); d.scrollTop = 0; } };
+  // la primera pintura llega con la hoja; las siguientes (pasos dentro de
+  // la misma hoja) entran con un desvanecido corto
+  let primera = true;
+  const pintar = (...n: Node[]) => {
+    vaciar(cuerpo, ...n);
+    d.scrollTop = 0;
+    if (primera) {
+      primera = false;
+      return;
+    }
+    cuerpo.classList.remove("cambio");
+    void cuerpo.offsetWidth; // reinicia la animación
+    cuerpo.classList.add("cambio");
+  };
+  return { cuerpo, cerrar, pintar };
 }
 
 /** Cierra la hoja abierta; si tiene guarda (registro a medias), pregunta antes. */

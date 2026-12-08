@@ -3,6 +3,7 @@
  * clics a cambios de filtros. Las reglas viven en ../negocio.
  */
 import "../estilos.css";
+import { abrirConFoto, activarOndas, animarEntrada, revelarAlBajar } from "./movimiento";
 import { h, vaciar } from "../../compartido/dom";
 import { SUPABASE_URL } from "../../compartido/config";
 import { nombresDeEnlace, perfumeDeRuta, rutaDePerfume, sinAcentos, urlDeFoto, urlDirectaDeFoto, usarFotosPorNuestroDominio } from "../../compartido/texto";
@@ -187,7 +188,14 @@ function tarjeta(p: PerfumePublico): HTMLElement {
           {
             clase: "ficha-enlace",
             href: enlaceDe(p),
-            al: { click: (e) => { e.preventDefault(); abrirDetalle(p); } },
+            al: {
+              click: (e) => {
+                e.preventDefault();
+                // la foto de la tarjeta "vuela" al detalle
+                const foto = (e.currentTarget as Element).closest(".ficha")?.querySelector<HTMLElement>(".ficha-foto img") ?? null;
+                abrirConFoto(foto, () => abrirDetalle(p));
+              },
+            },
           },
           p.nombre,
         ),
@@ -262,10 +270,22 @@ document.querySelectorAll<HTMLButtonElement>("[data-cerrar]").forEach((b) => b.a
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && seccionAbierta) abrirSeccion(null);
 });
+// En el teléfono los filtros se pliegan en una lista: un renglón por
+// filtro, y cada uno abre su sección justo debajo (ver estilos.css).
+const desplegar = $<HTMLButtonElement>("filtros-desplegar");
+const filtrosNum = $("filtros-num");
+function desplegarFiltros(abrir: boolean) {
+  filtrosFila.classList.toggle("desplegado", abrir);
+  desplegar.setAttribute("aria-expanded", String(abrir));
+  if (!abrir) abrirSeccion(null);
+}
+desplegar.addEventListener("click", () => desplegarFiltros(!filtrosFila.classList.contains("desplegado")));
+
 /** Elegir en un grupo de una sola opción cierra el cajón. */
 const elegirYCerrar = (parcial: Partial<Filtros>) => {
   cambiar(parcial);
-  setTimeout(() => abrirSeccion(null), 220);
+  // en el teléfono también se pliega la lista: quedan los perfumes a la vista
+  setTimeout(() => (matchMedia("(max-width: 620px)").matches ? desplegarFiltros(false) : abrirSeccion(null)), 220);
 };
 
 const FOTOS_FILTRO = "/assets/img/filtros/";
@@ -640,11 +660,14 @@ function pintarControles() {
     tipos: filtros.tipos.map((t) => CONCENTRACIONES.find((x) => x.clave === t)?.corto ?? t).join(", "),
     marcas: listaMarcas.find((m) => m.clave === filtros.marca)?.nombre ?? "",
   };
+  let llenos = 0;
   for (const b of botonesPanel) {
     const v = valores[b.dataset.sec as Seccion];
     b.querySelector(".panel-valor")!.textContent = v ? `· ${v}` : "";
     b.classList.toggle("lleno", Boolean(v));
+    if (v) llenos++;
   }
+  filtrosNum.textContent = llenos ? String(llenos) : "";
 
   if (buscador.value !== filtros.texto && document.activeElement !== buscador) buscador.value = filtros.texto;
   orden.value = filtros.orden;
@@ -765,7 +788,9 @@ function pintar() {
   const visibles = filtrar(perfumes, filtros);
   rejilla.setAttribute("aria-busy", "false");
   const parte = porPartes(visibles, mostrar);
-  vaciar(rejilla, ...parte.visibles.map(tarjeta));
+  const nuevas = parte.visibles.map(tarjeta);
+  vaciar(rejilla, ...nuevas);
+  animarEntrada(nuevas);
   pintarVerMas(parte.visibles.length, parte.faltan);
 
   const n = visibles.length;
@@ -797,7 +822,9 @@ verMasBoton.addEventListener("click", () => {
   const antes = Math.min(mostrar, visibles.length);
   mostrar += POR_PAGINA;
   const parte = porPartes(visibles, mostrar);
-  rejilla.append(...parte.visibles.slice(antes).map(tarjeta));
+  const nuevas = parte.visibles.slice(antes).map(tarjeta);
+  rejilla.append(...nuevas);
+  animarEntrada(nuevas);
   pintarVerMas(parte.visibles.length, parte.faltan);
 });
 
@@ -873,6 +900,7 @@ document.addEventListener(
   true,
 );
 
+let revelando = false;
 function cargar() {
 vaciar(rejilla, ...esqueleto());
 rejilla.setAttribute("aria-busy", "true");
@@ -888,6 +916,11 @@ cargarCatalogo()
     pintarVitrina();
     portada.conPerfumes(perfumes);
     pintar();
+    // con los perfumes ya en su lugar, lo de abajo aparece al llegar a ello
+    if (!revelando) {
+      revelando = true;
+      requestAnimationFrame(() => revelarAlBajar(".franja .titulo-seccion, .pasos li, #originales .angosta > p, #originales .boton, .pie-caja > *"));
+    }
     // abre el perfume del enlace; un enlace viejo (?perfume=12 o /p/12-…) se
     // cambia en la barra por el de nombre
     const p = perfumeEnLaDireccion();
@@ -923,8 +956,10 @@ cargar();
 // Al bajar por los perfumes, una barra delgada recuerda qué filtros hay
 // y regresa a ellos con un toque.
 $("barra-fija-boton").addEventListener("click", () => {
+  desplegarFiltros(true);
   irAResultados();
-  setTimeout(() => (filtrosFila.querySelector("button") as HTMLButtonElement | null)?.focus({ preventScroll: true }), 400);
+  // el primer botón que se ve (en teléfono, el renglón "Filtros")
+  setTimeout(() => [...filtrosFila.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.offsetParent !== null)?.focus({ preventScroll: true }), 400);
 });
 let filtrosVisibles = true;
 let rejillaVisible = false;
@@ -960,3 +995,6 @@ void iniciarCuenta(
   conviene.cargarCuentaAlInicio(),
   () => portada.refrescar(),
 );
+
+// ------------------------------------------------------------ movimiento
+activarOndas();
