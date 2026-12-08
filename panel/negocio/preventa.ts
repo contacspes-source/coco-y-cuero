@@ -337,7 +337,7 @@ export function mensajeCotizacion(c: Pick<Cotizacion, "id" | "productos" | "anti
     ...c.productos.map((p) => {
       const cuantos = p.cantidad > 1 ? `${p.cantidad} × ` : "";
       const especial = p.precioLista > p.precio ? ` (en la página ${pesos(p.precioLista)})` : "";
-      return `• ${cuantos}${p.descripcion}: ${pesos(p.precio)}${p.cantidad > 1 ? " c/u" : ""}${especial}`;
+      return `• ${cuantos}${nombreParaCliente(p.descripcion)}: ${pesos(p.precio)}${p.cantidad > 1 ? " c/u" : ""}${especial}`;
     }),
     "",
     `Total: ${pesos(t.total)}${t.piezas > 1 ? ` por ${t.piezas} piezas` : ""}.`,
@@ -505,4 +505,87 @@ export class ServicioPreventa {
 
 export function crearServicioPreventa(registrarVenta: RegistrarVenta) {
   return new ServicioPreventa(new RepositorioPreventaSupabase(), registrarVenta);
+}
+
+// ------------------------------------------------------------ imagen para el cliente
+/** Siglas que se quedan en mayúsculas al acomodar nombres. */
+const SIGLAS = new Set(["EDP", "EDT", "EDC", "CH", "CK", "DKNY", "YSL", "VIP", "NYC", "212", "PH", "XS", "L'HOMME"]);
+
+/**
+ * Nombre limpio para que lo vea el cliente: quita la marca repetida
+ * ("Versace Versace Dylan Blue" → "Versace Dylan Blue") y baja las palabras
+ * que vienen TODAS EN MAYÚSCULAS ("PERFUME JEAN PAUL GAULTIER LE MALE" → "Perfume Jean Paul Gaultier Le Male").
+ */
+export function nombreParaCliente(descripcion: string): string {
+  let palabras = descripcion.trim().split(/\s+/).filter(Boolean);
+  const igual = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" }) === 0;
+  // la marca (1 a 4 palabras) aparece otra vez más adelante: se queda solo la segunda
+  for (let k = Math.min(4, Math.floor(palabras.length / 2)); k >= 1; k--) {
+    const marca = palabras.slice(0, k);
+    const resto = palabras.slice(k);
+    const en = resto.findIndex((_, i) => i <= 2 && marca.every((m, j) => resto[i + j] !== undefined && igual(m, resto[i + j]!)));
+    if (en >= 0) {
+      palabras = en === 0 ? resto : [...marca, ...resto.slice(0, en), ...resto.slice(en + k)];
+      break;
+    }
+  }
+  return palabras
+    .map((p) => {
+      const letras = p.replace(/[^\p{L}]/gu, "");
+      if (letras.length < 2 || /\d/.test(p) || p !== p.toUpperCase() || SIGLAS.has(p.toUpperCase())) return p;
+      return p.charAt(0) + p.slice(1).toLocaleLowerCase("es");
+    })
+    .join(" ");
+}
+
+export interface RenglonHoja {
+  nombre: string;
+  cantidad: number;
+  /** Precio por pieza que le das. */
+  precio: number;
+  /** Precio por pieza en la página, solo si le das menos. */
+  antes: number | null;
+  /** precio × cantidad */
+  importe: number;
+  presentacionId: number | null;
+}
+
+/** Lo que va en la imagen de la cotización: nada de costos, ganancias ni existencias. */
+export interface HojaCotizacion {
+  titulo: string;
+  para: string;
+  renglones: RenglonHoja[];
+  piezas: number;
+  total: number;
+  ahorro: number;
+  /** Notas al pie: anticipo, entrega, vigencia. */
+  condiciones: string[];
+}
+
+export function hojaCotizacion(
+  c: Pick<Cotizacion, "id" | "productos" | "anticipoPct" | "vigencia" | "entregaEstimada">,
+  nombre: string,
+): HojaCotizacion {
+  const t = totales(c.productos);
+  const anticipo = anticipoDe(t.total, c.anticipoPct);
+  const condiciones: string[] = [];
+  if (anticipo > 0 && anticipo < t.total) condiciones.push(`Apartas con ${pesos(anticipo)} y el resto (${pesos(t.total - anticipo)}) al entregar.`);
+  if (c.entregaEstimada) condiciones.push(`Entrega aprox. el ${fmtDia(c.entregaEstimada)}.`);
+  if (c.vigencia) condiciones.push(`Precios válidos hasta el ${fmtDia(c.vigencia)}.`);
+  return {
+    titulo: c.id ? `Cotización #${c.id}` : "Cotización",
+    para: nombre.trim(),
+    renglones: c.productos.map((p) => ({
+      nombre: nombreParaCliente(p.descripcion),
+      cantidad: p.cantidad,
+      precio: p.precio,
+      antes: p.precioLista > p.precio ? p.precioLista : null,
+      importe: centavos(p.precio * p.cantidad),
+      presentacionId: p.presentacionId,
+    })),
+    piezas: t.piezas,
+    total: t.total,
+    ahorro: t.ahorro,
+    condiciones,
+  };
 }

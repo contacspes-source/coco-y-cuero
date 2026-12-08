@@ -30,6 +30,7 @@ import {
   esEditable,
   filtrar,
   fmtDia,
+  hojaCotizacion,
   hoyMx,
   mensajeDeEstado,
   pagado,
@@ -47,6 +48,7 @@ import {
   type FiltroPreventa,
 } from "../../negocio/preventa";
 import { formularioAltaPerfume } from "../alta-perfume";
+import { abrirImagenCotizacion } from "../imagen-cotizacion";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarVentas, servicios } from "../estado";
 import { botonCancelar, enlaceVolver } from "../navegacion";
@@ -737,6 +739,27 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
       );
     }
 
+    // ------------------------------------------------ imagen para el cliente (sin costos ni ganancias)
+    const botonImagen = (clase: string) =>
+      h(
+        "button",
+        {
+          type: "button",
+          clase,
+          al: {
+            click: (e) =>
+              void conBotonOcupado(e.currentTarget as HTMLButtonElement, "Preparando…", () =>
+                abrirImagenCotizacion(
+                  hojaCotizacion(c, nombre),
+                  c.productos.map((p) => perfumeDe(p.presentacionId)?.perfume.imagenUrl ?? null),
+                  `cotizacion-${c.id}-${nombre.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+                ),
+              ),
+          },
+        },
+        "Imagen para el cliente",
+      );
+
     // ------------------------------------------------ mensaje para el cliente
     const mensaje = mensajeDeEstado(c, nombre);
     const wa = mensaje ? enlaceWhatsApp(cliente?.telefono ?? null, mensaje) : null;
@@ -753,6 +776,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
               ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Mandar por WhatsApp")
               : h("a", { clase: "boton boton-fantasma", href: `#/clientes/${c.clienteId}` }, "Agregar su WhatsApp"),
             h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => void copiar(mensaje) } }, "Copiar texto"),
+            c.estado === "cotizada" ? botonImagen("boton boton-fantasma") : null,
           ),
         )
       : null;
@@ -881,6 +905,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
       "div",
       { clase: "pv-mas" },
       esEditable(c) ? h("a", { clase: "boton boton-fantasma boton-chico", href: `#/preventa/${c.id}/editar` }, "Editar precios") : null,
+      c.estado !== "cotizada" || !mensaje ? botonImagen("boton boton-fantasma boton-chico") : null,
       h("a", { clase: "boton boton-fantasma boton-chico", href: `#/preventa/nueva?desde=${c.id}` }, "Misma lista a otra persona"),
       !terminado
         ? h(

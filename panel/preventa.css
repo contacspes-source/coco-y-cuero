@@ -192,3 +192,9 @@
 @media (max-width: 680px) {
   .pv-busca-perfume { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------------------------------------------------------- imagen para el cliente */
+.pv-imagen-dialogo { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.pv-imagen-vista { margin: 12px 0 4px; max-height: 62dvh; overflow: auto; border: 1px solid var(--linea); border-radius: var(--radio-chico); background: var(--crema); }
+.pv-imagen-vista img { display: block; width: 100%; height: auto; }
+.pv-imagen-dialogo .dialogo-acciones { flex-wrap: wrap; }
