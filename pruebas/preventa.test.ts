@@ -14,6 +14,8 @@ import {
   cotizacionNueva,
   filtrar,
   fmtDia,
+  hojaCotizacion,
+  nombreParaCliente,
   mensajeCotizacion,
   mensajeDeEstado,
   precioConDescuento,
@@ -280,5 +282,30 @@ describe("datos y navegación", () => {
     expect(tituloDeRuta("#/preventa/nueva?cliente=3")).toBe("Nueva cotización");
     expect(tituloDeRuta("#/preventa/12")).toBe("Cotización #12");
     expect(seccionDe("#/preventa/12/editar")).toBe("#/preventa");
+  });
+});
+
+describe("imagen para el cliente", () => {
+  test("nombre sin la marca repetida y sin gritar", () => {
+    expect(nombreParaCliente("Versace Versace Dylan Blue 100 ml")).toBe("Versace Dylan Blue 100 ml");
+    expect(nombreParaCliente("Giorgio Armani Giorgio Armani Acqua di Giò Parfum 100 ml")).toBe("Giorgio Armani Acqua di Giò Parfum 100 ml");
+    expect(nombreParaCliente("Jean Paul Gaultier PERFUME JEAN PAUL GAULTIER LE MALE INTENSE 125 ml")).toBe("Jean Paul Gaultier Perfume Le Male Intense 125 ml");
+    expect(nombreParaCliente("Carolina Herrera CH Men 200 ml")).toBe("Carolina Herrera CH Men 200 ml");
+    expect(nombreParaCliente("Lattafa Khamrah 100 ml")).toBe("Lattafa Khamrah 100 ml");
+    expect(nombreParaCliente("Afnan 9PM EDP 100 ml")).toBe("Afnan 9PM EDP 100 ml");
+  });
+
+  test("la hoja no lleva costo ni ganancia y explica el anticipo", () => {
+    const hoja = hojaCotizacion(cot({ entregaEstimada: "2026-12-20" }), "Mariana");
+    expect(hoja.titulo).toBe("Cotización #5");
+    expect(hoja.renglones).toEqual([
+      { nombre: "Lattafa Khamrah 100 ml", cantidad: 2, precio: 1000, antes: 1200, importe: 2000, presentacionId: 11 },
+      { nombre: "Lattafa Asad 100 ml", cantidad: 1, precio: 900, antes: null, importe: 900, presentacionId: 22 },
+    ]);
+    expect(hoja.total).toBe(2900);
+    expect(hoja.ahorro).toBe(400);
+    expect(hoja.condiciones[0]).toBe("Apartas con $1,450 y el resto ($1,450) al entregar.");
+    expect(hoja.condiciones).toHaveLength(3);
+    expect(JSON.stringify(hoja)).not.toMatch(/costo|ganancia|700/);
   });
 });
