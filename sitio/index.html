@@ -79,6 +79,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- Filtros: una barra cerrada; cada botón abre solo su opción -->
   <div class="panel-filtros" id="filtros-fila">
     <div class="panel-barra" role="toolbar" aria-label="Filtros">
+      <!-- solo en teléfono: despliega la lista de filtros -->
+      <button class="panel-desplegar" id="filtros-desplegar" type="button" aria-expanded="false">
+        <svg class="panel-desplegar-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+        <span class="panel-desplegar-texto">Filtros</span>
+        <span class="panel-desplegar-num" id="filtros-num"></span>
+        <span class="panel-desplegar-ver">Elegir</span>
+        <svg class="panel-desplegar-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
       <span class="panel-titulo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
         Filtros
