@@ -108,7 +108,7 @@ describe("conteos de más filtros", () => {
   test("cada grupo cuenta ignorándose a sí mismo pero respetando los demás", () => {
     const c = conteos(lista, { ...SIN_FILTROS, presentacion: "estuches", marca: "paco-rabanne" });
     // la presentación se cuenta sin su propio filtro, con la marca puesta
-    expect(c.presentaciones).toEqual({ estuches: 1, frascos: 1 });
+    expect(c.presentaciones).toEqual({ estuches: 1, frascos: 1, "body-mist": 0 });
     // la marca se cuenta con el filtro de estuches puesto
     expect(c.marcas["paco-rabanne"]).toBe(1);
     expect(c.marcas["rasasi"]).toBe(0);

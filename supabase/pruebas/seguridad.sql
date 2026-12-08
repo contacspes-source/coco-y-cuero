@@ -1281,7 +1281,7 @@ end $$;
 
 -- ===== 029 · COTIZACIONES Y PREVENTA =====
 do $$
-declare r text; cid bigint; beto bigint; pres bigint; prods jsonb;
+declare r text; cid bigint; beto bigint; pres bigint; prods jsonb; v bigint;
 begin
   select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
   select id into pres from public.presentacion order by id limit 1;
@@ -1331,6 +1331,29 @@ begin
   begin select count(*)::text into r from public.cotizacion; r := 'LEYO ' || r;
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (203,'anon lee cotizaciones','bloqueado',r);
+
+  -- ===== 030 · BODY MIST =====
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  begin
+    v := public.guardar_perfume(jsonb_build_object(
+      'marca','Marca de Prueba','genero_id',2,'categoria_id',3,
+      'nombre','Mist de Prueba','tipo','Body mist',
+      'presentaciones', jsonb_build_array(jsonb_build_object('ml',250,'precio_venta',450,'costo',300)),
+      'notas', '[]'::jsonb));
+    select tipo into r from public.perfume where id = v;
+  exception when others then r := 'ERROR: ' || sqlerrm; end;
+  reset role; insert into _p values (204,'Admin da de alta un body mist','Body mist',r);
+  set local role authenticated;
+  begin
+    perform public.guardar_perfume(jsonb_build_object(
+      'marca','Marca de Prueba','genero_id',2,'categoria_id',3,
+      'nombre','Tipo Inventado','tipo','Crema',
+      'presentaciones', jsonb_build_array(jsonb_build_object('ml',100,'precio_venta',450)),
+      'notas', '[]'::jsonb));
+    r := 'GUARDO';
+  exception when check_violation then r := 'bloqueado'; end;
+  reset role; insert into _p values (205,'tipo que no existe','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,
