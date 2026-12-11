@@ -16,8 +16,10 @@
  * etiqueta se dibuja acostada (largo × 12 mm) y se gira para imprimir.
  * Pruebas en pruebas/etiquetas.test.ts.
  */
-import type { Bitmap, ImpresoraEtiquetas, PasoDeImpresion } from "../datos/contratos";
+import { sinAcentos, slug } from "../../compartido/texto";
+import type { Bitmap, ImpresoraEtiquetas, PasoDeImpresion, RepositorioLogosMarca } from "../datos/contratos";
 import { ImpresoraNiimbotBluetooth } from "../datos/impresora-niimbot";
+import { RepositorioLogosMarcaSupabase } from "../datos/repositorio-logos-marca";
 import { fmtMl } from "./decants";
 
 export type { Bitmap } from "../datos/contratos";
@@ -67,6 +69,8 @@ export interface TextoEtiqueta {
   abajo?: string;
   /** el monograma de Coco & Cuero a la izquierda */
   logo?: boolean;
+  /** URL del logo de la marca: si carga, va arriba en lugar de `arriba` */
+  logoMarca?: string;
 }
 
 const fmtDia = (fecha: Date | string) =>
@@ -100,15 +104,21 @@ export interface CamposEtiqueta {
   sitio: boolean;
   /** el monograma (C + L con el coco) a la izquierda */
   logo: boolean;
+  /**
+   * El logo de la marca arriba (el que subiste una vez para esa marca).
+   * Si esa marca no tiene logo, sale su nombre en mayúsculas.
+   */
+  logoMarca: boolean;
 }
 
 /** Lo de siempre: nombre, ml y fecha. */
-export const CAMPOS_POR_OMISION: CamposEtiqueta = { marca: false, concentracion: false, ml: true, fecha: true, precio: false, tienda: false, sitio: false, logo: false };
+export const CAMPOS_POR_OMISION: CamposEtiqueta = { marca: false, concentracion: false, ml: true, fecha: true, precio: false, tienda: false, sitio: false, logo: false, logoMarca: false };
 
 export const SITIO = "cocoycuero.com";
 
 export const NOMBRES_CAMPOS: { clave: keyof CamposEtiqueta; nombre: string }[] = [
   { clave: "marca", nombre: "Marca" },
+  { clave: "logoMarca", nombre: "Logo de la marca" },
   { clave: "concentracion", nombre: "Concentración (EDP…)" },
   { clave: "ml", nombre: "ml" },
   { clave: "fecha", nombre: "Fecha" },
@@ -124,6 +134,8 @@ export interface DatosDeEtiqueta {
   marca?: string | null;
   tipo?: string | null;
   precio?: number | null;
+  /** URL del logo de la marca, si lo subiste */
+  logoMarca?: string | null;
 }
 
 const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
@@ -140,7 +152,9 @@ export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date
     .filter(Boolean)
     .join(" · ");
   const t: TextoEtiqueta = { nombre, detalle };
-  if (c.marca && d.marca?.trim()) t.arriba = limpio(d.marca).toUpperCase();
+  // sin logo de esa marca (o si no carga), sale su nombre: así igual ubicas el frasco
+  if ((c.marca || c.logoMarca) && d.marca?.trim()) t.arriba = limpio(d.marca).toUpperCase();
+  if (c.logoMarca && d.logoMarca) t.logoMarca = d.logoMarca;
   const abajo = [c.tienda ? "Coco & Cuero" : null, c.sitio ? SITIO : null].filter(Boolean).join(" · ");
   if (abajo) t.abajo = abajo;
   if (c.logo) t.logo = true;
@@ -260,6 +274,24 @@ export function sugerenciasDeEtiquetas(
 }
 
 // ------------------------------------------------------------------
+// Buscar etiquetas
+// ------------------------------------------------------------------
+
+/** "Lattafa" → "lattafa": nombre del archivo del logo de esa marca. */
+export const claveMarca = (marca: string) => slug(marca);
+
+/**
+ * Filtra por lo que escribes (marca o nombre, sin importar acentos ni el
+ * orden de las palabras): "khamrah laT" encuentra "Lattafa Khamrah".
+ */
+export function coincide(texto: string, ...campos: (string | null | undefined)[]): boolean {
+  const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return true;
+  const donde = sinAcentos(campos.filter(Boolean).join(" "));
+  return palabras.every((p) => donde.includes(p));
+}
+
+// ------------------------------------------------------------------
 // Bitmap
 // ------------------------------------------------------------------
 
@@ -373,7 +405,25 @@ export function bitmapParaImprimir(acostado: Bitmap, voltear = false): Bitmap {
 // ------------------------------------------------------------------
 
 export class ServicioEtiquetas {
-  constructor(private readonly impresora: ImpresoraEtiquetas) {}
+  constructor(
+    private readonly impresora: ImpresoraEtiquetas,
+    private readonly logos?: RepositorioLogosMarca,
+  ) {}
+
+  /** Logos de marca que ya subiste: clave de la marca → URL. */
+  logosDeMarca(): Promise<Record<string, string>> {
+    return this.logos ? this.logos.listar() : Promise.resolve({});
+  }
+
+  /** Sube (o cambia) el logo de esa marca; ya debe venir en blanco y negro. */
+  subirLogoDeMarca(marca: string, png: Blob): Promise<string> {
+    if (!this.logos) return Promise.reject(new Error("Sin almacén de logos."));
+    return this.logos.subir(claveMarca(marca), png);
+  }
+
+  quitarLogoDeMarca(marca: string): Promise<void> {
+    return this.logos ? this.logos.borrar(claveMarca(marca)) : Promise.resolve();
+  }
 
   disponible = () => this.impresora.disponible();
   conectada = () => this.impresora.conectada();
@@ -387,5 +437,5 @@ export class ServicioEtiquetas {
 }
 
 export function crearServicioEtiquetas() {
-  return new ServicioEtiquetas(new ImpresoraNiimbotBluetooth());
+  return new ServicioEtiquetas(new ImpresoraNiimbotBluetooth(), new RepositorioLogosMarcaSupabase());
 }

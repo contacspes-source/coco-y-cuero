@@ -31,7 +31,7 @@ import { leerNumero } from "../../negocio/precios-costos";
 import { barraFrasco, formularioAbrirFrasco } from "../abrir-frasco";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarDecants, servicios } from "../estado";
-import { guardarNombreDeEtiqueta, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
+import { guardarNombreDeEtiqueta, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { ErrorDeFoto, aceptarArrastre, prepararFoto } from "../foto";
 import { avisar, campo, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
@@ -536,7 +536,7 @@ export function seccionColeccion(op: {
         ),
       );
       const { precio } = precioDecant(estado.decants, { perfumeId: x.perfume.id, precio: x.presentacion.precioVenta, ml: x.presentacion.ml }, ml);
-      const t = armarEtiqueta({ nombre: nombreDeEtiqueta(x.perfume.id, x.perfume.nombre), marca: x.perfume.marca, tipo: x.perfume.tipo, ml, precio }, preferencias().campos);
+      const t = armarEtiqueta({ nombre: nombreDeEtiqueta(x.perfume.id, x.perfume.nombre), marca: x.perfume.marca, tipo: x.perfume.tipo, ml, precio, logoMarca: logoDeMarca(x.perfume.marca) }, preferencias().campos);
       vaciar(tarjetaCaja, tarjetaEtiqueta(t));
       aLista.textContent = `＋ ${ml} ml a la lista para imprimir varias`;
     }
