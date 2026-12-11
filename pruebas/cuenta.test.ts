@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { PerfumePublico } from "../compartido/tipos";
+import { ErrorDeDatos } from "../compartido/errores";
 import {
   conPerfume,
   descripcionDe,
@@ -264,6 +265,21 @@ describe("ServicioCuenta", () => {
     misPedidos: async () => [],
     solicitar: async (...a: unknown[]) => (llamadas.push(["solicitar", ...a]), 7),
     cancelar: async () => {},
+    // QR de la tienda
+    pendiente: null as string | null,
+    enlacePendiente(): string | null {
+      return this.pendiente;
+    },
+    olvidarEnlace() {
+      this.pendiente = null;
+    },
+    revisarEnlace: async () => ({ valido: true, nombre: "Ana" }),
+    respuestaEnlazar: null as Error | null,
+    async enlazarMiCuenta(codigo: string) {
+      llamadas.push(["enlazar", codigo]);
+      if (this.respuestaEnlazar) throw this.respuestaEnlazar;
+      return { numeroCliente: 1020, nombre: "Ana" };
+    },
   };
   const s = new ServicioCuenta(repo);
 
@@ -289,6 +305,36 @@ describe("ServicioCuenta", () => {
     expect(llamadas.at(-1)![2]).toBe("token-turnstile");
     await s.entrar("ana@correo.mx", "clave123", "otro-token");
     expect(llamadas.at(-1)).toEqual(["entrar", "ana@correo.mx", "clave123", "otro-token"]);
+  });
+
+  test("con un QR pendiente, el registro lleva el código y luego lo olvida", async () => {
+    repo.pendiente = "a".repeat(32);
+    const r = await s.registrar(registro({}), "/", "tok");
+    expect(llamadas.at(-1)![1]).toMatchObject({ enlace: "a".repeat(32) });
+    expect(r.conEnlace).toBe(true);
+    expect(repo.pendiente).toBeNull();
+    const sin = await s.registrar(registro({}), "/", "tok");
+    expect((llamadas.at(-1)![1] as DatosDeRegistro).enlace).toBeNull();
+    expect(sin.conEnlace).toBe(false);
+  });
+
+  test("enlazar con sesión: si sirve u ocurre que ya venció, el código se olvida", async () => {
+    repo.pendiente = "b".repeat(32);
+    await expect(s.enlazarMiCuenta("b".repeat(32))).resolves.toEqual({ numeroCliente: 1020, nombre: "Ana" });
+    expect(repo.pendiente).toBeNull();
+
+    repo.pendiente = "c".repeat(32);
+    repo.respuestaEnlazar = new ErrorDeDatos("regla", "venció", "enlace_vencido");
+    await expect(s.enlazarMiCuenta("c".repeat(32))).rejects.toThrow("venció");
+    expect(repo.pendiente).toBeNull();
+
+    // sin internet: se conserva para reintentar
+    repo.pendiente = "d".repeat(32);
+    repo.respuestaEnlazar = new ErrorDeDatos("red", "sin conexión");
+    await expect(s.enlazarMiCuenta("d".repeat(32))).rejects.toThrow();
+    expect(repo.pendiente).toBe("d".repeat(32));
+    repo.respuestaEnlazar = null;
+    repo.pendiente = null;
   });
 
   test("nombre o correo absurdamente largos no llegan al servidor", async () => {

@@ -6,6 +6,7 @@ import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, confirmar, iconoWhatsApp, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { chipEstado } from "./pedidos";
+import { avisoQrCuenta } from "../qr-cuenta";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
 let busqueda = "";
@@ -169,7 +170,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     h("div", { clase: "campos-2" }, campo("Ciudad", ciudad), campo("¿Cómo nos conoció?", canal)),
     campo("Dirección", direccion, { nombre: "direccion" }),
     h("datalist", { id: "ciudades" }, ["Guadalajara", "Zamora", "Morelia"].map((x) => h("option", { value: x }))),
-    c?.conCuenta ? h("p", { clase: "panel-ayuda" }, `Tiene cuenta en la página (${c.correo}). Si cambias sus datos, él también los verá.`) : null,
+    c?.conCuenta ? h("p", { clase: "panel-ayuda" }, `Tiene cuenta en la página (${c.correo}). Si cambias sus datos, también los verá.`) : null,
     h("div", { clase: "panel-pie" }, boton),
   );
 
@@ -258,6 +259,8 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
           )
         : null,
     ),
+    // sin cuenta en la página: el QR para que la cree (arriba, a la mano en el teléfono)
+    avisoQrCuenta(c, { texto: "Enséñale el QR (o mándaselo por WhatsApp): crea su cuenta, conserva su número y ve sus compras.", alSesionVencida, alCerrar: () => c && navegar(`#/clientes/${c.id}`) }),
     h(
       "div",
       { clase: esNuevo ? "" : "formulario-rejilla" },

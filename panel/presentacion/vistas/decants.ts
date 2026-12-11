@@ -57,6 +57,7 @@ import { problemasPorRifa } from "../../negocio/rifas";
 import { seccionVentaRapida } from "./decants-rapida";
 import { seccionResumenDecants } from "./decants-resumen";
 import type { Rifa } from "../../../compartido/tipos";
+import { avisoQrDeVenta } from "../qr-cuenta";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
@@ -708,6 +709,9 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
           ),
         );
       }
+      // cliente sin cuenta: el QR para que la cree, ahí mismo
+      const qr = avisoQrDeVenta(ids[0], { alSesionVencida });
+      if (qr) contenedor.querySelector(".decant-exito")?.append(qr);
       contenedor.scrollIntoView({ block: "start", behavior: "smooth" });
       // imprime sola si así lo pediste y la impresora ya está conectada
       if (preferencias().alVender && servicios.etiquetas.conectada()) {
