@@ -15,6 +15,9 @@ const TRAZOS: Record<string, string> = {
 
 const WHATSAPP = `<path d="M12 2a10 10 0 0 0-8.7 15l-1.2 4.4 4.5-1.2A10 10 0 1 0 12 2zm5.1 13.8c-.2.6-1.2 1.2-1.7 1.2-.4 0-1 .1-3.2-.8-2.7-1.1-4.4-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.1c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.3.3c-.1.1-.3.3-.1.6.1.3.6 1.1 1.4 1.8 1 .9 1.8 1.1 2.1 1.3.2.1.4.1.6-.1l.8-.9c.2-.2.3-.2.6-.1l1.9.9c.2.1.4.2.5.3.1.2.1.7-.2 1.3z"/>`;
 
+// Instagram como trazo (cámara redondeada), en el color del texto del botón
+const INSTAGRAM = `<rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.25"/>`;
+
 function svg(trazo: string): SVGSVGElement {
   const el = document.createElementNS(SVG_NS, "svg");
   el.setAttribute("viewBox", "0 0 24 24");
@@ -25,3 +28,4 @@ function svg(trazo: string): SVGSVGElement {
 
 export const iconoFamilia = (clave: string | null) => svg(TRAZOS[clave ?? "notas"] ?? TRAZOS.notas!);
 export const iconoWhatsApp = () => svg(WHATSAPP);
+export const iconoInstagram = () => svg(INSTAGRAM);
