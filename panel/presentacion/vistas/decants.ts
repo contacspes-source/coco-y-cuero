@@ -608,8 +608,8 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
               ultimo = vendidos[vendidos.length - 1]!.p;
               await refrescarTodo().catch(() => {});
               pintarExito(ids, vendidos, total);
-              // un boleto por compra, aunque sean varios decants
-              if (conBoleto) void darBoletoDeVenta(ids[0]!, contenedor.querySelector(".decant-exito h2"));
+              // un boleto por cada decant
+              if (conBoleto) void darBoletoDeVenta(ids, contenedor.querySelector(".decant-exito h2"));
             } catch (err) {
               if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
               else {
