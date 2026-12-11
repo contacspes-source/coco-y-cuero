@@ -1,70 +1,34 @@
 /**
  * Decants: el punto de venta de los domingos (pensado para el iPad).
  *
- *   1. ¿Qué perfume?  → buscador; muestra si hay frasco abierto y cuánto le queda
- *   2. ¿De cuántos ml? → 5 / 10 ml (o los tamaños que tengas activos)
- *   3. Precio          → el sugerido (precio del frasco ÷ ml × ml + % extra) o el que guardaste
- *   4. ¿Quién y cómo pagó? → mostrador por omisión; efectivo o transferencia, o fiado
- *
- * Si se lleva varios, "＋ Agregar otro perfume" deja ese decant en la
- * lista "En esta venta" y se elige el siguiente. El cliente y el cobro
- * se capturan una sola vez para todos, y se guardan juntos (o ninguno).
- *
- * Antes de guardar pide confirmar. Al registrar: se descuentan los ml
- * del frasco y sale la etiqueta (nombre, ml y fecha) para imprimir o
- * guardar como imagen.
- *
  * Todo va en pestañas para no tener todo abierto a la vez:
- *   Venta rápida (tocar tamaño y cobrar, ver decants-rapida.ts) ·
- *   Con detalle (esta venta paso a paso: fiado con abono, descuento, nota) ·
+ *   Venta rápida (tocar tamaño y cobrar; ver decants-rapida.ts) ·
  *   Ventas (resumen con gráficas, consultar y borrar; decants-resumen.ts) ·
  *   Mi colección · Frascos (abrir, corregir y cerrar) · Etiquetas · Ajustes
+ *
+ * La pestaña "Con detalle" (venta paso a paso) se quitó: fiado con
+ * anticipo, nota y precio a mano ya están en Venta rápida.
  */
-import type { ClienteAdmin, FormaPago, FrascoDecant, LineaDecant, NuevaVentaDecant, NuevaVentaDecants } from "../../../compartido/tipos";
-import { opcionesDeCliente, opcionesDePerfume, puedeCrearCliente, clienteMostrador, type OpcionDeBusqueda, type PresentacionElegible } from "../../negocio/busqueda";
-import {
-  FORMAS_DECANT,
-  RECARGO_POR_OMISION,
-  cobroDecants,
-  costoDecant,
-  decantsQueSalen,
-  fmtMl,
-  frascoAbierto,
-  mlEnVenta,
-  capacidadFrasco,
-  precioDecant,
-  precioFinalDecant,
-  tamanoDe,
-  tamanosActivos,
-  totalDecants,
-  validarLineaDecant,
-  validarVentaDecants,
-} from "../../negocio/decants";
+import type { FrascoDecant } from "../../../compartido/tipos";
+import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
+import { RECARGO_POR_OMISION, fmtMl, frascoAbierto, capacidadFrasco } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
-import { armarEtiqueta, tamanoEtiqueta } from "../../negocio/etiquetas";
-import { FORMAS_PAGO, type ClienteDeVenta } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
-import { ajustesImpresora, imprimirEtiqueta, imprimirLote, nombreDeEtiqueta, preferencias, subirNombresDeEsteAparato, tarjetaEtiqueta } from "../etiqueta";
-import { estado, recargar, recargarDecants, recargarVentas, servicios } from "../estado";
-import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
+import { ajustesImpresora, cargarLogosDeMarca, subirNombresDeEsteAparato } from "../etiqueta";
+import { estado, recargar, recargarDecants, servicios } from "../estado";
+import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, h, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
 import { seccionEtiquetasLote } from "./etiquetas-lote";
 import { seccionColeccion } from "./coleccion";
-import { formularioAltaColeccion } from "../alta-coleccion";
 import { barraFrasco, formularioAbrirFrasco } from "../abrir-frasco";
-import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
-import { problemasPorRifa } from "../../negocio/rifas";
 import { seccionVentaRapida } from "./decants-rapida";
 import { seccionResumenDecants } from "./decants-resumen";
-import type { Rifa } from "../../../compartido/tipos";
-import { avisoQrDeVenta } from "../qr-cuenta";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
-type Pestana = "rapida" | "vender" | "ventas" | "coleccion" | "frascos" | "etiquetas" | "ajustes";
+type Pestana = "rapida" | "ventas" | "coleccion" | "frascos" | "etiquetas" | "ajustes";
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: "rapida", nombre: "Venta rápida" },
-  { clave: "vender", nombre: "Con detalle" },
   { clave: "ventas", nombre: "Ventas" },
   { clave: "coleccion", nombre: "Mi colección" },
   { clave: "frascos", nombre: "Frascos" },
@@ -88,17 +52,15 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       pintar();
       // nombres de etiqueta guardados antes solo en este aparato → a la base (migración 028)
       void subirNombresDeEsteAparato();
+      // logos de marca (opcional) para las etiquetas
+      void cargarLogosDeMarca();
     })
     .catch((e) => {
       vaciar(raiz, h("div", { clase: "vacio" }, h("p", null, mensajeDe(e))));
       if (esDeSesion(e)) alSesionVencida();
     });
 
-  /** perfume elegido; se conserva para "otro del mismo perfume" */
-  let ultimo: PresentacionElegible | null = null;
-
   /** la venta en curso se conserva al cambiar de pestaña */
-  let zonaVenta: HTMLElement | null = null;
   let zonaRapida: HTMLElement | null = null;
   /** lo que buscabas en la venta rápida al tocar "Abrir frasco" */
   let buscarFrasco = "";
@@ -127,20 +89,16 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   function mostrar() {
     pintarPestanas();
-    raiz.classList.toggle("decants-ancho", pestana === "rapida" || pestana === "ventas");
+    raiz.classList.toggle("decants-ancho", pestana === "rapida" || pestana === "ventas" || pestana === "etiquetas");
     switch (pestana) {
       case "rapida":
         zonaRapida ??= seccionVentaRapida({
           alSesionVencida,
-          alCambiarFrascos: () => { zonaVenta = null; pintarPestanas(); },
+          alCambiarFrascos: () => pintarPestanas(),
           irAFrascos: (texto) => { buscarFrasco = texto ?? ""; pestana = "frascos"; mostrar(); window.scrollTo({ top: 0, behavior: "smooth" }); },
           irAVentas: () => { pestana = "ventas"; mostrar(); window.scrollTo({ top: 0, behavior: "smooth" }); },
         });
         vaciar(cuerpo, zonaRapida);
-        break;
-      case "vender":
-        zonaVenta ??= h("div", null, formularioVenta());
-        vaciar(cuerpo, zonaVenta);
         break;
       case "ventas":
         vaciar(cuerpo, seccionResumenDecants({ alCambiarFrascos: frascosCambiaron, fallo }));
@@ -169,14 +127,12 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   /** abriste, cerraste o regresaron ml a un frasco: la venta se arma con los datos nuevos */
   function frascosCambiaron() {
-    zonaVenta = null;
     zonaRapida = null;
     pintarPestanas();
   }
 
   function pintar() {
-    zonaVenta = null; // cambiaron tamaños o precios: la venta se arma de nuevo
-    zonaRapida = null;
+    zonaRapida = null; // cambiaron tamaños o precios: la venta se arma de nuevo
     vaciar(
       raiz,
       h(
@@ -188,582 +144,6 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       cuerpo,
     );
     mostrar();
-  }
-
-  const refrescarTodo = async () => {
-    await Promise.all([recargarDecants(), recargarVentas(), recargar()]);
-  };
-
-  // ================================================================ venta
-  function formularioVenta(): HTMLElement {
-    let presentacion: PresentacionElegible | null = null;
-    let ml = tamanosActivos(estado.decants)[0]?.ml ?? 5;
-    let cliente: ClienteDeVenta = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
-    let pago: NuevaVentaDecant["pago"] = "pagado";
-    let forma: FormaPago | null = "efectivo";
-    let precioTocado = false;
-    /** los decants que ya van en esta venta (el que estás eligiendo aún no) */
-    const enVenta: { linea: LineaDecant; p: PresentacionElegible }[] = [];
-
-    const frasco = (): FrascoDecant | null => frascoAbierto(estado.decants, presentacion?.presentacionId ?? null);
-    const frascoDe = (id: number) => frascoAbierto(estado.decants, id);
-    const lineasEnVenta = () => enVenta.map((x) => x.linea);
-    /** ml de este perfume que ya van en la venta */
-    const apartados = () => mlEnVenta(lineasEnVenta(), presentacion?.presentacionId ?? null);
-
-    // ---------------------------------------------------- 1. perfume
-    const opciones = (): OpcionDeBusqueda<PresentacionElegible>[] => {
-      const todas = opcionesDePerfume(estado.perfumes).map((o) => {
-        const f = frascoAbierto(estado.decants, o.dato.presentacionId);
-        return f ? { ...o, detalle: `${f.sinMedir ? `Frasco de tu colección: llevas ${fmtMl(f.mlVendido)} vendidos` : `Frasco abierto: quedan ${fmtMl(f.mlRestante)}`} · ${o.detalle}` } : o;
-      });
-      // primero los que tienen frasco abierto
-      return todas.sort((a, b) => Number(!!frascoAbierto(estado.decants, b.dato.presentacionId)) - Number(!!frascoAbierto(estado.decants, a.dato.presentacionId)));
-    };
-    const buscaPerfume = crearBuscador<PresentacionElegible>({
-      placeholder: "Perfume: khamrah, asad, 9pm…",
-      fuente: opciones,
-      foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
-      sinResultados: "No está en el catálogo.",
-      extra: (texto) =>
-        texto.trim().length >= 2
-          ? { titulo: `Agregar «${texto.trim()}» de mi colección`, detalle: "¿Lo tienes pero no está en el catálogo? Agrégalo aquí (no sale en la página)", al: () => abrirAltaColeccion(texto) }
-          : null,
-      alElegir: (o) => {
-        if (o) cerrarAltaColeccion();
-        presentacion = o?.dato ?? null;
-        precioTocado = false;
-        pintarFrasco();
-        ponerPrecio();
-        refrescar();
-      },
-    });
-
-    // perfume de tu colección que no está en el catálogo
-    const cajaAlta = h("div", { hidden: true });
-    function cerrarAltaColeccion() {
-      cajaAlta.hidden = true;
-      vaciar(cajaAlta);
-    }
-    function abrirAltaColeccion(texto: string) {
-      vaciar(
-        cajaAlta,
-        formularioAltaColeccion(texto, {
-          alGuardar: (p) => {
-            cerrarAltaColeccion();
-            const o = opciones().find((x) => x.dato.presentacionId === p.presentacionId);
-            if (o) buscaPerfume.elegir(o);
-          },
-          alCancelar: cerrarAltaColeccion,
-          alSesionVencida,
-        }),
-      );
-      cajaAlta.hidden = false;
-      setTimeout(() => cajaAlta.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
-    }
-
-    const cajaFrasco = h("div", { clase: "decant-frasco", dataset: { campo: "frasco" } });
-    function pintarFrasco() {
-      cajaFrasco.hidden = !presentacion;
-      if (!presentacion) return vaciar(cajaFrasco);
-      const f = frasco();
-      if (f?.sinMedir) {
-        vaciar(
-          cajaFrasco,
-          h(
-            "p",
-            { clase: "decant-frasco-texto decant-sin-medir" },
-            h("strong", null, "Frasco de tu colección, sin medir. "),
-            `Llevas ${fmtMl(f.mlVendido)} vendidos. Cuando se acabe, márcalo en Frascos abiertos → Se acabó.`,
-          ),
-          h("p", { clase: "campo-error", role: "alert" }),
-        );
-      } else if (f) {
-        vaciar(
-          cajaFrasco,
-          barraFrasco(f, presentacion.ml),
-          h(
-            "p",
-            { clase: "decant-frasco-texto" },
-            `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(capacidadFrasco(f, presentacion.ml))}${f.mlVendido ? ` (vendidos ${fmtMl(f.mlVendido)})` : ""}`,
-            apartados() > 0 ? ` · ya llevas ${fmtMl(apartados())} en esta venta` : "",
-            ...tamanosActivos(estado.decants).map((t) => ` · salen ${decantsQueSalen({ mlRestante: Math.max(0, f.mlRestante - apartados()) }, t.ml)} de ${t.ml} ml`),
-          ),
-          h("p", { clase: "campo-error", role: "alert" }),
-        );
-      } else {
-        vaciar(cajaFrasco, formularioAbrirFrasco(presentacion, alSesionVencida, async () => {
-          await recargarDecants();
-          await recargar().catch(() => {});
-          pintarFrasco();
-          refrescar();
-        }), h("p", { clase: "campo-error", role: "alert" }));
-      }
-    }
-
-    // ---------------------------------------------------- 2. tamaño
-    const otroMl = h("input", { type: "number", min: 1, max: 100, step: 1, inputmode: "numeric", placeholder: "ml", clase: "decant-otro-ml" });
-    const chipsMl = h("div", { clase: "chips-forma", role: "radiogroup", "aria-label": "Tamaño" });
-    function pintarChipsMl() {
-      const activos = tamanosActivos(estado.decants);
-      vaciar(
-        chipsMl,
-        ...activos.map((t) =>
-          h("button", { type: "button", clase: `chip-forma chip-grande${ml === t.ml ? " elegida" : ""}`, role: "radio", "aria-checked": ml === t.ml ? "true" : "false", al: { click: () => { ml = t.ml; otroMl.value = ""; precioTocado = false; pintarChipsMl(); ponerPrecio(); refrescar(); } } }, `${t.ml} ml`),
-        ),
-        otroMl,
-      );
-      if (!activos.some((t) => t.ml === ml)) otroMl.value = String(ml);
-    }
-    otroMl.addEventListener("input", () => {
-      const v = Number(otroMl.value);
-      if (Number.isInteger(v) && v > 0) {
-        ml = v;
-        precioTocado = false;
-        pintarChipsMl();
-        otroMl.focus();
-        ponerPrecio();
-        refrescar();
-      }
-    });
-
-    // ---------------------------------------------------- 3. precio
-    const precio = h("input", { type: "number", min: 0, step: 5, inputmode: "numeric" });
-    const descuento = h("input", { type: "number", min: 0, step: 5, inputmode: "numeric", value: "", placeholder: "0" });
-    const recordar = h("input", { type: "checkbox" });
-    const ayudaPrecio = h("p", { clase: "campo-ayuda" });
-    const ganancia = h("p", { clase: "venta-ganancia", "aria-live": "polite" });
-    const filaRecordar = h("label", { clase: "casilla" }, recordar, " Guardar este precio para este perfume");
-
-    function ponerPrecio() {
-      if (!presentacion) return;
-      const p = precioDecant(estado.decants, { perfumeId: presentacion.perfumeId, precio: presentacion.precio, ml: presentacion.ml }, ml);
-      if (!precioTocado) precio.value = p.precio > 0 ? String(p.precio) : "";
-      const t = tamanoDe(estado.decants, ml);
-      ayudaPrecio.textContent = p.fijo
-        ? `Precio guardado para este perfume. Sugerido: ${fmtPesos(p.sugerido)}.`
-        : `Sugerido: ${fmtPesos(presentacion.precio)} ÷ ${presentacion.ml} ml × ${ml} ml + ${t?.recargo ?? RECARGO_POR_OMISION} %, redondeado.`;
-    }
-    precio.addEventListener("input", () => {
-      precioTocado = true;
-      if (presentacion) {
-        const p = precioDecant(estado.decants, { perfumeId: presentacion.perfumeId, precio: presentacion.precio, ml: presentacion.ml }, ml);
-        recordar.checked = Number(precio.value) !== p.precio && Number(precio.value) > 0;
-      }
-      refrescar();
-    });
-    descuento.addEventListener("input", refrescar);
-
-    // ---------------------------------------------------- varios decants
-    const lineaActual = (): Pick<NuevaVentaDecant, "presentacionId" | "ml" | "precioLista" | "descuento" | "recordarPrecio"> => ({
-      presentacionId: presentacion?.presentacionId ?? null,
-      ml,
-      precioLista: leer(precio.value),
-      descuento: descuento.value === "" ? 0 : leer(descuento.value),
-      recordarPrecio: recordar.checked,
-    });
-    const botonAgregar = h("button", { type: "button", clase: "boton boton-fantasma decant-agregar" }, "＋ Agregar otro perfume");
-    const cajaVenta = h("section", { clase: "decant-en-venta", "aria-live": "polite" });
-    function pintarEnVenta() {
-      cajaVenta.hidden = enVenta.length === 0;
-      if (!enVenta.length) return vaciar(cajaVenta);
-      vaciar(
-        cajaVenta,
-        h("p", { clase: "venta-etiqueta" }, `En esta venta · ${enVenta.length} ${enVenta.length === 1 ? "decant" : "decants"}`),
-        h(
-          "ul",
-          { clase: "decant-lista" },
-          enVenta.map((x, i) =>
-            h(
-              "li",
-              null,
-              h("span", null, h("strong", null, `${x.p.marca} ${x.p.nombre}`), ` · ${fmtMl(x.linea.ml)}`),
-              h(
-                "span",
-                { clase: "decant-en-venta-precio" },
-                fmtPesos(precioFinalDecant(x.linea)),
-                h("button", { type: "button", clase: "boton boton-fantasma boton-chico", "aria-label": `Quitar ${x.p.nombre}`, al: { click: () => { enVenta.splice(i, 1); pintarEnVenta(); pintarFrasco(); refrescar(); } } }, "Quitar"),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    botonAgregar.addEventListener("click", () => {
-      marcarErrores(form, []);
-      const l = lineaActual();
-      const problemas = validarLineaDecant(l, frasco(), apartados());
-      if (problemas.length) {
-        marcarErrores(form, problemas);
-        return;
-      }
-      enVenta.push({ linea: { ...l, presentacionId: l.presentacionId! }, p: presentacion! });
-      ultimo = presentacion;
-      precio.value = "";
-      descuento.value = "";
-      recordar.checked = false;
-      buscaPerfume.elegir(null); // limpia el perfume (y repinta)
-      pintarEnVenta();
-      setTimeout(() => buscaPerfume.enfocar(), 0);
-    });
-
-    // ---------------------------------------------------- 4. cliente
-    const nombreNuevo = h("input", { maxlength: 80, autocomplete: "off", autocapitalize: "words" });
-    const telNuevo = h("input", { type: "tel", inputmode: "tel", maxlength: 16, placeholder: "Opcional, 10 dígitos", autocomplete: "off" });
-    const buscaCliente = crearBuscador<ClienteAdmin>({
-      placeholder: "Nombre o teléfono…",
-      fuente: () => opcionesDeCliente(estado.clientes),
-      sinResultados: "Nadie con ese nombre todavía.",
-      extra: (texto) =>
-        puedeCrearCliente(texto, estado.clientes)
-          ? { titulo: `Nuevo cliente: «${texto.trim()}»`, detalle: "Se da de alta al registrar", al: () => { cliente = { tipo: "nuevo", nombre: texto.trim(), telefono: "" }; nombreNuevo.value = texto.trim(); telNuevo.value = ""; pintarCliente(); } }
-          : null,
-      alElegir: (o) => {
-        if (o) cliente = { tipo: "existente", id: o.dato.id };
-        else if (cliente.tipo === "existente") cliente = { tipo: "existente", id: null };
-        pintarCliente();
-      },
-    });
-    const cajaMostrador = h(
-      "div",
-      { clase: "venta-mostrador" },
-      h("span", null, h("strong", null, "Sin datos del cliente"), h("span", { clase: "ac-detalle" }, "Venta de mostrador: queda pagada.")),
-      h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cliente = { tipo: "existente", id: null }; pintarCliente(); setTimeout(() => buscaCliente.enfocar(), 0); } } }, "Poner nombre"),
-    );
-    const botonSinDatos = h("button", { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => { cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null }; buscaCliente.elegir(null); pintarCliente(); } } }, "Sin datos");
-    // rifa automática de decants: si hay una abierta, se piden los datos del cliente
-    let rifaAbierta: Rifa | null = null;
-    // "No entra a la rifa" (sin WhatsApp o no quiere): como si no hubiera rifa
-    const sinRifa = casillaSinRifa((marcada) => {
-      if (marcada && cliente.tipo === "existente" && !cliente.id) cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
-      if (!marcada && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
-      pintarCliente();
-    });
-    const rifaVigente = () => (sinRifa.marcada() ? null : rifaAbierta);
-    const cajaRifa = h("div");
-    void cargarRifaAbierta("decant").then((a) => {
-      rifaAbierta = a?.rifa ?? null;
-      if (!a) return;
-      vaciar(cajaRifa, avisoRifa(a), sinRifa.elemento);
-      if (cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
-      pintarCliente();
-    });
-    const cajaBusca = h(
-      "div",
-      { clase: "campo", dataset: { campo: "cliente" } },
-      h(
-        "div",
-        { clase: "venta-busca-cliente" },
-        buscaCliente.elemento,
-        botonSinDatos,
-      ),
-      h("p", { clase: "campo-error", role: "alert" }),
-    );
-    const cajaNuevo = h(
-      "div",
-      { clase: "venta-cliente-nuevo" },
-      h("p", { clase: "venta-etiqueta" }, "Cliente nuevo"),
-      h(
-        "div",
-        { clase: "campos-2" },
-        h("div", { clase: "campo", dataset: { campo: "cliente-nombre" } }, h("label", null, "Nombre"), nombreNuevo, h("p", { clase: "campo-error", role: "alert" })),
-        h("div", { clase: "campo", dataset: { campo: "cliente-telefono" } }, h("label", null, "WhatsApp"), telNuevo, h("p", { clase: "campo-error", role: "alert" })),
-      ),
-      h("button", { type: "button", clase: "enlace", al: { click: () => { cliente = { tipo: "existente", id: null }; pintarCliente(); } } }, "Mejor buscar uno que ya existe"),
-    );
-    nombreNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.nombre = nombreNuevo.value; });
-    telNuevo.addEventListener("input", () => { if (cliente.tipo === "nuevo") cliente.telefono = telNuevo.value; });
-    function pintarCliente() {
-      botonSinDatos.hidden = rifaVigente() !== null;
-      cajaMostrador.hidden = cliente.tipo !== "mostrador";
-      cajaBusca.hidden = cliente.tipo !== "existente";
-      cajaNuevo.hidden = cliente.tipo !== "nuevo";
-      if (cliente.tipo === "mostrador" && pago === "fiado") pago = "pagado";
-      refrescar();
-    }
-
-    // ---------------------------------------------------- 5. pago
-    const chipsPago = h("div", { clase: "chips-forma", role: "radiogroup", "aria-label": "Pago", dataset: { campo: "pago" } });
-    const chipsForma = h("div", { clase: "chips-forma", role: "radiogroup", "aria-label": "Forma de pago" });
-    const abono = h("input", { type: "number", min: 0, step: 10, inputmode: "numeric", placeholder: "0" });
-    const filaAbono = h("div", { clase: "campo", dataset: { campo: "abono" } }, h("label", null, "¿Dejó algo a cuenta? (opcional)"), abono, h("p", { clase: "campo-error", role: "alert" }));
-    const filaForma = h("div", { clase: "campo", dataset: { campo: "forma" } }, h("label", null, "¿Cómo pagó?"), chipsForma, h("p", { clase: "campo-error", role: "alert" }));
-    abono.addEventListener("input", refrescar);
-    const errorPago = h("p", { clase: "campo-error", role: "alert" });
-
-    // ---------------------------------------------------- resumen y guardar
-    const notaInterna = h("textarea", { rows: 2, maxlength: 1000 });
-    const boton = h("button", { clase: "boton boton-primario boton-grande", type: "submit" }, "Registrar decant");
-    const resumen = h("p", { clase: "resumen-cobro", "aria-live": "polite" });
-
-    const datos = (): NuevaVentaDecant => ({
-      clienteId: cliente.tipo === "nuevo" ? null : cliente.id,
-      presentacionId: presentacion?.presentacionId ?? null,
-      ml,
-      precioLista: leer(precio.value),
-      descuento: descuento.value === "" ? 0 : leer(descuento.value),
-      pago,
-      abono: abono.value === "" ? 0 : leer(abono.value),
-      formaPago: forma,
-      notaInterna: notaInterna.value,
-      recordarPrecio: recordar.checked,
-    });
-
-    /** Todos los decants de la venta: los de la lista y el que estás eligiendo. */
-    function todasLasLineas(): LineaDecant[] {
-      const l = lineaActual();
-      return presentacion ? [...lineasEnVenta(), { ...l, presentacionId: l.presentacionId! }] : lineasEnVenta();
-    }
-    const datosVarios = (): NuevaVentaDecants => {
-      const d = datos();
-      return { clienteId: d.clienteId, lineas: todasLasLineas(), pago: d.pago, abono: d.abono, formaPago: d.formaPago, notaInterna: d.notaInterna };
-    };
-
-    function refrescar() {
-      const d = datos();
-      const final = precioFinalDecant(d);
-      const hay = Number.isFinite(final) && final > 0;
-      const varios = datosVarios();
-      const total = totalDecants(varios.lineas);
-      const hayTotal = Number.isFinite(total) && total > 0;
-      const n = varios.lineas.length;
-      const f = frasco();
-      const costo = f ? costoDecant(f, ml, tamanoDe(estado.decants, ml)?.costoEnvase ?? 0) : null;
-      ganancia.className = `venta-ganancia${costo !== null && hay && final - costo < 0 ? " perdida" : ""}`;
-      ganancia.textContent = !hay || costo === null ? "" : `Costo ${fmtPesos(costo)} · Ganancia ${fmtPesos(final - costo)} (${fmtPorcentaje((final - costo) / final)})`;
-
-      vaciar(
-        chipsPago,
-        ...(
-          [
-            ["pagado", "Pagó"],
-            ["fiado", "Me debe (fiado)"],
-          ] as const
-        ).map(([v, t]) =>
-          h("button", { type: "button", clase: `chip-forma chip-grande${pago === v ? " elegida" : ""}`, role: "radio", "aria-checked": pago === v ? "true" : "false", disabled: v === "fiado" && cliente.tipo === "mostrador", al: { click: () => { pago = v; refrescar(); } } }, t),
-        ),
-      );
-      vaciar(
-        chipsForma,
-        ...FORMAS_DECANT.map((v) =>
-          h("button", { type: "button", clase: `chip-forma chip-grande${forma === v ? " elegida" : ""}`, role: "radio", "aria-checked": forma === v ? "true" : "false", al: { click: () => { forma = v; refrescar(); } } }, FORMAS_PAGO[v]),
-        ),
-      );
-      filaAbono.hidden = pago !== "fiado";
-      filaForma.hidden = pago === "fiado" && !(Number(abono.value) > 0);
-      filaRecordar.hidden = !presentacion;
-      botonAgregar.hidden = !presentacion;
-
-      const cobro = hayTotal ? cobroDecants(varios) : 0;
-      const deTodos = n > 1 ? ` por los ${n} decants` : "";
-      resumen.textContent = !hayTotal ? "" : pago === "fiado" ? `Fiado: te queda debiendo ${fmtPesos(Math.max(0, total - cobro))}${deTodos}${cobro > 0 ? ` (dejó ${fmtPesos(cobro)})` : ""}.` : `Cobras ${fmtPesos(total)}${deTodos} en ${forma ? FORMAS_PAGO[forma].toLowerCase() : "—"}.`;
-      boton.textContent = !hayTotal ? "Registrar decant" : n > 1 ? `Registrar ${n} decants · ${fmtPesos(total)}` : `Registrar decant · ${fmtPesos(total)}`;
-    }
-
-    const form: HTMLFormElement = h(
-      "form",
-      {
-        clase: "panel panel-angosto decant-venta",
-        novalidate: true,
-        al: {
-          submit: async (e) => {
-            e.preventDefault();
-            marcarErrores(form, []);
-            const d = datos();
-            const v = datosVarios();
-            const vendidos = [...enVenta.map((x) => ({ ...x })), ...(presentacion ? [{ linea: v.lineas[v.lineas.length - 1]!, p: presentacion }] : [])];
-            const uno = vendidos.length === 1 && enVenta.length === 0;
-            // primero se revisa, luego se confirma: nada se guarda sin tu "sí".
-            // Los errores del decant que estás eligiendo van primero (marcan sus campos).
-            const problemas = [
-              ...(presentacion ? validarLineaDecant(lineaActual(), frasco(), apartados()) : []),
-              ...validarVentaDecants(v, frascoDe, cliente),
-              ...problemasPorRifa(rifaVigente(), cliente),
-            ].filter((x, k, todos) => todos.findIndex((y) => y.campo === x.campo) === k);
-            if (problemas.length) {
-              marcarErrores(form, problemas);
-              return;
-            }
-            const total = totalDecants(v.lineas);
-            const conBoleto = rifaVigente() !== null;
-            const comoPaga = d.pago === "fiado" ? "fiado" : d.formaPago ? FORMAS_PAGO[d.formaPago].toLowerCase() : "";
-            const ok = await confirmar({
-              titulo: uno ? "¿Registrar esta venta?" : `¿Registrar estos ${vendidos.length} decants?`,
-              texto: uno
-                ? `${vendidos[0]!.p.marca} ${vendidos[0]!.p.nombre} · ${fmtMl(d.ml)} · ${fmtPesos(total)} · ${comoPaga}. Se descuenta del frasco.`
-                : `${vendidos.map((x) => `${x.p.nombre} ${fmtMl(x.linea.ml)}`).join(", ")}. Total ${fmtPesos(total)} · ${comoPaga}. Se descuentan de sus frascos.`,
-              aceptar: "Sí, registrar",
-            });
-            if (!ok) return;
-            const alCrear = (id: number) => {
-              cliente = cliente.tipo === "mostrador" ? { tipo: "mostrador", id } : { tipo: "existente", id };
-            };
-            try {
-              // uno solo va por el camino de siempre (funciona aunque falte la migración 027)
-              const ids = await conBotonOcupado(boton, "Guardando…", async () =>
-                uno
-                  ? [(await servicios.decants.vender(d, frasco(), cliente, alCrear)).pedidoId]
-                  : (await servicios.decants.venderVarios(v, frascoDe, cliente, alCrear)).pedidoIds,
-              );
-              ultimo = vendidos[vendidos.length - 1]!.p;
-              await refrescarTodo().catch(() => {});
-              pintarExito(ids, vendidos, total);
-              // un boleto por cada decant
-              if (conBoleto) void darBoletoDeVenta(ids, contenedor.querySelector(".decant-exito h2"));
-            } catch (err) {
-              if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
-              else {
-                avisar(mensajeDe(err), "error");
-                // la base puede decir qué falló (p. ej. "ml" si al frasco no le alcanza)
-                await recargarDecants().catch(() => {});
-                pintarFrasco();
-              }
-              if (esDeSesion(err)) alSesionVencida();
-            }
-          },
-        },
-      },
-      h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "1"), "¿Qué perfume?"),
-      h("div", { clase: "campo", dataset: { campo: "presentacion" } }, buscaPerfume.elemento, h("p", { clase: "campo-error", role: "alert" })),
-      cajaAlta,
-      cajaFrasco,
-      h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "2"), "¿De cuántos ml?"),
-      h("div", { clase: "campo", dataset: { campo: "ml" } }, chipsMl, h("p", { clase: "campo-error", role: "alert" })),
-      h(
-        "div",
-        { clase: "campos-2" },
-        h("div", { clase: "campo", dataset: { campo: "precio" } }, h("label", null, "Precio"), precio, ayudaPrecio, h("p", { clase: "campo-error", role: "alert" })),
-        h("div", { clase: "campo", dataset: { campo: "descuento" } }, h("label", null, "Descuento"), descuento, h("p", { clase: "campo-error", role: "alert" })),
-      ),
-      filaRecordar,
-      ganancia,
-      botonAgregar,
-      cajaVenta,
-      h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "3"), "¿Quién y cómo pagó?"),
-      cajaRifa,
-      cajaMostrador,
-      cajaBusca,
-      cajaNuevo,
-      chipsPago,
-      errorPago,
-      filaForma,
-      filaAbono,
-      h("details", { clase: "venta-mas" }, h("summary", null, "Nota interna"), notaInterna),
-      resumen,
-      boton,
-    );
-
-    const contenedor = h("div", { clase: "decant-venta-contenedor" }, form);
-
-    function pintarExito(ids: number[], vendidos: { linea: LineaDecant; p: PresentacionElegible }[], total: number) {
-      const textos = vendidos.map(({ linea, p }) =>
-        armarEtiqueta(
-          { nombre: nombreDeEtiqueta(p.perfumeId, p.nombre), marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: linea.ml, precio: precioFinalDecant(linea) },
-          preferencias().campos,
-        ),
-      );
-      const acciones = h(
-        "div",
-        { clase: "decant-exito-acciones" },
-        h("button", { type: "button", clase: "boton boton-primario", al: { click: () => nuevaVenta(false) } }, "Nueva venta"),
-        h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => nuevaVenta(true) } }, "Otro de este perfume"),
-        h("a", { clase: "enlace", href: `#/pedidos/${ids[0]}` }, ids.length > 1 ? "Ver la primera venta" : "Ver la venta"),
-      );
-      if (vendidos.length === 1) {
-        const { linea, p } = vendidos[0]!;
-        const f = frascoAbierto(estado.decants, p.presentacionId);
-        vaciar(
-          contenedor,
-          h(
-            "section",
-            { clase: "panel panel-angosto decant-exito" },
-            h("p", { clase: "venta-etiqueta" }, `Decant #${ids[0]} registrado`),
-            h("h2", null, `${p.marca} ${p.nombre} · ${fmtMl(linea.ml)} · ${fmtPesos(total)}`),
-            h(
-              "p",
-              { clase: "campo-ayuda" },
-              !f ? "El frasco se terminó." : f.sinMedir ? `De este frasco llevas ${fmtMl(f.mlVendido)} vendidos.` : `Al frasco le quedan ${fmtMl(f.mlRestante)}.`,
-            ),
-            tarjetaEtiqueta(textos[0]!),
-            acciones,
-          ),
-        );
-      } else {
-        const botonTodas = h("button", { type: "button", clase: "boton boton-primario" }, `Imprimir las ${textos.length} etiquetas`);
-        botonTodas.addEventListener("click", () => void conBotonOcupado(botonTodas, "Imprimiendo…", () => imprimirTodas(textos)));
-        vaciar(
-          contenedor,
-          h(
-            "section",
-            { clase: "panel panel-angosto decant-exito" },
-            h("p", { clase: "venta-etiqueta" }, `${vendidos.length} decants registrados (#${ids.join(", #")})`),
-            h("h2", null, `${vendidos.length} decants · ${fmtPesos(total)}`),
-            h(
-              "ul",
-              { clase: "decant-lista" },
-              vendidos.map(({ linea, p }) => h("li", null, h("span", null, h("strong", null, `${p.marca} ${p.nombre}`), ` · ${fmtMl(linea.ml)}`), h("span", null, fmtPesos(precioFinalDecant(linea))))),
-            ),
-            h("div", { clase: "decant-exito-acciones" }, botonTodas),
-            h("details", { clase: "venta-mas" }, h("summary", null, "Ver las etiquetas una por una"), ...textos.map((t) => tarjetaEtiqueta(t))),
-            acciones,
-          ),
-        );
-      }
-      // cliente sin cuenta: el QR para que la cree, ahí mismo
-      const qr = avisoQrDeVenta(ids[0], { alSesionVencida });
-      if (qr) contenedor.querySelector(".decant-exito")?.append(qr);
-      contenedor.scrollIntoView({ block: "start", behavior: "smooth" });
-      // imprime sola si así lo pediste y la impresora ya está conectada
-      if (preferencias().alVender && servicios.etiquetas.conectada()) {
-        (async () => { for (const t of textos) await imprimirEtiqueta(t); })().then(
-          () => avisar(textos.length > 1 ? `${textos.length} etiquetas impresas.` : "Etiqueta impresa.", "exito"),
-          (e) => avisar(`No se imprimió: ${mensajeDe(e)}`, "error"),
-        );
-      }
-      pintarPestanas(); // el número de frascos abiertos puede cambiar
-    }
-
-    /** Todas las etiquetas de la venta: en la impresora de la tienda, una sola impresión. */
-    async function imprimirTodas(textos: ReturnType<typeof armarEtiqueta>[]) {
-      const t = tamanoEtiqueta(preferencias().tamano);
-      try {
-        if (t.tienda) return await imprimirLote(textos, t);
-        if (!servicios.etiquetas.disponible()) {
-          avisar('Para imprimir varias, elige "51 × 25 mm · impresora de la tienda" en Ajustes o conecta la impresora.', "error");
-          return;
-        }
-        if (!servicios.etiquetas.conectada()) await servicios.etiquetas.conectar();
-        for (const x of textos) await imprimirEtiqueta(x);
-        avisar(`${textos.length} etiquetas enviadas.`, "exito");
-      } catch (e) {
-        avisar(`No se imprimió: ${mensajeDe(e)}`, "error");
-      }
-    }
-
-    function nuevaVenta(mismo: boolean) {
-      const nuevo = formularioVentaCon(mismo ? ultimo : null);
-      contenedor.replaceWith(nuevo);
-    }
-
-    // estado inicial
-    pintarEnVenta();
-    pintarChipsMl();
-    pintarFrasco();
-    pintarCliente();
-    if (ultimoInicial) {
-      const o = opciones().find((x) => x.dato.presentacionId === ultimoInicial!.presentacionId);
-      if (o) buscaPerfume.elegir(o);
-    }
-    refrescar();
-    return contenedor;
-  }
-
-  let ultimoInicial: PresentacionElegible | null = null;
-  function formularioVentaCon(p: PresentacionElegible | null): HTMLElement {
-    ultimoInicial = p;
-    const f = formularioVenta();
-    ultimoInicial = null;
-    return f;
   }
 
   // ================================================================ frascos abiertos

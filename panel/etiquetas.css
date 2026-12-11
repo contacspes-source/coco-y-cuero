@@ -1,0 +1,113 @@
+/* ===========================================================
+   Decants → Etiquetas (buscar, lista e imprimir) y ajustes para
+   que Decants ocupe menos alto en iPad y teléfono.
+   Usa las piezas de la venta rápida (decants-rapida.css).
+   =========================================================== */
+
+/* ---------------------------------------------------------- buscar */
+.etq > .rapida-perfumes { min-width: 0; }
+.etq-barra { margin-bottom: 8px; }
+.etq-buscar { flex: 1; min-height: 46px; padding: 0 16px; border: 1px solid var(--linea-fuerte); border-radius: 999px; background: var(--papel); font-size: 16px; }
+.etq-filtros { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.etq-filtros .chip-forma { min-height: 36px; padding: 6px 14px; font-size: 14px; }
+.etq-filtros.tenue .chip-forma { opacity: 0.55; }
+.etq-todos { margin-left: auto; }
+
+.etq-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.etq-tarjeta {
+  position: relative; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--papel); box-shadow: var(--sombra);
+}
+.etq-tarjeta.en-lista { border-color: var(--cuero); box-shadow: 0 0 0 1px var(--cuero), var(--sombra); }
+.etq-cabeza { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.etq-foto { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; flex: none; font-size: 0; }
+.etq-abierto { color: var(--sano); }
+.etq-tams { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 6px; margin-top: auto; }
+.etq-tam { min-height: 46px; }
+.etq-tam.elegida { background: var(--arena); }
+
+/* ---------------------------------------------------------- lista */
+.etq-renglones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.etq-renglones li.rapida-ticket-vacio { color: var(--tinta-tenue); font-size: 13.5px; padding: 6px 0; }
+.etq-renglon { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.etq-renglon-nombre {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+  padding: 0; border: 0; background: none; font: inherit; font-size: 14.5px; color: inherit; cursor: pointer;
+}
+.etq-renglon-nombre strong { font-weight: 500; }
+.etq-ver-lista { display: none; }
+.etq-lapiz { color: var(--tinta-tenue); font-size: 12px; }
+.etq-cantidad { display: flex; align-items: center; gap: 6px; }
+.etq-n { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.etq-renglones .etiqueta-nombre-editor { margin-top: 6px; }
+.etq-previa { display: flex; justify-content: center; }
+.etq-previa canvas { max-width: 100%; height: auto; max-height: 110px; }
+.etq-total { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--linea); }
+.etq-cuenta { font-family: var(--display); font-size: 22px; font-weight: 500; white-space: nowrap; }
+.etq-imprimir { min-height: 52px; flex: 1; max-width: 240px; font-size: 15px; }
+.etq-ayuda { margin: 0; font-size: 12.5px; }
+
+.etq-opciones { border-top: 1px solid var(--linea); padding-top: 8px; }
+.etq-opciones > summary { cursor: pointer; font-size: 14px; color: var(--cuero); font-weight: 500; padding: 4px 0; }
+.etq-opciones[open] > summary { margin-bottom: 8px; }
+.etq-opciones .etiqueta-campos { gap: 6px; }
+.etq-opciones .chip-forma { min-height: 34px; padding: 5px 12px; font-size: 13.5px; }
+.etq-fecha { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13.5px; color: var(--tinta-suave); }
+.etq-fecha input { width: auto; min-height: 36px; padding: 0 10px; border: 1px solid var(--linea-fuerte); border-radius: 999px; background: var(--papel); }
+.etq-opciones .campo-ayuda { margin: 8px 0 0; font-size: 12.5px; }
+
+.etq-logos { margin-top: 12px; }
+.etq-logos .venta-etiqueta { margin: 0 0 4px; }
+.etq-logos-lista { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.etq-logos-lista li { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; gap: 8px; align-items: center; font-size: 14px; }
+.etq-logo-marca { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etq-logo-img { width: 96px; height: 32px; object-fit: contain; background: #fff; border: 1px solid var(--linea); border-radius: 6px; }
+.etq-logo-sin { width: 96px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px dashed var(--linea-fuerte); border-radius: 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: var(--tinta-tenue); overflow: hidden; }
+.etq-logo-acciones { display: flex; gap: 8px; align-items: center; }
+
+/* Venta rápida → "Fiado con anticipo · nota" */
+.rapida-mas > summary { cursor: pointer; font-size: 13.5px; color: var(--tinta-suave); text-align: center; padding: 2px 0; }
+.rapida-mas[open] { display: flex; flex-direction: column; gap: 8px; }
+.rapida-mas[open] > summary { margin-bottom: 2px; }
+.rapida-anticipo label { font-size: 13px; color: var(--tinta-suave); }
+.rapida-anticipo-fila { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 8px; }
+.rapida-anticipo-fila select, .rapida-mas textarea { width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--linea-fuerte); border-radius: 8px; background: var(--papel); font: inherit; font-size: 15px; }
+
+/* ---------------------------------------------------------- Decants más compacto */
+.vista-decants > .vista-cabecera { margin-bottom: 12px; }
+@media (max-width: 1180px) {
+  .vista-decants > .vista-cabecera .vista-sub { display: none; }
+  .vista-decants > .vista-cabecera h1 { font-size: 30px; }
+  .pestanas-decants { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; margin-bottom: 12px; }
+  .pestanas-decants::-webkit-scrollbar { display: none; }
+  .pestanas-decants .pestana { flex: none; min-height: 38px; padding: 7px 16px; font-size: 14.5px; }
+}
+
+/* iPad vertical y teléfono: la lista queda pegada abajo, como en la venta rápida */
+@media (max-width: 900px) {
+  .etq-lado .etq-previa, .etq-lado .etq-ayuda { display: none; }
+  .etq-lado.vacio > :not(.etq-total) { display: none; }
+  .etq-lado.vacio .etq-total { border-top: 0; padding-top: 0; }
+  .etq-lado.vacio { padding: 10px 14px; }
+  .etq-lado > .etq-renglones { flex-shrink: 1; min-height: 40px; max-height: 24vh; }
+  .etq-lado .etq-opciones[open] { max-height: 40vh; overflow: auto; }
+}
+@media (max-width: 680px) {
+  .vista-decants > .vista-cabecera { display: none; }
+  .etq-rejilla { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .etq-tarjeta { padding: 8px; gap: 6px; }
+  .etq-foto { width: 36px; height: 36px; }
+  .etq-tam { min-height: 42px; }
+  .etq-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
+  .etq-filtros::-webkit-scrollbar { display: none; }
+  .etq-filtros > * { flex: none; }
+  .etq-todos { margin-left: 0; }
+  .etq-lado > .etq-renglones { max-height: 120px; }
+  .etq-cuenta { font-size: 18px; }
+  .etq-imprimir { min-height: 46px; }
+  .etq-lado .rapida-ticket-cabeza { display: flex; }
+  .etq-lado .rapida-ticket-cabeza h2 { display: none; }
+  .etq-ver-lista { display: inline; margin-right: auto; }
+  .etq-lado:not(.abierta) > .etq-renglones, .etq-lado:not(.abierta) > .etq-opciones { display: none; }
+  .etq-lado:not(.abierta) .etq-total { border-top: 0; padding-top: 0; }
+}

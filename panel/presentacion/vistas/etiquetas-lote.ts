@@ -1,14 +1,18 @@
 /**
- * Decants → Etiquetas: imprimir etiquetas por adelantado, varias a la vez.
+ * Decants → Etiquetas: buscar las que necesitas e imprimirlas juntas.
  *
- * La impresora está en otro negocio, así que las etiquetas se dejan
- * impresas antes. Aquí eliges qué lleva la etiqueta (marca, ml, fecha,
- * precio…), te sugiere lo que tienes (frascos abiertos y existencia),
- * armas la lista con cuántas de cada una y se imprimen todas juntas.
+ * Una sola pantalla, sin bajar:
+ *   - Arriba buscas (marca o nombre). Sin escribir nada salen tus frascos
+ *     abiertos; con los chips ves lo que tienes en existencia o todo.
+ *   - En cada perfume tocas "5 ml" o "10 ml": se suma 1 a la lista.
+ *     Tocar otra vez suma otra.
+ *   - A la derecha (en el teléfono, abajo) está la lista con − / + y el
+ *     botón Imprimir. La lista se recuerda en este aparato.
+ *   - "Qué lleva la etiqueta" está plegado: campos, fecha y los logos de
+ *     marca (opcional; los subes una vez por marca).
  */
 import type { Perfume } from "../../../compartido/tipos";
-import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
-import { diaMexico, precioDecant, tamanosActivos } from "../../negocio/decants";
+import { diaMexico, frascoAbierto, precioDecant, tamanosActivos } from "../../negocio/decants";
 import { mensajeDe } from "../../negocio/errores";
 import {
   MAX_LOTE,
@@ -16,21 +20,36 @@ import {
   MAX_NOMBRE_ETIQUETA,
   agregarAlLote,
   armarEtiqueta,
+  coincide,
   etiquetasDelLote,
-  sugerenciasDeEtiquetas,
   tamanoEtiqueta,
   totalLote,
   type CamposEtiqueta,
   type DatosDeEtiqueta,
   type RenglonLote,
 } from "../../negocio/etiquetas";
-import { crearBuscador } from "../buscador";
-import { dibujarEtiqueta, guardarNombreDeEtiqueta, guardarPreferencias, imprimirEtiqueta, imprimirLote, logoListo, nombreDeEtiqueta, preferencias } from "../etiqueta";
+import {
+  cargarLogosDeMarca,
+  dibujarEtiqueta,
+  guardarLogoDeMarca,
+  guardarNombreDeEtiqueta,
+  guardarPreferencias,
+  imagenesListas,
+  imprimirEtiqueta,
+  imprimirLote,
+  logoDeMarca,
+  nombreDeEtiqueta,
+  preferencias,
+  prepararLogoDeMarca,
+  quitarLogoDeMarca,
+} from "../etiqueta";
 import { estado, servicios } from "../estado";
-import { avisar, conBotonOcupado, h, vaciar } from "../ui";
+import { avisar, confirmar, conBotonOcupado, h, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
+import "../../etiquetas.css";
 
 const CLAVE_LOTE = "cyc-etiquetas-lote";
+const MAX_TARJETAS = 60;
 
 function leerLote(): RenglonLote[] {
   try {
@@ -50,10 +69,10 @@ function guardarLote(lote: RenglonLote[]) {
 }
 
 /** Busca el perfume y su presentación en el catálogo cargado. */
-function buscar(presentacionId: number): { p: Perfume; precio: number; ml: number } | null {
+function buscar(presentacionId: number): { p: Perfume; precio: number; ml: number; existencia: number | null } | null {
   for (const p of estado.perfumes) {
     const pr = p.presentaciones.find((x) => x.id === presentacionId);
-    if (pr) return { p, precio: pr.precioVenta, ml: pr.ml };
+    if (pr) return { p, precio: pr.precioVenta, ml: pr.ml, existencia: pr.existencia ?? null };
   }
   return null;
 }
@@ -63,7 +82,7 @@ function datosDe(r: { presentacionId: number; ml: number }): DatosDeEtiqueta | n
   const x = buscar(r.presentacionId);
   if (!x) return null;
   const { precio } = precioDecant(estado.decants, { perfumeId: x.p.id, precio: x.precio, ml: x.ml }, r.ml);
-  return { nombre: nombreDeEtiqueta(x.p.id, x.p.nombre), marca: x.p.marca, tipo: x.p.tipo, ml: r.ml, precio };
+  return { nombre: nombreDeEtiqueta(x.p.id, x.p.nombre), marca: x.p.marca, tipo: x.p.tipo, ml: r.ml, precio, logoMarca: logoDeMarca(x.p.marca) };
 }
 
 /** Desde otra pestaña (p. ej. Mi colección): agrega a la lista para imprimir. */
@@ -76,6 +95,18 @@ export function agregarALaLista(r: RenglonLote): boolean {
 
 const EJEMPLO: DatosDeEtiqueta = { nombre: "Khamrah", marca: "Lattafa", tipo: "EDP", ml: 5, precio: 95 };
 
+type Filtro = "abiertos" | "existencia" | "todos";
+
+interface Opcion {
+  presentacionId: number;
+  p: Perfume;
+  ml: number;
+  /** "Frasco abierto · quedan 62 ml", "3 en existencia" */
+  motivo: string;
+  abierto: boolean;
+  existencia: number;
+}
+
 export function seccionEtiquetasLote(): HTMLElement {
   // renglones de perfumes que ya no están en el catálogo se quitan solos
   let lote = leerLote().filter((r) => buscar(r.presentacionId));
@@ -87,53 +118,251 @@ export function seccionEtiquetasLote(): HTMLElement {
     return t.length ? t : [5, 10];
   };
 
-  // ------------------------------------------------ 1. qué lleva
-  const chipsCampos = h("div", { clase: "chips-forma etiqueta-campos", role: "group", "aria-label": "Qué lleva la etiqueta" });
-  const campoFecha = h("div", { clase: "campo etiqueta-fecha" }, h("label", null, "Fecha que se imprime"), fecha, h("p", { clase: "campo-ayuda" }, "Si las imprimes antes, pon el día en que las vas a usar."));
-  const previa = h("div", { clase: "etiqueta-previa etiqueta-previa-tienda" });
+  // ================================================== buscar
+  const opciones = (): Opcion[] => {
+    const r: Opcion[] = [];
+    for (const p of estado.perfumes) {
+      for (const pr of p.presentaciones) {
+        const f = frascoAbierto(estado.decants, pr.id);
+        const existencia = pr.existencia ?? 0;
+        r.push({
+          presentacionId: pr.id,
+          p,
+          ml: pr.ml,
+          abierto: !!f,
+          existencia,
+          motivo: f ? (f.sinMedir ? "Frasco abierto" : `Frasco abierto · quedan ${Math.round(f.mlRestante)} ml`) : existencia > 0 ? `${existencia} en existencia · ${pr.ml} ml` : `${pr.ml} ml`,
+        });
+      }
+    }
+    // abiertos primero, luego con existencia, luego lo demás; por nombre
+    const peso = (o: Opcion) => (o.abierto ? 0 : o.existencia > 0 ? 1 : 2);
+    return r.sort((a, b) => peso(a) - peso(b) || `${a.p.marca} ${a.p.nombre}`.localeCompare(`${b.p.marca} ${b.p.nombre}`, "es"));
+  };
+  const cuantosAbiertos = () => estado.decants.frascos.length;
+  let filtro: Filtro = cuantosAbiertos() ? "abiertos" : "existencia";
 
-  function pintarCampos() {
+  const caja = h("input", {
+    type: "search",
+    clase: "etq-buscar",
+    placeholder: "Buscar perfume: khamrah, lattafa, 9pm…",
+    autocomplete: "off",
+    autocapitalize: "off",
+    spellcheck: false,
+    "aria-label": "Buscar perfume",
+  });
+  const chips = h("div", { clase: "etq-filtros", role: "tablist", "aria-label": "Qué perfumes ver" });
+  const rejilla = h("div", { clase: "etq-rejilla" });
+  caja.addEventListener("input", pintarRejilla);
+
+  function pintarChips() {
+    const nombres: [Filtro, string][] = [
+      ["abiertos", `Frascos abiertos (${cuantosAbiertos()})`],
+      ["existencia", "Con existencia"],
+      ["todos", "Todos"],
+    ];
+    const abiertos = opciones().filter((o) => o.abierto);
     vaciar(
-      chipsCampos,
-      h("span", { clase: "chip-forma elegida chip-fijo", title: "El nombre siempre va" }, "Nombre del perfume"),
-      ...NOMBRES_CAMPOS.map((c) =>
+      chips,
+      ...nombres.map(([f, t]) =>
         h(
           "button",
           {
             type: "button",
-            clase: `chip-forma${campos[c.clave] ? " elegida" : ""}`,
-            "aria-pressed": String(campos[c.clave]),
-            al: {
-              click: () => {
-                campos = { ...campos, [c.clave]: !campos[c.clave] };
-                guardarPreferencias({ campos });
-                pintarCampos();
-                pintarPrevia();
-              },
-            },
+            role: "tab",
+            "aria-selected": String(filtro === f),
+            clase: `chip-forma${filtro === f ? " elegida" : ""}`,
+            al: { click: () => { filtro = f; caja.value = ""; pintarChips(); pintarRejilla(); } },
           },
-          c.nombre,
+          t,
         ),
       ),
+      ...(abiertos.length > 1
+        ? [h(
+            "button",
+            {
+              type: "button",
+              clase: "boton boton-fantasma boton-chico etq-todos",
+              title: "Una etiqueta de cada tamaño de cada frasco abierto",
+              al: {
+                click: () => {
+                  let nuevo = lote;
+                  for (const o of abiertos) for (const ml of tamanos()) nuevo = agregarAlLote(nuevo, { presentacionId: o.presentacionId, ml, cantidad: 1 });
+                  cambiarLote(nuevo);
+                  avisar(`Agregadas ${abiertos.length * tamanos().length} etiquetas de los frascos abiertos.`, "exito");
+                },
+              },
+            },
+            "＋ 1 de cada abierto",
+          )]
+        : []),
     );
-    campoFecha.hidden = !campos.fecha;
   }
 
-  function pintarPrevia() {
-    const primero = lote.map(datosDe).find(Boolean) ?? EJEMPLO;
-    const texto = armarEtiqueta(primero, campos, fecha.value || hoy);
-    const dibujar = () => previa.replaceChildren(dibujarEtiqueta(texto, tamanoEtiqueta(preferencias().tamano), 3));
-    dibujar();
-    if (texto.logo) void logoListo().then(dibujar);
+  function pintarRejilla() {
+    const texto = caja.value.trim();
+    const todas = opciones();
+    const lista = texto
+      ? todas.filter((o) => coincide(texto, o.p.marca, o.p.nombre, nombreDeEtiqueta(o.p.id, o.p.nombre)))
+      : todas.filter((o) => (filtro === "abiertos" ? o.abierto : filtro === "existencia" ? o.abierto || o.existencia > 0 : true));
+    chips.classList.toggle("tenue", !!texto);
+    const visibles = lista.slice(0, MAX_TARJETAS);
+    const tarjetas = visibles.map((o) => {
+      const enLista = lote.filter((r) => r.presentacionId === o.presentacionId).reduce((s, r) => s + r.cantidad, 0);
+      return h(
+        "article",
+        { clase: `etq-tarjeta${enLista ? " en-lista" : ""}` },
+        enLista ? h("span", { clase: "rapida-cuenta", "aria-label": `${enLista} en la lista` }, `×${enLista}`) : null,
+        h(
+          "div",
+          { clase: "etq-cabeza" },
+          miniatura(o.p.imagenUrl, "", "etq-foto"),
+          h(
+            "div",
+            { clase: "rapida-nombre" },
+            h("span", { clase: "rapida-marca" }, o.p.marca),
+            h("strong", null, nombreDeEtiqueta(o.p.id, o.p.nombre)),
+            h("span", { clase: `ac-detalle${o.abierto ? " etq-abierto" : ""}` }, o.motivo),
+          ),
+        ),
+        h(
+          "div",
+          { clase: "etq-tams" },
+          ...tamanos().map((ml) => {
+            const ya = lote.find((r) => r.presentacionId === o.presentacionId && r.ml === ml)?.cantidad ?? 0;
+            return h(
+              "button",
+              {
+                type: "button",
+                clase: `rapida-tam etq-tam${ya ? " elegida" : ""}`,
+                "aria-label": `Agregar etiqueta de ${o.p.nombre} ${ml} ml`,
+                al: { click: () => agregar({ presentacionId: o.presentacionId, ml, cantidad: 1 }) },
+              },
+              h("span", { clase: "rapida-tam-ml" }, `${ml} ml`),
+              ya ? h("span", { clase: "rapida-tam-precio" }, `${ya} en lista`) : null,
+            );
+          }),
+        ),
+      );
+    });
+    const vacio = texto
+      ? `Nada con «${texto}». Revisa cómo se escribe o búscalo por la marca.`
+      : filtro === "abiertos"
+        ? "No hay frascos abiertos. Busca arriba o toca «Con existencia»."
+        : "Nada por aquí. Busca arriba el perfume.";
+    vaciar(
+      rejilla,
+      ...(tarjetas.length ? tarjetas : [h("p", { clase: "campo-ayuda rapida-vacio" }, vacio)]),
+      ...(lista.length > MAX_TARJETAS ? [h("p", { clase: "campo-ayuda rapida-vacio" }, `Y ${lista.length - MAX_TARJETAS} más: escribe para encontrar el tuyo.`)] : []),
+    );
   }
 
-  /** Cambiar el nombre que sale impreso de ese perfume (se recuerda en este aparato). */
+  // ================================================== la lista
+  const listaUl = h("ul", { clase: "etq-renglones" });
+  const cuenta = h("strong", { clase: "etq-cuenta" });
+  const imprimir = h("button", { type: "button", clase: "boton boton-primario etq-imprimir" });
+  const vaciarLista = h(
+    "button",
+    {
+      type: "button",
+      clase: "enlace",
+      al: {
+        click: async () => {
+          if (totalLote(lote) > 3 && !(await confirmar({ titulo: "¿Vaciar la lista?", texto: `Se quitan las ${totalLote(lote)} etiquetas.`, aceptar: "Vaciar" }))) return;
+          cambiarLote([]);
+        },
+      },
+    },
+    "Vaciar",
+  );
+  const ayudaImprimir = h("p", { clase: "campo-ayuda etq-ayuda" });
+  // en el teléfono la lista va plegada (solo total e Imprimir) para que se vean los perfumes
+  const verLista = h("button", { type: "button", clase: "enlace etq-ver-lista", "aria-expanded": "false" });
+  verLista.addEventListener("click", () => {
+    const abierta = lado.classList.toggle("abierta");
+    verLista.setAttribute("aria-expanded", String(abierta));
+    pintarLista();
+  });
+  const previa = h("div", { clase: "etiqueta-previa etiqueta-previa-tienda etq-previa" });
+  let editando: number | null = null;
+
+  function agregar(r: RenglonLote) {
+    if (totalLote(lote) >= MAX_LOTE) return avisar(`Máximo ${MAX_LOTE} etiquetas por impresión.`, "error");
+    cambiarLote(agregarAlLote(lote, r));
+  }
+
+  function cambiarLote(nuevo: RenglonLote[]) {
+    lote = nuevo.filter((r) => r.cantidad > 0);
+    guardarLote(lote);
+    pintarLista();
+    pintarRejilla();
+    pintarPrevia();
+    pintarLogos();
+  }
+
+  function pintarLista() {
+    const total = totalLote(lote);
+    cuenta.textContent = total === 1 ? "1 etiqueta" : `${total} etiquetas`;
+    imprimir.textContent = total === 0 ? "Imprimir" : total === 1 ? "Imprimir 1 etiqueta" : `Imprimir ${total} etiquetas`;
+    imprimir.disabled = total === 0;
+    vaciarLista.hidden = total === 0;
+    verLista.textContent = lado.classList.contains("abierta") ? "Ocultar lista ▾" : `Ver lista (${lote.length}) ▴`;
+    lado.classList.toggle("vacio", total === 0);
+    const t = tamanoEtiqueta(preferencias().tamano);
+    ayudaImprimir.textContent = t.tienda
+      ? "Se abre la ventana de imprimir: elige la impresora de etiquetas y papel 2×1."
+      : servicios.etiquetas.disponible()
+        ? `Se mandan por Bluetooth (${t.nombre}). Para la de la tienda elige "51 × 25 mm" en Ajustes.`
+        : 'Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Ajustes.';
+    vaciar(
+      listaUl,
+      ...(lote.length
+        ? lote.map((r, i) => {
+            const d = datosDe(r);
+            const poner = (n: number) => {
+              const resto = totalLote(lote) - r.cantidad;
+              cambiarLote(lote.map((x, j) => (j === i ? { ...x, cantidad: Math.max(0, Math.min(Math.floor(n) || 0, MAX_LOTE - resto)) } : x)));
+            };
+            const nombre = h(
+              "button",
+              {
+                type: "button",
+                clase: "etq-renglon-nombre",
+                title: "Cambiar el nombre que sale en la etiqueta",
+                al: { click: () => { editando = editando === r.presentacionId ? null : r.presentacionId; pintarLista(); } },
+              },
+              h("strong", null, d?.nombre ?? "Perfume"),
+              ` ${r.ml} ml`,
+              h("span", { clase: "etq-lapiz", "aria-hidden": "true" }, " ✎"),
+            );
+            return h(
+              "li",
+              null,
+              h(
+                "div",
+                { clase: "etq-renglon" },
+                nombre,
+                h(
+                  "div",
+                  { clase: "etq-cantidad" },
+                  h("button", { type: "button", clase: "rapida-quitar", "aria-label": "Una menos", al: { click: () => poner(r.cantidad - 1) } }, "−"),
+                  h("span", { clase: "etq-n", "aria-live": "polite" }, String(r.cantidad)),
+                  h("button", { type: "button", clase: "rapida-quitar", "aria-label": "Una más", al: { click: () => poner(r.cantidad + 1) } }, "+"),
+                ),
+              ),
+              d && editando === r.presentacionId ? editorNombre(r.presentacionId, () => { editando = null; pintarLista(); pintarRejilla(); pintarPrevia(); }) : null,
+            );
+          })
+        : [h("li", { clase: "rapida-ticket-vacio" }, "Toca 5 ml o 10 ml en un perfume para agregar su etiqueta.")]),
+    );
+  }
+
+  /** Cambiar el nombre que sale impreso de ese perfume. */
   function editorNombre(presentacionId: number, alTerminar: () => void): HTMLElement {
     const x = buscar(presentacionId)!;
     const actual = nombreDeEtiqueta(x.p.id, x.p.nombre);
     const entrada = h("input", { type: "text", value: actual, maxlength: MAX_NOMBRE_ETIQUETA, "aria-label": "Nombre en la etiqueta", clase: "etiqueta-nombre-entrada" });
-    const guardar = () =>
-      void guardarNombreDeEtiqueta(x.p.id, x.p.nombre, entrada.value).then(alTerminar, (e) => avisar(mensajeDe(e), "error"));
+    const guardar = () => void guardarNombreDeEtiqueta(x.p.id, x.p.nombre, entrada.value).then(alTerminar, (e) => avisar(mensajeDe(e), "error"));
     entrada.addEventListener("keydown", (e) => {
       if (e.key === "Enter") guardar();
       if (e.key === "Escape") alTerminar();
@@ -144,175 +373,18 @@ export function seccionEtiquetasLote(): HTMLElement {
       { clase: "etiqueta-nombre-editor" },
       entrada,
       h("button", { type: "button", clase: "boton boton-primario boton-chico", al: { click: guardar } }, "Guardar"),
-      h(
-        "button",
-        {
-          type: "button",
-          clase: "boton boton-fantasma boton-chico",
-          title: `Volver a "${x.p.nombre}"`,
-          al: { click: () => { entrada.value = ""; guardar(); } },
-        },
-        "Como en el catálogo",
-      ),
-      h("p", { clase: "campo-ayuda" }, `En el catálogo: ${x.p.nombre}. Vacío = el del catálogo. También sale así al vender${estado.decants.conColeccion ? " y en tus otros aparatos" : ""}.`),
+      h("button", { type: "button", clase: "boton boton-fantasma boton-chico", title: `Volver a "${x.p.nombre}"`, al: { click: () => { entrada.value = ""; guardar(); } } }, "Como en el catálogo"),
     );
   }
-  let editando: number | null = null;
+
+  function pintarPrevia() {
+    const primero = lote.map(datosDe).find(Boolean) ?? EJEMPLO;
+    const texto = armarEtiqueta(primero, campos, fecha.value || hoy);
+    const dibujar = () => previa.replaceChildren(dibujarEtiqueta(texto, tamanoEtiqueta(preferencias().tamano), 3));
+    dibujar();
+    if (texto.logo || texto.logoMarca) void imagenesListas([texto]).then(dibujar);
+  }
   fecha.addEventListener("change", pintarPrevia);
-
-  // ------------------------------------------------ 2. sugeridos
-  const cajaSugeridos = h("div", { clase: "etiqueta-sugeridos" });
-
-  const botonesMl = (presentacionId: number) =>
-    h(
-      "div",
-      { clase: "etiqueta-mas" },
-      tamanos().map((ml) =>
-        h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => agregar({ presentacionId, ml, cantidad: 1 }) } }, `+ ${ml} ml`),
-      ),
-    );
-
-  function pintarSugeridos() {
-    const s = sugerenciasDeEtiquetas(estado.perfumes, estado.decants.frascos);
-    const abiertos = s.filter((x) => x.abierto);
-    const todos = h(
-      "button",
-      {
-        type: "button",
-        clase: "boton boton-primario boton-chico",
-        al: {
-          click: () => {
-            let nuevo = lote;
-            for (const x of abiertos) for (const ml of tamanos()) nuevo = agregarAlLote(nuevo, { presentacionId: x.presentacionId, ml, cantidad: 1 });
-            cambiarLote(nuevo);
-          },
-        },
-      },
-      `Agregar 1 de cada tamaño de los ${abiertos.length} frascos abiertos`,
-    );
-    vaciar(
-      cajaSugeridos,
-      s.length
-        ? h(
-            "ul",
-            { clase: "decant-lista" },
-            s.map((x) =>
-              h(
-                "li",
-                { clase: "etiqueta-renglon" },
-                h("div", { clase: "decant-frasco-info" }, h("strong", null, `${x.marca} ${x.nombre}`), h("span", { clase: "ac-detalle" }, x.motivo)),
-                botonesMl(x.presentacionId),
-              ),
-            ),
-          )
-        : h("p", { clase: "campo-ayuda" }, "No hay frascos abiertos ni perfumes con existencia. Busca abajo el que quieras."),
-      ...(abiertos.length > 1 ? [todos] : []),
-    );
-  }
-
-  // ------------------------------------------------ 3. otro perfume
-  const elegidoCaja = h("div");
-  const buscador = crearBuscador<PresentacionElegible>({
-    placeholder: "Otro perfume: khamrah, asad, 9pm…",
-    fuente: () => opcionesDePerfume(estado.perfumes),
-    foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
-    sinResultados: "No está en el catálogo.",
-    alElegir: (o) => {
-      if (!o) {
-        vaciar(elegidoCaja);
-        return;
-      }
-      vaciar(
-        elegidoCaja,
-        h(
-          "div",
-          { clase: "etiqueta-renglon etiqueta-elegido" },
-          h("div", { clase: "decant-frasco-info" }, h("strong", null, o.titulo), h("span", { clase: "ac-detalle" }, o.detalle)),
-          botonesMl(o.dato.presentacionId),
-        ),
-      );
-    },
-  });
-
-  // ------------------------------------------------ 4. la lista
-  const cajaLote = h("div", { clase: "etiqueta-lote" });
-  const titulo = h("h2");
-  const imprimir = h("button", { type: "button", clase: "boton boton-primario chip-grande" });
-  const vaciarLista = h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => cambiarLote([]) } }, "Vaciar lista");
-  const ayudaImprimir = h("p", { clase: "campo-ayuda" });
-
-  function agregar(r: RenglonLote) {
-    if (totalLote(lote) >= MAX_LOTE) return avisar(`Máximo ${MAX_LOTE} etiquetas por impresión.`, "error");
-    cambiarLote(agregarAlLote(lote, r));
-    const d = datosDe(r);
-    if (d) avisar(`Agregada: ${d.nombre} ${r.ml} ml`, "exito");
-  }
-
-  function cambiarLote(nuevo: RenglonLote[]) {
-    lote = nuevo.filter((r) => r.cantidad > 0);
-    guardarLote(lote);
-    pintarLote();
-    pintarPrevia();
-  }
-
-  function pintarLote() {
-    const total = totalLote(lote);
-    titulo.textContent = `Para imprimir (${total})`;
-    imprimir.textContent = total === 1 ? "Imprimir 1 etiqueta" : `Imprimir ${total} etiquetas`;
-    imprimir.disabled = total === 0;
-    vaciarLista.hidden = total === 0;
-    const t = tamanoEtiqueta(preferencias().tamano);
-    ayudaImprimir.textContent = t.tienda
-      ? "Se abre la ventana de imprimir con una página por etiqueta: elige la impresora de etiquetas y papel 2×1."
-      : servicios.etiquetas.disponible()
-        ? `Se mandan por Bluetooth a la impresora de ${t.nombre}. Para la de la tienda, elige "51 × 25 mm" en Ajustes.`
-        : 'Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Ajustes.';
-    vaciar(
-      cajaLote,
-      lote.length
-        ? h(
-            "ul",
-            { clase: "decant-lista" },
-            lote.map((r, i) => {
-              const d = datosDe(r);
-              const cantidad = h("input", { type: "number", min: 0, max: MAX_LOTE, step: 1, inputmode: "numeric", value: String(r.cantidad), clase: "etiqueta-copias", "aria-label": "Cuántas" });
-              const poner = (n: number) => {
-                const resto = totalLote(lote) - r.cantidad;
-                cambiarLote(lote.map((x, j) => (j === i ? { ...x, cantidad: Math.max(0, Math.min(Math.floor(n) || 0, MAX_LOTE - resto)) } : x)));
-              };
-              cantidad.addEventListener("change", () => poner(Number(cantidad.value)));
-              const terminar = () => { editando = null; pintarLote(); pintarPrevia(); };
-              return h(
-                "li",
-                { clase: "etiqueta-renglon" },
-                h(
-                  "div",
-                  { clase: "decant-frasco-info" },
-                  h("strong", null, d ? `${d.marca} ${d.nombre}` : "Perfume"),
-                  h("span", { clase: "ac-detalle" }, d ? armarEtiqueta(d, { ...campos, ml: true }, fecha.value || hoy).detalle : ""),
-                  d && editando !== r.presentacionId
-                    ? h(
-                        "button",
-                        { type: "button", clase: "enlace-boton", al: { click: () => { editando = r.presentacionId; pintarLote(); } } },
-                        "✎ Cambiar nombre en la etiqueta",
-                      )
-                    : null,
-                  d && editando === r.presentacionId ? editorNombre(r.presentacionId, terminar) : null,
-                ),
-                h(
-                  "div",
-                  { clase: "etiqueta-cantidad" },
-                  h("button", { type: "button", clase: "boton boton-fantasma boton-chico", "aria-label": "Una menos", al: { click: () => poner(r.cantidad - 1) } }, "−"),
-                  cantidad,
-                  h("button", { type: "button", clase: "boton boton-fantasma boton-chico", "aria-label": "Una más", al: { click: () => poner(r.cantidad + 1) } }, "+"),
-                  h("button", { type: "button", clase: "boton boton-fantasma boton-chico", "aria-label": "Quitar", al: { click: () => poner(0) } }, "Quitar"),
-                ),
-              );
-            }),
-          )
-        : h("p", { clase: "campo-ayuda" }, "Vacía. Toca + 5 ml o + 10 ml en los sugeridos o busca un perfume."),
-    );
-  }
 
   imprimir.addEventListener("click", () =>
     void conBotonOcupado(imprimir, "Preparando…", async () => {
@@ -336,33 +408,145 @@ export function seccionEtiquetasLote(): HTMLElement {
     }),
   );
 
+  // ================================================== qué lleva (plegado)
+  const chipsCampos = h("div", { clase: "chips-forma etiqueta-campos", role: "group", "aria-label": "Qué lleva la etiqueta" });
+  const campoFecha = h("label", { clase: "etq-fecha" }, "Fecha que se imprime ", fecha);
+  const cajaLogos = h("div", { clase: "etq-logos" });
+
+  function pintarCampos() {
+    vaciar(
+      chipsCampos,
+      h("span", { clase: "chip-forma elegida chip-fijo", title: "El nombre siempre va" }, "Nombre"),
+      ...NOMBRES_CAMPOS.map((c) =>
+        h(
+          "button",
+          {
+            type: "button",
+            clase: `chip-forma${campos[c.clave] ? " elegida" : ""}`,
+            "aria-pressed": String(campos[c.clave]),
+            al: {
+              click: () => {
+                campos = { ...campos, [c.clave]: !campos[c.clave] };
+                guardarPreferencias({ campos });
+                pintarCampos();
+                pintarPrevia();
+                pintarLogos();
+              },
+            },
+          },
+          c.nombre,
+        ),
+      ),
+    );
+    campoFecha.hidden = !campos.fecha;
+  }
+
+  /** Logos de las marcas de tu lista: subirlos una vez, cambiarlos o quitarlos. */
+  function pintarLogos() {
+    cajaLogos.hidden = !campos.logoMarca;
+    if (!campos.logoMarca) return vaciar(cajaLogos);
+    const marcas = [...new Set(lote.map((r) => buscar(r.presentacionId)?.p.marca).filter((m): m is string => !!m?.trim()))].sort((a, b) => a.localeCompare(b, "es"));
+    vaciar(
+      cajaLogos,
+      h("p", { clase: "venta-etiqueta" }, "Logos de marca"),
+      h(
+        "p",
+        { clase: "campo-ayuda" },
+        "Sube el logo una vez por marca (PNG o JPG, de preferencia en negro sobre fondo blanco o transparente). Se pasa solo a blanco y negro. Si una marca no tiene logo, sale su nombre en mayúsculas.",
+      ),
+      marcas.length
+        ? h(
+            "ul",
+            { clase: "etq-logos-lista" },
+            marcas.map((m) => {
+              const url = logoDeMarca(m);
+              const archivo = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true });
+              const subir = h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => archivo.click() } }, url ? "Cambiar" : "Subir logo");
+              archivo.addEventListener("change", () => {
+                const f = archivo.files?.[0];
+                if (!f) return;
+                void conBotonOcupado(subir, "Subiendo…", async () => {
+                  try {
+                    const { png } = await prepararLogoDeMarca(f);
+                    await guardarLogoDeMarca(m, png);
+                    avisar(`Logo de ${m} guardado.`, "exito");
+                    pintarLogos();
+                    pintarPrevia();
+                  } catch (e) {
+                    avisar(mensajeDe(e), "error");
+                  }
+                });
+              });
+              const quitar = url
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      clase: "enlace",
+                      al: {
+                        click: async () => {
+                          if (!(await confirmar({ titulo: `¿Quitar el logo de ${m}?`, texto: "La etiqueta llevará el nombre de la marca en letras.", aceptar: "Quitar" }))) return;
+                          try {
+                            await quitarLogoDeMarca(m);
+                            pintarLogos();
+                            pintarPrevia();
+                          } catch (e) {
+                            avisar(mensajeDe(e), "error");
+                          }
+                        },
+                      },
+                    },
+                    "Quitar",
+                  )
+                : null;
+              return h(
+                "li",
+                null,
+                h("span", { clase: "etq-logo-marca" }, m),
+                url ? h("img", { src: url, alt: `Logo de ${m}`, clase: "etq-logo-img" }) : h("span", { clase: "etq-logo-sin" }, m.toUpperCase()),
+                h("span", { clase: "etq-logo-acciones" }, subir, quitar, archivo),
+              );
+            }),
+          )
+        : h("p", { clase: "campo-ayuda" }, "Agrega etiquetas a la lista y aquí salen sus marcas."),
+    );
+  }
+
+  const opcionesEtiqueta = h(
+    "details",
+    { clase: "etq-opciones" },
+    h("summary", null, "Qué lleva la etiqueta"),
+    chipsCampos,
+    campoFecha,
+    cajaLogos,
+    h("p", { clase: "campo-ayuda" }, "Lo que elijas aquí también sale en la etiqueta al vender un decant."),
+  );
+
+  // ================================================== armar
+  const lado: HTMLElement = h(
+    "aside",
+    { clase: "panel rapida-ticket etq-lado", "aria-label": "Etiquetas para imprimir" },
+    h("div", { clase: "rapida-ticket-cabeza" }, h("h2", null, "Para imprimir"), verLista, vaciarLista),
+    listaUl,
+    previa,
+    h("div", { clase: "etq-total" }, cuenta, imprimir),
+    ayudaImprimir,
+    opcionesEtiqueta,
+  );
+
   pintarCampos();
-  pintarSugeridos();
-  pintarLote();
+  pintarChips();
+  pintarLista();
+  pintarRejilla();
   pintarPrevia();
+  pintarLogos();
+  // los logos de marca pueden llegar después: se vuelven a pintar
+  void cargarLogosDeMarca().then(() => { pintarPrevia(); pintarLogos(); });
 
   return h(
     "div",
-    { clase: "etiquetas-lote" },
-    h(
-      "section",
-      { clase: "panel panel-angosto" },
-      h("h2", null, "¿Qué lleva la etiqueta?"),
-      chipsCampos,
-      campoFecha,
-      previa,
-      h("p", { clase: "campo-ayuda" }, "Lo que elijas aquí también sale en la etiqueta al vender un decant."),
-    ),
-    h(
-      "section",
-      { clase: "panel panel-angosto" },
-      h("h2", null, "Sugeridos: lo que tienes"),
-      h("p", { clase: "campo-ayuda" }, "Primero los frascos abiertos para decants, luego los perfumes con existencia."),
-      cajaSugeridos,
-      h("h3", { clase: "etiqueta-subtitulo" }, "Otro perfume"),
-      buscador.elemento,
-      elegidoCaja,
-    ),
-    h("section", { clase: "panel panel-angosto" }, titulo, cajaLote, h("div", { clase: "etiqueta-acciones" }, imprimir, vaciarLista), ayudaImprimir),
+    { clase: "rapida etq" },
+    h("section", { clase: "rapida-perfumes" }, h("div", { clase: "rapida-barra etq-barra" }, caja), chips, rejilla),
+    lado,
   );
 }
