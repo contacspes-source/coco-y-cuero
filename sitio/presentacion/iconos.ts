@@ -18,6 +18,9 @@ const WHATSAPP = `<path d="M12 2a10 10 0 0 0-8.7 15l-1.2 4.4 4.5-1.2A10 10 0 1 0
 // Instagram como trazo (cámara redondeada), en el color del texto del botón
 const INSTAGRAM = `<rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.25"/>`;
 
+// Facebook: la "f" de la marca, en el color del texto del botón
+const FACEBOOK = `<path d="M13.4 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.7v3h2.6V21h3.1z"/>`;
+
 function svg(trazo: string): SVGSVGElement {
   const el = document.createElementNS(SVG_NS, "svg");
   el.setAttribute("viewBox", "0 0 24 24");
@@ -29,3 +32,4 @@ function svg(trazo: string): SVGSVGElement {
 export const iconoFamilia = (clave: string | null) => svg(TRAZOS[clave ?? "notas"] ?? TRAZOS.notas!);
 export const iconoWhatsApp = () => svg(WHATSAPP);
 export const iconoInstagram = () => svg(INSTAGRAM);
+export const iconoFacebook = () => svg(FACEBOOK);

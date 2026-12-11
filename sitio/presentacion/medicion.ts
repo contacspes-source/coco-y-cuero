@@ -100,3 +100,19 @@ export function medirClicsInstagram() {
     true,
   );
 }
+
+/**
+ * Clics que van al Facebook de la tienda (botón flotante y pie). Igual que
+ * Instagram: solo a GTM como "clic_facebook", sin "Contact" al píxel.
+ */
+export function medirClicsFacebook() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.('a[href*="facebook.com/"]');
+      if (!a) return;
+      enviar({ event: "clic_facebook", origen: origenDeEnlace(a) });
+    },
+    true,
+  );
+}
