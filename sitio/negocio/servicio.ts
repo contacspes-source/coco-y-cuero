@@ -5,7 +5,7 @@
  */
 import { CatalogoNoDisponible, FuenteCatalogo, type ResultadoCatalogo } from "../datos/fuente-catalogo";
 import { RepositorioCuenta } from "../datos/repositorio-cuenta";
-import { enlaceDeCorreo, haySesionOEnlace, type EnlaceDeCorreo } from "../datos/supabase";
+import { enlaceDeCorreo, enlaceDeQrAlAbrir, haySesionOEnlace, type EnlaceDeCorreo } from "../datos/supabase";
 import { ServicioCuenta } from "./cuenta";
 
 export { CatalogoNoDisponible };
@@ -25,3 +25,6 @@ export const conviene = { cargarCuentaAlInicio: haySesionOEnlace };
 /** De qué enlace de correo venimos al abrir la página (o null). */
 export const enlaceAlAbrir: EnlaceDeCorreo | null = enlaceDeCorreo;
 export type { EnlaceDeCorreo };
+
+/** ¿Se abrió la página desde el QR de la tienda (#enlazar=…)? */
+export const vinoDeQr: boolean = enlaceDeQrAlAbrir !== null;
