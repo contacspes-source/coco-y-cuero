@@ -235,25 +235,16 @@ export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): Pr
   return p;
 }
 
-/** "Cotización #12" en la nota interna: las ventas que salieron de entregar esa cotización. */
-export function cotizacionDeVenta(p: Pick<PedidoAdmin, "notaInterna">): number | null {
-  const m = /^Cotización #(\d+)/.exec(p.notaInterna?.trim() ?? "");
-  return m ? Number(m[1]) : null;
-}
-
 /**
  * Clientes que ya te compraron antes de abrir la rifa automática: las
  * ventas entregadas de su tipo (decant o botella), con nombre de cliente,
- * que todavía no han dado boleto en NINGUNA rifa (una compra, un boleto).
- * Una cotización entregada es UNA compra aunque haya dejado varias ventas
- * (una por perfume): sale una sola vez, y nada si alguna ya dio boleto.
+ * que todavía no han dado boleto en NINGUNA rifa (un perfume, un boleto:
+ * una cotización de 5 perfumes son 5 ventas y 5 boletos).
  * La más vieja primero, para que los números sigan el orden de compra.
  */
 export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], todosLosBoletos: BoletoRifa[]): PedidoAdmin[] {
   if (!r.automatica || r.estado !== "abierta") return [];
   const conBoleto = new Set(todosLosBoletos.map((b) => b.pedidoId).filter((x): x is number => x !== null));
-  const cotizacionesConBoleto = new Set(pedidos.filter((p) => conBoleto.has(p.id)).map(cotizacionDeVenta).filter((x): x is number => x !== null));
-  const vistas = new Set<number>();
   return pedidos
     .filter(
       (p) =>
@@ -263,24 +254,22 @@ export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], todosLosBoletos
         !esMostrador({ nombre: p.clienteNombre }) &&
         !conBoleto.has(p.id),
     )
-    .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn) || a.id - b.id)
-    .filter((p) => {
-      const cot = cotizacionDeVenta(p);
-      if (cot === null) return true;
-      if (cotizacionesConBoleto.has(cot) || vistas.has(cot)) return false;
-      vistas.add(cot);
-      return true;
-    });
+    .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn) || a.id - b.id);
 }
 
 /**
- * El boleto que ya dio una compra de varias ventas (p. ej. una cotización
- * entregada): el de cualquiera de sus ventas, o null si ninguna entró.
+ * Los boletos que ya dieron las ventas de una compra (p. ej. una
+ * cotización entregada: un boleto por perfume) y las ventas que faltan.
  */
-export function boletoDeCompra(datos: DatosRifas, pedidoIds: number[]): { rifa: Rifa | null; boleto: BoletoRifa } | null {
-  const ids = new Set(pedidoIds);
-  const b = datos.boletos.find((x) => x.pedidoId !== null && ids.has(x.pedidoId));
-  return b ? { rifa: datos.rifas.find((r) => r.id === b.rifaId) ?? null, boleto: b } : null;
+export function boletosDeCompra(datos: DatosRifas, pedidoIds: number[]): { boletos: { rifa: Rifa | null; boleto: BoletoRifa }[]; sinBoleto: number[] } {
+  const porPedido = new Map(datos.boletos.filter((b) => b.pedidoId !== null).map((b) => [b.pedidoId!, b]));
+  return {
+    boletos: pedidoIds
+      .map((id) => porPedido.get(id))
+      .filter((b): b is BoletoRifa => !!b)
+      .map((boleto) => ({ rifa: datos.rifas.find((r) => r.id === boleto.rifaId) ?? null, boleto })),
+    sinBoleto: pedidoIds.filter((id) => !porPedido.has(id)),
+  };
 }
 
 export interface ResultadoVentasAnteriores {

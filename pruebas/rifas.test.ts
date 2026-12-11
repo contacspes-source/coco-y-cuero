@@ -24,8 +24,7 @@ import {
   textoVentasAnteriores,
   validarApartado,
   ventasSinBoleto,
-  boletoDeCompra,
-  cotizacionDeVenta,
+  boletosDeCompra,
   validarRifa,
 } from "../panel/negocio/rifas";
 
@@ -348,24 +347,20 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
     expect(ventasSinBoleto({ ...auto, automatica: "frasco" }, pedidos, []).map((p) => p.id)).toEqual([2]);
   });
 
-  test("una cotización entregada es una sola compra: sale una vez, y nada si ya dio boleto", () => {
+  test("una cotización entregada da un boleto por perfume (cada venta sale aparte)", () => {
     const frasco = { ...auto, automatica: "frasco" as const };
-    const b = (id: number, cot: number, creadoEn = `2026-12-0${id}T10:00:00Z`) => venta(id, { decantMl: null, ml: 100, notaInterna: `Cotización #${cot}`, creadoEn });
-    const pedidos = [b(1, 7), b(2, 7), b(3, 7), b(4, 9), b(5, 9), venta(6, { decantMl: null, ml: 100, creadoEn: "2026-12-09T10:00:00Z" })];
-    expect(ventasSinBoleto(frasco, pedidos, []).map((p) => p.id)).toEqual([1, 4, 6]);
-    // la cotización 9 ya dio boleto con su segunda venta
-    expect(ventasSinBoleto(frasco, pedidos, [boleto(3, { pedidoId: 5 })]).map((p) => p.id)).toEqual([1, 6]);
-    expect(cotizacionDeVenta({ notaInterna: "Cotización #12" })).toBe(12);
-    expect(cotizacionDeVenta({ notaInterna: "otra cosa" })).toBeNull();
-    expect(cotizacionDeVenta({ notaInterna: null })).toBeNull();
+    const b = (id: number) => venta(id, { decantMl: null, ml: 100, notaInterna: "Cotización #7" });
+    expect(ventasSinBoleto(frasco, [b(1), b(2), b(3)], [boleto(4, { pedidoId: 2 })]).map((p) => p.id)).toEqual([1, 3]);
   });
 
-  test("boletoDeCompra: el boleto de cualquiera de las ventas de la compra", () => {
+  test("boletosDeCompra: los boletos que ya dio la compra y las ventas que faltan", () => {
     const r = rifa({ id: 4, automatica: "frasco", precioBoleto: 0 });
-    const datos = { rifas: [r], boletos: [boleto(12, { rifaId: 4, pedidoId: 103 })] };
-    expect(boletoDeCompra(datos, [101, 102, 103])?.boleto.numero).toBe(12);
-    expect(boletoDeCompra(datos, [101, 102, 103])?.rifa?.id).toBe(4);
-    expect(boletoDeCompra(datos, [101])).toBeNull();
+    const datos = { rifas: [r], boletos: [boleto(12, { rifaId: 4, pedidoId: 103 }), boleto(13, { rifaId: 4, pedidoId: 101 })] };
+    const x = boletosDeCompra(datos, [101, 102, 103]);
+    expect(x.boletos.map((b) => b.boleto.numero)).toEqual([13, 12]);
+    expect(x.boletos[0]?.rifa?.id).toBe(4);
+    expect(x.sinBoleto).toEqual([102]);
+    expect(boletosDeCompra(datos, [200])).toEqual({ boletos: [], sinBoleto: [200] });
   });
 
   test("rifas normales o ya sorteadas no ofrecen nada", () => {
