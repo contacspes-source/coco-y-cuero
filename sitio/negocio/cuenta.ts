@@ -276,6 +276,10 @@ type Repo = Pick<
   | "solicitar"
   | "cancelar"
   | "actualizarNombreDeSesion"
+  | "enlacePendiente"
+  | "olvidarEnlace"
+  | "revisarEnlace"
+  | "enlazarMiCuenta"
 >;
 
 export class ServicioCuenta {
@@ -297,7 +301,9 @@ export class ServicioCuenta {
   async registrar(d: FormularioRegistro, volverA: string, captcha: string) {
     const problemas = validarRegistro(d);
     if (problemas.length) throw new ErrorDeValidacion(problemas);
-    return this.repo.registrar(
+    // si vino de un QR de la tienda, la cuenta se queda con ese cliente
+    const enlace = this.repo.enlacePendiente();
+    const r = await this.repo.registrar(
       {
         nombre: d.nombre.trim().replace(/\s+/g, " "),
         telefono: normalizarTelefono(d.telefono)!,
@@ -307,10 +313,31 @@ export class ServicioCuenta {
         canal: d.canal,
         canalDetalle: requiereDetalleDeCanal(d.canal) ? d.canalDetalle.trim().replace(/\s+/g, " ") : "",
         direccion: direccionVacia(d.direccion) ? "" : componerDireccion(d.direccion),
+        enlace,
       },
       volverA,
       captcha,
     );
+    // la base ya lo usó (o ya no servía): no se vuelve a intentar
+    if (enlace) this.repo.olvidarEnlace();
+    return { ...r, conEnlace: Boolean(enlace) };
+  }
+
+  // ---------------------------------------------------------- QR de la tienda
+  enlacePendiente = () => this.repo.enlacePendiente();
+  olvidarEnlace = () => this.repo.olvidarEnlace();
+  revisarEnlace = (codigo: string) => this.repo.revisarEnlace(codigo);
+
+  /** Enlaza la cuenta abierta con el cliente del QR y olvida el código (sirva o no). */
+  async enlazarMiCuenta(codigo: string) {
+    try {
+      const r = await this.repo.enlazarMiCuenta(codigo);
+      this.repo.olvidarEnlace();
+      return r;
+    } catch (e) {
+      if (e instanceof ErrorDeDatos && (e.pista === "enlace_vencido" || e.pista === "cuenta_admin")) this.repo.olvidarEnlace();
+      throw e;
+    }
   }
 
   async entrar(correo: string, contrasena: string, captcha: string) {

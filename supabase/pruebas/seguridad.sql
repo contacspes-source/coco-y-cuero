@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 200 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 221 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1331,6 +1331,144 @@ begin
   begin select count(*)::text into r from public.cotizacion; r := 'LEYO ' || r;
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (203,'anon lee cotizaciones','bloqueado',r);
+end $$;
+
+-- ===== 031 · ENLAZAR CLIENTE CON SU CUENTA (QR) =====
+do $$
+declare
+  r text; cod text; cod2 text; viejo text; marta bigint; luis bigint; rosa bigint; beto bigint;
+  num int; antes bigint; jefe constant text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+begin
+  -- clientes que dio de alta el admin en el panel (sin cuenta)
+  insert into public.cliente (nombre, telefono) values ('Marta López', '3311112222') returning id, numero_cliente into marta, num;
+  insert into public.cliente (nombre) values ('Luis Pérez') returning id into luis;
+  insert into public.cliente (nombre) values ('Rosa Baja') returning id into rosa;
+  update public.cliente set activo = false where id = rosa;
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  -- Ana confirma su correo: su cuenta ya es definitiva
+  update auth.users set email_confirmed_at = now() where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+  -- quién puede generar enlaces
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.crear_enlace_cuenta(marta); r := 'CREO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (204,'anon genera enlace','bloqueado',r);
+
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.crear_enlace_cuenta(marta); r := 'CREO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (205,'cliente genera enlace','bloqueado',r);
+
+  perform set_config('request.jwt.claims', jefe, true);
+  set local role authenticated;
+  select codigo into cod from public.crear_enlace_cuenta(marta);
+  reset role; insert into _p values (206,'admin genera enlace (32 hex)','true',(cod ~ '^[0-9a-f]{32}$')::text);
+  insert into _p select 207,'la base guarda la huella, no el código','0',count(*)::text
+    from privado.enlace_cuenta where encode(huella,'hex') = cod or encode(huella,'escape') = cod;
+
+  -- nadie de la API toca la tabla
+  set local role authenticated;
+  begin select count(*)::text into r from privado.enlace_cuenta; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (208,'admin lee la tabla de enlaces por la API','bloqueado',r);
+
+  -- lo que ve quien abre el enlace: solo si sirve y el primer nombre
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  r := public.revisar_enlace_cuenta(cod)::text;
+  reset role; insert into _p values (209,'anon revisa enlace válido','{"nombre": "Marta", "valido": true}',r);
+  set local role anon;
+  r := public.revisar_enlace_cuenta(replace(gen_random_uuid()::text,'-',''))::text;
+  reset role; insert into _p values (210,'código inventado no sirve','{"valido": false}',r);
+
+  -- enlace nuevo anula el anterior
+  perform set_config('request.jwt.claims', jefe, true);
+  set local role authenticated;
+  viejo := cod;
+  select codigo into cod from public.crear_enlace_cuenta(marta);
+  reset role;
+  insert into _p values (211,'el enlace anterior deja de servir','{"valido": false}',public.revisar_enlace_cuenta(viejo)::text);
+
+  -- crear cuenta con el enlace: se queda con el expediente de Marta
+  select count(*) into antes from public.cliente;
+  insert into auth.users (id, email, raw_user_meta_data) values
+   ('d0d0d0d0-0000-0000-0000-000000000031','marta@prueba.mx',
+    jsonb_build_object('nombre','Marta Otra','telefono','3399998888','ciudad','Zamora','enlace',cod));
+  select (select count(*) from public.cliente) - antes || ' ' || numero_cliente || ' ' || nombre || ' ' || telefono || ' ' || ciudad
+    into r from public.cliente where auth_user_id = 'd0d0d0d0-0000-0000-0000-000000000031';
+  insert into _p values (212,'registro con QR usa el cliente del panel',
+    '0 ' || num || ' Marta López 3311112222 Zamora', r);
+  insert into _p values (213,'el enlace ya usado no sirve','{"valido": false}',public.revisar_enlace_cuenta(cod)::text);
+
+  -- otra persona con el mismo código (ya usado) obtiene SU expediente, no el de Marta
+  insert into auth.users (id, email, raw_user_meta_data) values
+   ('e0e0e0e0-0000-0000-0000-000000000031','colado@prueba.mx', jsonb_build_object('nombre','Colado','enlace',cod));
+  select (c.id <> marta)::text into r from public.cliente c where auth_user_id = 'e0e0e0e0-0000-0000-0000-000000000031';
+  insert into _p values (214,'código usado no roba el cliente','true',r);
+
+  -- reglas al generar
+  update auth.users set email_confirmed_at = now() where id = 'd0d0d0d0-0000-0000-0000-000000000031';
+  perform set_config('request.jwt.claims', jefe, true);
+  set local role authenticated;
+  begin perform public.crear_enlace_cuenta(marta); r := 'CREO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (215,'enlace para cliente con cuenta confirmada','bloqueado',r);
+  set local role authenticated;
+  begin perform public.crear_enlace_cuenta((select id from public.cliente where auth_user_id = 'cccccccc-0000-0000-0000-000000000003')); r := 'CREO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (216,'enlace para un admin','bloqueado',r);
+  set local role authenticated;
+  begin perform public.crear_enlace_cuenta(rosa); r := 'CREO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (217,'enlace para cliente de baja','bloqueado',r);
+
+  -- vencido
+  set local role authenticated;
+  select codigo into cod2 from public.crear_enlace_cuenta(luis);
+  reset role;
+  update privado.enlace_cuenta set vence_en = now() - interval '1 minute' where huella = privado.huella_enlace(cod2);
+  insert into _p values (218,'enlace vencido no sirve','{"valido": false}',public.revisar_enlace_cuenta(cod2)::text);
+
+  -- ya tiene cuenta (Beto, con un pedido): entra y enlaza; su pedido pasa a Luis
+  perform set_config('request.jwt.claims', jefe, true);
+  set local role authenticated;
+  select codigo into cod2 from public.crear_enlace_cuenta(luis);
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.enlazar_mi_cuenta(cod2); r := 'ENLAZO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (219,'anon enlaza','bloqueado',r);
+
+  perform set_config('request.jwt.claims', jefe, true);
+  set local role authenticated;
+  begin perform public.enlazar_mi_cuenta(cod2); r := 'ENLAZO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (220,'admin enlaza su cuenta a un cliente','bloqueado',r);
+
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.enlazar_mi_cuenta(replace(gen_random_uuid()::text,'-','')); r := 'ENLAZO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (221,'enlazar con código inventado','bloqueado',r);
+
+  select count(*) into antes from public.pedido where cliente_id = beto;
+  set local role authenticated;
+  perform public.enlazar_mi_cuenta(cod2);
+  select count(*)::text into r from public.pedido;  -- RLS: solo los suyos
+  reset role;
+  insert into _p select 222,'Beto enlazado: su pedido pasa a Luis y su expediente viejo se borra',
+    antes || ' ' || antes || ' 0', r || ' ' || (select count(*) from public.pedido where cliente_id = luis)
+               || ' ' || (select count(*) from public.cliente where id = beto);
+  insert into _p select 223,'Luis queda con la cuenta de Beto','bbbbbbbb-0000-0000-0000-000000000002', auth_user_id::text
+    from public.cliente where id = luis;
+
+  -- Ana (otra cuenta) no ve nada de Luis ni de Marta
+  perform set_config('request.jwt.claims','{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*)::text into r from public.cliente where id in (luis, marta);
+  reset role; insert into _p values (224,'otra cuenta ve clientes enlazados','0',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

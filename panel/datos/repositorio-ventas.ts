@@ -10,7 +10,7 @@ import type {
   Rol,
 } from "../../compartido/tipos";
 import type { RepositorioVentas } from "./contratos";
-import { traducirError } from "./errores";
+import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
 function revisar<T>(r: { data: T | null; error: unknown }): T {
@@ -106,6 +106,13 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
 
   async borrarCliente(clienteId: number): Promise<void> {
     revisar(await supabase().rpc("borrar_cliente", { p_cliente_id: clienteId }));
+  }
+
+  async crearEnlaceCuenta(clienteId: number): Promise<{ codigo: string; venceEn: string }> {
+    const filas = revisar(await supabase().rpc("crear_enlace_cuenta", { p_cliente_id: clienteId })) as { codigo: string; vence_en: string }[];
+    const f = filas[0];
+    if (!f) throw new ErrorDeDatos("desconocido", "No se pudo generar el código. Inténtalo de nuevo.");
+    return { codigo: f.codigo, venceEn: f.vence_en };
   }
 
   async listarPedidos(): Promise<PedidoAdmin[]> {
