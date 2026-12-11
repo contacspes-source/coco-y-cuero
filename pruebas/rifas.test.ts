@@ -20,6 +20,7 @@ import {
   rifaNueva,
   rifaSiguiente,
   textoBoletoDeVenta,
+  textoBoletosDeVentas,
   textoDisponibles,
   textoVentasAnteriores,
   validarApartado,
@@ -278,6 +279,20 @@ describe("rifas automáticas (cada venta da un boleto)", () => {
     expect(textoBoletoDeVenta(aBoletoDeVenta({ motivo: "mostrador" }))).toBeNull();
     expect(textoBoletoDeVenta(aBoletoDeVenta({ motivo: "sin_rifa", tipo: "frasco" }))).toBeNull();
     expect(textoBoletoDeVenta(null)).toBeNull();
+  });
+
+  test("varios decants: un boleto por cada uno, con todos sus números", () => {
+    const b = (numero: number, libres: number) => aBoletoDeVenta({ motivo: "boleto", rifa_id: 4, rifa: "Rifa de decants", premio: "Decant", numero, boletos: 50, libres });
+    expect(textoBoletosDeVentas([b(7, 43), b(8, 42), b(9, 41)])).toEqual({ texto: "🎟️ Entró a la Rifa de decants con 3 boletos: 07, 08, 09. Quedan 41 de 50.", alerta: false });
+    // uno solo: igual que siempre
+    expect(textoBoletosDeVentas([b(7, 43)])?.texto).toBe("🎟️ Entró a la Rifa de decants con el boleto 07. Quedan 43 de 50.");
+    const llena = aBoletoDeVenta({ motivo: "llena", rifa_id: 4, rifa: "Rifa de decants" });
+    const r = textoBoletosDeVentas([b(49, 1), b(50, 0), llena, llena]);
+    expect(r?.alerta).toBe(true);
+    expect(r?.texto).toContain("2 boletos: 49, 50");
+    expect(r?.texto).toContain("faltaron 2");
+    expect(textoBoletosDeVentas([llena, llena])?.texto).toContain("ya está llena");
+    expect(textoBoletosDeVentas([aBoletoDeVenta({ motivo: "mostrador" })])).toBeNull();
   });
 
   test("lee de la base el tipo y la venta del boleto", () => {
