@@ -1522,6 +1522,47 @@ html.con-vitrina, html.con-vitrina body { overflow: hidden; }
 }
 .vista-vitrina .pestanas a.pestana { text-decoration: none; }
 
+/* Tianguis → Transferencia: datos de la cuenta para que el cliente pague */
+.tr-ajustes .qr-opciones input, .tr-formulario input { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-chico); background: var(--papel); font-size: 16px; }
+.tr-formulario { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+.tr-formulario .campo, .tr-ajustes .campo { margin: 0; }
+.tr-ajustes .qr-opciones { display: flex; flex-direction: column; gap: 12px; }
+.tr-cuenta { margin: 6px 0 0; font-size: 13px; color: var(--tinta-suave); }
+.tr-whatsapp { display: inline-flex; align-items: center; gap: 8px; }
+.tr-whatsapp svg { width: 20px; height: 20px; }
+.tr-tarjeta { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 26px 22px; background: var(--crema); border: 1px solid var(--linea-fuerte); border-radius: var(--radio); }
+.tr-cabeza { display: flex; flex-direction: column; align-items: center; }
+.tr-titulo { margin: 4px 0 0; font-family: var(--display); font-weight: 500; font-size: 32px; }
+.tr-monto { margin: 6px 0 0; font-family: var(--display); font-size: 44px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ebano); }
+.tr-cuerpo { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+.tr-datos { margin: 0; display: grid; gap: 10px; width: 100%; max-width: 460px; text-align: left; }
+.tr-datos > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--linea); }
+.tr-datos dt { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cuero); }
+.tr-datos dd { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.tr-datos > .tr-clabe { grid-template-columns: 1fr; gap: 2px; }
+.tr-clabe dd { white-space: nowrap; font-size: clamp(19px, 5.6vw, 26px); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; font-weight: 600; }
+.tr-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tr-qr-codigo { width: min(100%, 200px); }
+.tr-qr figcaption { font-size: 13px; color: var(--tinta-suave); max-width: 220px; }
+/* pantalla completa: grande, y en horizontal los datos junto al QR */
+.tr-grande { background: transparent; border: 0; padding: 4cqmin; gap: 3cqmin; width: 100%; max-height: 100%; overflow: auto; user-select: text; -webkit-user-select: text; }
+.tr-grande .qr-logo { width: clamp(44px, 8cqmin, 100px); height: auto; }
+.tr-grande .qr-marca { font-size: clamp(12px, 2.2cqmin, 24px); }
+.tr-grande .tr-titulo { font-size: clamp(26px, 5.5cqmin, 70px); }
+.tr-grande .tr-monto { font-size: clamp(36px, 9cqmin, 120px); }
+.tr-grande .tr-datos { max-width: min(92cqw, 760px); gap: 2cqmin; }
+.tr-grande .tr-datos > div:not(.tr-clabe) { grid-template-columns: clamp(80px, 16cqmin, 190px) minmax(0, 1fr); }
+.tr-grande .tr-datos dt { font-size: clamp(12px, 2cqmin, 22px); }
+.tr-grande .tr-datos dd { font-size: clamp(18px, 3.6cqmin, 44px); }
+.tr-grande .tr-clabe dd { font-size: clamp(20px, min(5.6cqmin, 4.2cqw), 64px); }
+.tr-grande .tr-qr-codigo { width: clamp(150px, 30cqmin, 380px); max-width: none; }
+.tr-grande .tr-qr figcaption { font-size: clamp(12px, 2cqmin, 22px); max-width: none; }
+@container (min-aspect-ratio: 5/4) {
+  .tr-grande .tr-cuerpo { flex-direction: row; justify-content: center; gap: 6cqw; }
+  .tr-grande .tr-datos { max-width: 56cqw; }
+}
+
+
 /* precios de decants: para consultar rápido en el puesto */
 .precios-decants-barra { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
 .precios-decants-barra .buscador { flex: 1; min-height: 52px; font-size: 17px; }

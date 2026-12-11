@@ -32,6 +32,7 @@ import { panelConteo } from "./conteo";
 import { avisar, cargando, fmtPesos, h, urlDeFoto, vaciar } from "../ui";
 import { dibujarQr, svgQr } from "../qr";
 import { miniatura } from "./catalogo";
+import { panelTransferencia } from "./transferencia";
 
 const CLAVE = "cyc-vitrina";
 const LOGO = "/assets/img/logo-marca.png";
@@ -53,7 +54,7 @@ function guardar(p: PreferenciasVitrina) {
 
 let destinoQr: DestinoQr = "sitio";
 
-export type PestanaTianguis = "pantalla" | "precios" | "conteo" | "qr";
+export type PestanaTianguis = "pantalla" | "precios" | "conteo" | "qr" | "transferencia";
 
 export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => void): HTMLElement {
   const cuerpo = h("div", null, cargando());
@@ -65,6 +66,7 @@ export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => vo
       ["precios", "#/vitrina/precios", "Precios de decants"],
       ["conteo", "#/vitrina/conteo", "Conteo"],
       ["qr", "#/vitrina/qr", "Código QR"],
+      ["transferencia", "#/vitrina/transferencia", "Transferencia"],
     ] as const).map(([v, ruta, texto]) =>
       h("a", { clase: `pestana${pestana === v ? " activa" : ""}`, href: ruta, role: "tab", "aria-selected": String(pestana === v) }, texto),
     ),
@@ -75,7 +77,7 @@ export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => vo
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, h("p", { clase: "rotulo" }, "Tianguis"), h("h1", null, { qr: "Código QR", precios: "Precios de decants", conteo: "Conteo de inventario", pantalla: "Vitrina" }[pestana])),
+      h("div", null, h("p", { clase: "rotulo" }, "Tianguis"), h("h1", null, { qr: "Código QR", precios: "Precios de decants", conteo: "Conteo de inventario", pantalla: "Vitrina", transferencia: "Pago por transferencia" }[pestana])),
     ),
     pestanas,
     cuerpo,
@@ -83,6 +85,10 @@ export function vistaVitrina(pestana: PestanaTianguis, alSesionVencida: () => vo
 
   if (pestana === "qr") {
     vaciar(cuerpo, panelQr());
+    return raiz;
+  }
+  if (pestana === "transferencia") {
+    vaciar(cuerpo, panelTransferencia());
     return raiz;
   }
   if (pestana === "conteo") {
@@ -323,7 +329,7 @@ function mantenerEncendida(): () => void {
 }
 
 /** Capa de pantalla completa con botón de salir que aparece al tocar. */
-function capaCompleta(clase: string, alCerrar: () => void): { capa: HTMLElement; cerrar: () => void; barra: HTMLElement } {
+export function capaCompleta(clase: string, alCerrar: () => void): { capa: HTMLElement; cerrar: () => void; barra: HTMLElement } {
   const soltar = mantenerEncendida();
   const barra = h("div", { clase: "vt-barra", hidden: true });
   const capa = h("div", { clase: `vt-capa ${clase}`, role: "dialog", "aria-label": "Pantalla completa" }, barra);
