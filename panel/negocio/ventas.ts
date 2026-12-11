@@ -134,6 +134,29 @@ export function enlaceWhatsApp(telefono: string | null, texto: string): string |
 }
 
 // ------------------------------------------------------------------
+// QR para que el cliente cree (o enlace) su cuenta de la página
+// ------------------------------------------------------------------
+
+/** La página pública: el QR siempre manda ahí (el CAPTCHA solo acepta ese dominio o localhost). */
+export const PAGINA = "https://cocoycuero.com";
+
+/** Origen para el enlace del QR: la página real, salvo cuando pruebas en tu compu. */
+export function origenParaQr(hostname: string, origin: string): string {
+  return /^(localhost|127\.|\[::1\])/.test(hostname) ? origin : PAGINA;
+}
+
+/** Solo clientes de verdad, activos y sin cuenta (ni admin ni "Venta de mostrador"). */
+export function puedeEnlazarCuenta(c: Pick<ClienteAdmin, "activo" | "conCuenta" | "rol" | "nombre"> | null | undefined): boolean {
+  return Boolean(c && c.activo && !c.conCuenta && c.rol === "cliente" && c.nombre !== NOMBRE_MOSTRADOR);
+}
+
+/** Mensaje para mandarle el enlace por WhatsApp si no está enfrente. */
+export function mensajeEnlaceCuenta(nombre: string, enlace: string): string {
+  const primero = nombre.trim().split(/\s+/)[0] ?? "";
+  return `Hola ${primero}, gracias por tu compra en Coco & Cuero. Crea tu cuenta con este enlace y verás tus compras y tu número de cliente: ${enlace}\n(Sirve una sola vez y vence en 7 días.)`;
+}
+
+// ------------------------------------------------------------------
 // Validación
 // ------------------------------------------------------------------
 
@@ -412,6 +435,8 @@ export class ServicioVentas {
   darDeBajaCliente = (id: number) => this.repo.darDeBajaCliente(id);
   reactivarCliente = (id: number) => this.repo.reactivarCliente(id);
   borrarCliente = (id: number) => this.repo.borrarCliente(id);
+  /** Genera el código del QR (anula los anteriores de ese cliente). */
+  crearEnlaceCuenta = (id: number) => this.repo.crearEnlaceCuenta(id);
   listarPedidos = () => this.repo.listarPedidos();
   canales = () => this.repo.canales();
 
