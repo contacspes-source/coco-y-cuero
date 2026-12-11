@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { Bitmap, ImpresoraEtiquetas, PasoDeImpresion } from "../panel/datos/contratos";
 import {
+  claveMarca,
+  coincide,
   ANCHO_CABEZA,
   NIIMBOT,
   ServicioEtiquetas,
@@ -106,7 +108,7 @@ describe("ServicioEtiquetas", () => {
 
 describe("etiqueta con los campos que elijas", () => {
   const d = { nombre: " Khamrah  Qahwa ", marca: "Lattafa", tipo: "EDP", ml: 5, precio: 95 };
-  const todos = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true, sitio: false, logo: false };
+  const todos = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true, sitio: false, logo: false, logoMarca: false };
 
   test("por omisión sale igual que antes: nombre, ml y fecha", () => {
     const f = new Date("2026-11-30T01:00:00Z");
@@ -123,7 +125,7 @@ describe("etiqueta con los campos que elijas", () => {
   });
 
   test("solo el nombre", () => {
-    const nada = { marca: false, concentracion: false, ml: false, fecha: false, precio: false, tienda: false, sitio: false, logo: false };
+    const nada = { marca: false, concentracion: false, ml: false, fecha: false, precio: false, tienda: false, sitio: false, logo: false, logoMarca: false };
     expect(armarEtiqueta(d, nada)).toEqual({ nombre: "Khamrah Qahwa", detalle: "" });
   });
 
@@ -200,5 +202,32 @@ describe("nombre propio en la etiqueta", () => {
     expect(n).toEqual({ "7": "Qahwa café" });
     expect(cambiarNombreEtiqueta(n, 7, "Khamrah Qahwa", "")).toEqual({});
     expect(cambiarNombreEtiqueta(n, 7, "Khamrah Qahwa", "Khamrah Qahwa")).toEqual({});
+  });
+});
+
+describe("logo de la marca y buscador de etiquetas", () => {
+  const d = { nombre: "Khamrah", marca: "Lattafa", tipo: "EDP", ml: 5 };
+  test("con logo subido lleva el logo (y el nombre por si no carga la imagen)", () => {
+    const t = armarEtiqueta({ ...d, logoMarca: "https://x/marcas/lattafa.png" }, { ...CAMPOS_POR_OMISION, logoMarca: true });
+    expect(t.logoMarca).toBe("https://x/marcas/lattafa.png");
+    expect(t.arriba).toBe("LATTAFA");
+  });
+  test("sin logo de esa marca sale su nombre en mayúsculas", () => {
+    const t = armarEtiqueta(d, { ...CAMPOS_POR_OMISION, logoMarca: true });
+    expect(t.logoMarca).toBeUndefined();
+    expect(t.arriba).toBe("LATTAFA");
+  });
+  test("apagado no lleva logo aunque exista", () => {
+    expect(armarEtiqueta({ ...d, logoMarca: "u" }, CAMPOS_POR_OMISION).logoMarca).toBeUndefined();
+  });
+  test("clave de la marca para el archivo", () => {
+    expect(claveMarca("Maison Alhambra")).toBe("maison-alhambra");
+    expect(claveMarca("Lancôme")).toBe("lancome");
+  });
+  test("buscar: palabras en cualquier orden, sin acentos", () => {
+    expect(coincide("khamrah lat", "Lattafa", "Khamrah")).toBe(true);
+    expect(coincide("lancome", "Lancôme", "Idôle")).toBe(true);
+    expect(coincide("asad", "Lattafa", "Khamrah")).toBe(false);
+    expect(coincide("  ", "x")).toBe(true);
   });
 });

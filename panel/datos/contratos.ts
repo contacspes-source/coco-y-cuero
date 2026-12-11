@@ -55,6 +55,14 @@ export interface RepositorioFotos {
   subir(archivo: Blob, ruta: string): Promise<string>;
 }
 
+/** Logos de marca para las etiquetas: clave de la marca → URL pública. */
+export interface RepositorioLogosMarca {
+  listar(): Promise<Record<string, string>>;
+  /** Sube (o reemplaza) el logo ya en blanco y negro. Devuelve su URL. */
+  subir(clave: string, png: Blob): Promise<string>;
+  borrar(clave: string): Promise<void>;
+}
+
 export type EventoDeSesion = "entro" | "salio" | "recuperar-contrasena";
 
 export interface RepositorioSesion {
