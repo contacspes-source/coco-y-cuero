@@ -4,6 +4,8 @@ import {
   PREFERENCIAS_VITRINA,
   candidatosVitrina,
   datosQr,
+  DESTINOS_TARJETA,
+  urlTarjeta,
   decantsDisponibles,
   filtrarVitrina,
   leerPreferenciasVitrina,
@@ -135,6 +137,13 @@ describe("QR", () => {
     expect(datosQr("sitio").url).toBe("https://cocoycuero.com");
     expect(datosQr("whatsapp").url).toMatch(/^https:\/\/wa\.me\/525654454067\?text=/);
     expect(datosQr("instagram").texto).toBe("@cocoycuero");
+  });
+
+  test("Facebook y la tarjeta con los 4 códigos", () => {
+    expect(datosQr("facebook").url).toBe("https://facebook.com/cocoycuero");
+    expect(urlTarjeta("whatsapp")).toBe("https://wa.me/525654454067");
+    expect(urlTarjeta("instagram")).toBe("https://instagram.com/cocoycuero");
+    expect(DESTINOS_TARJETA.map((d) => datosQr(d).corto)).toEqual(["Catálogo", "WhatsApp", "Instagram", "Facebook"]);
   });
 });
 
