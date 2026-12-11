@@ -1,0 +1,101 @@
+/* Compras → Resumen: tablero del negocio (vistas/tablero-compras.ts) */
+.tb-contenedor { display: flex; flex-direction: column; gap: 14px; }
+.tb-controles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tb-rango { margin: 0; font-size: 13px; color: var(--tinta-tenue); }
+.tablero { display: flex; flex-direction: column; gap: 14px; }
+.tablero .panel { min-width: 0; padding: 18px 20px 20px; }
+.tablero h2 { margin: 0 0 6px; font-size: 22px; }
+
+.tb-fila-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tb-fila-graficas { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
+
+.tb-grande { margin: 2px 0 2px; font-family: var(--display); font-size: 44px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums; color: var(--ebano); }
+.tb-grande.perdida { color: var(--bajo); }
+.tb-grande-sub { font-family: var(--util); font-size: 15px; color: var(--tinta-suave); }
+.tb-sub { margin: 0 0 12px; font-size: 13.5px; color: var(--tinta-suave); }
+.tb-cambio { display: inline-block; font-size: 12.5px; font-weight: 500; }
+.tb-cambio.bien { color: var(--sube); }
+.tb-cambio.mal { color: var(--baja); }
+.tb-cambio.neutro { color: var(--tinta-tenue); font-weight: 400; }
+
+/* la cuenta: vendiste − costo = ganancia − gastos = te quedó */
+.tb-cuenta { display: flex; flex-direction: column; border-top: 1px solid var(--linea); }
+.tb-linea { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--linea); font-size: 14px; }
+.tb-linea small { display: block; font-size: 11.5px; color: var(--tinta-tenue); }
+.tb-signo { color: var(--tinta-tenue); font-weight: 600; text-align: center; }
+.tb-monto { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tb-linea.subtotal { font-weight: 600; }
+.tb-linea.total { font-weight: 600; font-size: 15.5px; border-bottom: 0; background: var(--sano-fondo); color: var(--sano); border-radius: 8px; padding: 9px 8px; margin-top: 6px; }
+.tb-linea.total.perdida { background: var(--bajo-fondo); color: var(--bajo); }
+.tb-linea.total small { color: inherit; opacity: 0.75; font-weight: 400; }
+
+/* punto de equilibrio */
+.tb-barra { position: relative; height: 14px; border-radius: 999px; background: var(--crema); border: 1px solid var(--linea); overflow: hidden; }
+.tb-barra-relleno { display: block; height: 100%; border-radius: 999px; background: var(--caramelo); transition: width 0.4s ease; }
+.tb-barra.lleno .tb-barra-relleno { background: var(--sano); }
+.tb-barra-texto { margin: 6px 0 10px; font-size: 12.5px; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.tb-estado { margin: 0 0 8px; padding: 10px 12px; border-radius: var(--radio-chico); font-size: 14px; }
+.tb-estado.falta { background: var(--justo-fondo); color: var(--justo); }
+.tb-estado.listo { background: var(--sano-fondo); color: var(--sano); }
+.tb-proyeccion { margin: 0 0 8px; font-size: 13px; color: var(--tinta-suave); }
+.tb-como { margin-top: 4px; font-size: 13px; color: var(--tinta-suave); }
+.tb-como summary { cursor: pointer; color: var(--cuero); font-weight: 500; padding: 4px 0; }
+.tb-como p { margin: 6px 0; }
+.tb-gasto-form { margin-top: 10px; padding: 12px; border-radius: var(--radio-chico); background: var(--crema); }
+.tb-gasto-form label { display: block; font-size: 13.5px; font-weight: 500; color: var(--tinta); }
+.tb-gasto-form label small { display: block; font-weight: 400; color: var(--tinta-tenue); font-size: 12px; margin-top: 2px; }
+.tb-gasto-fila { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.tb-gasto-form .tb-gasto-fila input { flex: 0 1 150px; width: 150px; min-width: 0; min-height: 40px; font-size: 16px; }
+.tb-pesos { font-weight: 600; color: var(--tinta-suave); }
+
+/* cuadritos */
+.tb-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tb-tile { display: block; padding: 14px 16px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); min-width: 0; color: inherit; text-decoration: none; }
+a.tb-tile-enlace { transition: border-color 0.15s ease, transform 0.15s ease; }
+a.tb-tile-enlace:hover { border-color: var(--caramelo); transform: translateY(-1px); }
+.tb-valor { margin: 4px 0 2px; font-family: var(--display); font-size: 30px; font-weight: 500; line-height: 1.1; font-variant-numeric: lining-nums; overflow-wrap: anywhere; }
+.tb-tile .tb-cambio { margin-top: 4px; font-size: 11.5px; }
+
+.tb-ahorita h2 { margin: 6px 0 10px; font-size: 20px; }
+.tb-ahorita h2 small { font-family: var(--util); font-size: 12.5px; color: var(--tinta-tenue); font-weight: 400; }
+
+/* mes por mes: dos barras por mes */
+.tb-pares { display: flex; align-items: stretch; gap: 6px; height: 190px; }
+.tb-par { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tb-par-neto { height: 16px; font-size: 11.5px; font-weight: 600; color: var(--sano); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tb-par-neto.perdida { color: var(--bajo); }
+.tb-par-pista { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; border-bottom: 1px solid var(--linea-fuerte); }
+.tb-par-barra { display: block; width: min(42%, 22px); border-radius: 4px 4px 0 0; transition: height 0.3s ease; }
+.tb-par-barra.ganancia, .tb-punto.ganancia { background: var(--cuero); }
+.tb-par-barra.gasto, .tb-punto.gasto { background: var(--caramelo); opacity: 0.6; }
+.tb-par-mes { font-size: 11.5px; color: var(--tinta-tenue); white-space: nowrap; }
+.tb-leyenda { margin: 10px 0 0; font-size: 12px; color: var(--tinta-tenue); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tb-punto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+
+.tb-glosario { padding: 14px 20px; }
+.tb-glosario summary { cursor: pointer; font-weight: 500; color: var(--cuero); font-size: 15px; }
+.tb-glosario dl { margin: 12px 0 0; display: grid; grid-template-columns: minmax(150px, 0.4fr) 1fr; gap: 8px 16px; font-size: 13.5px; }
+.tb-glosario dt { font-weight: 600; }
+.tb-glosario dd { margin: 0; color: var(--tinta-suave); }
+.tb-pie { margin: 0; font-size: 13px; }
+
+@media (max-width: 1020px) {
+  .tb-fila-graficas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tb-grande { font-size: 38px; }
+  .tablero .panel { padding: 16px 16px 18px; }
+  .tb-linea { font-size: 13.5px; }
+}
+@media (max-width: 700px) {
+  .tb-fila-2, .tb-fila-graficas { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .tablero .panel { padding: 16px 14px 18px; }
+  .tb-grande { font-size: 36px; }
+  .tb-tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tb-tile { padding: 12px 13px; }
+  .tb-valor { font-size: 24px; }
+  .tb-pares { height: 160px; gap: 3px; }
+  .tb-par-neto, .tb-par-mes { font-size: 10px; }
+  .tb-glosario dl { grid-template-columns: 1fr; gap: 2px; }
+  .tb-glosario dd { margin-bottom: 8px; }
+}

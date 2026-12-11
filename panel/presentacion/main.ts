@@ -220,8 +220,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);
-  } else if (ruta === "#/compras" || ruta === "#/compras/gastos") {
-    vista = vistaCompras(ruta === "#/compras" ? "mercancia" : "gastos", sesionVencida);
+  } else if (ruta === "#/compras" || ruta === "#/compras/mercancia" || ruta === "#/compras/gastos") {
+    vista = vistaCompras(ruta === "#/compras" ? "resumen" : ruta === "#/compras/mercancia" ? "mercancia" : "gastos", sesionVencida);
   } else if (ruta === "#/precios") {
     vista = vistaPreciosCostos(sesionVencida);
   } else if (ruta === "#/precios/masivo") {

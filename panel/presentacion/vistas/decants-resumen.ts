@@ -22,7 +22,7 @@ const enteros = new Intl.NumberFormat("es-MX");
 // se recuerda mientras el panel esté abierto
 let diaElegido: string | null = null;
 
-interface Barra {
+export interface Barra {
   etiqueta: string;
   valor: number;
   /** texto encima de la barra (vacío = nada) */
@@ -34,7 +34,7 @@ interface Barra {
 }
 
 /** Columnas verticales (HTML: se acomodan solas a lo ancho). */
-function columnas(barras: Barra[], nombre: string): HTMLElement {
+export function columnas(barras: Barra[], nombre: string): HTMLElement {
   const max = Math.max(0, ...barras.map((b) => b.valor));
   return h(
     "div",
@@ -52,7 +52,7 @@ function columnas(barras: Barra[], nombre: string): HTMLElement {
 }
 
 /** Barras horizontales: nombre, barra y valor. */
-function renglones(datos: { nombre: string; valor: number; texto: string; nota?: string }[], nombre: string): HTMLElement {
+export function renglones(datos: { nombre: string; valor: number; texto: string; nota?: string }[], nombre: string): HTMLElement {
   const max = Math.max(0, ...datos.map((d) => d.valor));
   return h(
     "ul",

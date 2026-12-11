@@ -189,7 +189,7 @@ export function vistaInventario(alSesionVencida: () => void): HTMLElement {
       "header",
       { clase: "vista-cabecera" },
       h("div", null, h("p", { clase: "rotulo" }, "Negocio"), h("h1", null, "Inventario")),
-      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-primario", href: "#/compras" }, "+ Registrar compra")),
+      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-primario", href: "#/compras/mercancia" }, "+ Registrar compra")),
     ),
     cuerpo,
   );

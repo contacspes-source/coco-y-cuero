@@ -66,7 +66,8 @@ export function tituloDeRuta(ruta: string): string {
   if (/^#\/perfume\/nuevo$/.test(r)) return "Nuevo perfume";
   if (/^#\/perfume\//.test(r)) return "Perfume";
   if (r === "#/reportes") return "Reportes";
-  if (r === "#/compras") return "Compras";
+  if (r === "#/compras") return "Resumen";
+  if (r === "#/compras/mercancia") return "Compras";
   if (r === "#/compras/gastos") return "Gastos";
   if (r === "#/precios") return "Precios y costos";
   if (r === "#/precios/masivo") return "Ajuste masivo";

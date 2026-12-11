@@ -1,7 +1,9 @@
 /**
- * Compras y gastos, en dos pestañas:
+ * Compras y gastos, en tres pestañas:
  *
- *   #/compras         Mercancía: registrar lo que surtiste (perfumes,
+ *   #/compras         Resumen: tablero del negocio (ver tablero-compras.ts):
+ *                     cuánto te quedó, punto de equilibrio, gastos, fiados.
+ *   #/compras/mercancia Mercancía: registrar lo que surtiste (perfumes,
  *                     piezas y costo por pieza). Las piezas se suman al
  *                     inventario y el sitio las muestra en un minuto.
  *   #/compras/gastos  Gastos operativos: Uber, jeringas, atomizadores,
@@ -31,8 +33,9 @@ import { estado, recargar, servicios } from "../estado";
 import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
 import { formularioAltaPerfume } from "../alta-perfume";
 import { miniatura } from "./catalogo";
+import { seccionResumenCompras } from "./tablero-compras";
 
-export type PestanaCompras = "mercancia" | "gastos";
+export type PestanaCompras = "resumen" | "mercancia" | "gastos";
 
 type PeriodoLista = "mes" | "mes-pasado" | "anio";
 const PERIODOS_LISTA: { clave: PeriodoLista; nombre: string }[] = [
@@ -78,11 +81,14 @@ function errorCargando(caja: HTMLElement, e: unknown, reintentar: () => void, al
 }
 
 export function vistaCompras(pestana: PestanaCompras, alSesionVencida: () => void): HTMLElement {
+  const pestana_ = (ruta: string, clave: PestanaCompras, nombre: string) =>
+    h("a", { href: ruta, role: "tab", clase: `pestana${pestana === clave ? " activa" : ""}`, "aria-selected": String(pestana === clave) }, nombre);
   const pestanas = h(
     "div",
     { clase: "pestanas", role: "tablist" },
-    h("a", { href: "#/compras", role: "tab", clase: `pestana${pestana === "mercancia" ? " activa" : ""}`, "aria-selected": String(pestana === "mercancia") }, "Mercancía"),
-    h("a", { href: "#/compras/gastos", role: "tab", clase: `pestana${pestana === "gastos" ? " activa" : ""}`, "aria-selected": String(pestana === "gastos") }, "Gastos operativos"),
+    pestana_("#/compras", "resumen", "Resumen"),
+    pestana_("#/compras/mercancia", "mercancia", "Mercancía"),
+    pestana_("#/compras/gastos", "gastos", "Gastos operativos"),
   );
   return h(
     "section",
@@ -90,11 +96,10 @@ export function vistaCompras(pestana: PestanaCompras, alSesionVencida: () => voi
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, h("p", { clase: "rotulo" }, "Negocio"), h("h1", null, "Compras y gastos")),
-      h("div", { clase: "vista-acciones" }, h("a", { clase: "enlace", href: "#/reportes" }, "Ver ganancia neta →")),
+      h("div", null, h("p", { clase: "rotulo" }, "Negocio"), h("h1", null, pestana === "resumen" ? "Cómo va el negocio" : "Compras y gastos")),
     ),
     pestanas,
-    pestana === "mercancia" ? mercancia(alSesionVencida) : gastos(alSesionVencida),
+    pestana === "resumen" ? seccionResumenCompras(alSesionVencida) : pestana === "mercancia" ? mercancia(alSesionVencida) : gastos(alSesionVencida),
   );
 }
 

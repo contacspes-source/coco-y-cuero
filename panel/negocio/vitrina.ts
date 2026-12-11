@@ -193,14 +193,28 @@ export function listaPreciosDecants(perfumes: Perfume[], datos: DatosDecants, te
 export const SITIO = "https://cocoycuero.com";
 export const WHATSAPP = "525654454067";
 export const INSTAGRAM = "https://instagram.com/cocoycuero";
+export const FACEBOOK = "https://facebook.com/cocoycuero";
 
-export type DestinoQr = "sitio" | "whatsapp" | "instagram";
+export type DestinoQr = "sitio" | "whatsapp" | "instagram" | "facebook";
+
+/** Orden de los 4 códigos en la tarjeta "Los 4 juntos". */
+export const DESTINOS_TARJETA: readonly DestinoQr[] = ["sitio", "whatsapp", "instagram", "facebook"];
 
 export interface DatosQr {
   url: string;
   titulo: string;
   /** lo que se lee debajo del código */
   texto: string;
+  /** nombre corto para la tarjeta con los 4 códigos */
+  corto: string;
+}
+
+/**
+ * En la tarjeta con los 4 códigos, WhatsApp va sin mensaje escrito: el
+ * código sale más sencillo y se lee mejor ya impreso y chico.
+ */
+export function urlTarjeta(destino: DestinoQr): string {
+  return destino === "whatsapp" ? `https://wa.me/${WHATSAPP}` : datosQr(destino).url;
 }
 
 export function datosQr(destino: DestinoQr): DatosQr {
@@ -209,8 +223,10 @@ export function datosQr(destino: DestinoQr): DatosQr {
       url: `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("Hola, los vi en el tianguis y quiero información de sus perfumes")}`,
       titulo: "Escríbenos por WhatsApp",
       texto: "565 445 4067",
+      corto: "WhatsApp",
     };
   }
-  if (destino === "instagram") return { url: INSTAGRAM, titulo: "Síguenos en Instagram", texto: "@cocoycuero" };
-  return { url: SITIO, titulo: "Ve todo el catálogo", texto: "cocoycuero.com" };
+  if (destino === "instagram") return { url: INSTAGRAM, titulo: "Síguenos en Instagram", texto: "@cocoycuero", corto: "Instagram" };
+  if (destino === "facebook") return { url: FACEBOOK, titulo: "Síguenos en Facebook", texto: "/cocoycuero", corto: "Facebook" };
+  return { url: SITIO, titulo: "Ve todo el catálogo", texto: "cocoycuero.com", corto: "Catálogo" };
 }
