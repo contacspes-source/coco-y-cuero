@@ -1223,6 +1223,22 @@ html.encabezado-oculto .barra-fija{top:0}
   .wa-flotante-texto{display:none}
 }
 
+/* Instagram flotante: redondo, encima del de WhatsApp (que pesa más) */
+.ig-flotante{
+  position:fixed;right:18px;bottom:calc(16px + 56px + 12px + env(safe-area-inset-bottom));z-index:28;
+  display:grid;place-items:center;width:52px;height:52px;border-radius:50%;color:#fff;
+  background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%);
+  box-shadow:0 10px 30px rgba(46,31,22,.28);transition:transform .18s ease,filter .18s ease;
+  animation:wa-entra .6s var(--salto) 1.05s backwards;
+}
+.ig-flotante:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.ig-flotante:active{transform:scale(.94)}
+.ig-flotante svg{width:26px;height:26px;fill:currentColor}
+.con-hoja .ig-flotante{display:none}
+@media (max-width:620px){
+  .ig-flotante{right:15px;width:52px;height:52px;bottom:calc(16px + 54px + 10px + env(safe-area-inset-bottom))}
+}
+
 /* --------------------------------------------- "ver más" del catálogo */
 .ver-mas{display:flex;flex-direction:column;align-items:center;gap:10px;margin:34px 0 10px}
 .ver-mas[hidden]{display:none}
