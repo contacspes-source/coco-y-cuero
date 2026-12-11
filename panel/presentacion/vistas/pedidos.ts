@@ -24,7 +24,7 @@ import {
 import { estado, recargarVentas, servicios } from "../estado";
 import { avisar, campo, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
-import { nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
+import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
 
@@ -390,6 +390,7 @@ function panelPagos(p: PedidoAdmin, alCambiar: () => Promise<void>, alSesionVenc
 
 // ------------------------------------------------------------ ficha
 export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVencida: () => void): HTMLElement {
+  if (preferencias().campos.logoMarca) void cargarLogosDeMarca();
   const p = estado.pedidos.find((x) => x.id === id);
   if (!p) {
     return h("section", { clase: "vista" }, h("div", { clase: "vacio" }, h("p", null, "Ese pedido no existe."), enlaceVolver("#/pedidos", "boton boton-fantasma")));
@@ -590,7 +591,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
         p.decantMl && p.perfume
           ? h("section", { clase: "panel" }, h("h2", null, "Etiqueta del decant"), tarjetaEtiqueta(
                 armarEtiqueta(
-                  { nombre: p.perfumeId ? nombreDeEtiqueta(p.perfumeId, p.perfume ?? "") : p.perfume, marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: p.decantMl, precio: p.precioPactado },
+                  { nombre: p.perfumeId ? nombreDeEtiqueta(p.perfumeId, p.perfume ?? "") : p.perfume, marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: p.decantMl, precio: p.precioPactado, logoMarca: logoDeMarca(p.marca) },
                   preferencias().campos,
                   new Date(p.creadoEn),
                 ),

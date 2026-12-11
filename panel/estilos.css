@@ -678,7 +678,7 @@ form.panel .campos-3 { margin-top: 0; }
 /* ---------------------------------------------------------- menú lateral en pantallas chicas: barra arriba */
 @media (max-width: 900px) {
   .nav-grupo { display: none; }
-  #app.con-marco { grid-template-columns: minmax(0, 1fr); }
+  #app.con-marco { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .barra-lateral {
     height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 12px;
     padding: 8px 16px 0; border-right: 0; border-bottom: 1px solid var(--linea);
