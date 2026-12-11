@@ -4,7 +4,7 @@
  * funciones solicitar_pedido / cancelar_mi_pedido), no este archivo.
  */
 import { ErrorDeDatos, traducirError } from "../../compartido/errores";
-import { supabase } from "./supabase";
+import { enlacePendiente, olvidarEnlace, supabase } from "./supabase";
 
 export interface DatosDeRegistro {
   correo: string;
@@ -16,6 +16,15 @@ export interface DatosDeRegistro {
   canal: string;
   /** Solo cuando canal = "Otro": dónde o con quién. */
   canalDetalle: string;
+  /** Código del QR de la tienda: la cuenta se queda con ese cliente. */
+  enlace?: string | null;
+}
+
+/** Lo que dice la base de un código de QR antes de entrar. */
+export interface EnlaceRevisado {
+  valido: boolean;
+  /** Solo el primer nombre del cliente ("Hola, Ana"). */
+  nombre: string | null;
 }
 
 export interface Perfil {
@@ -99,6 +108,9 @@ export class RepositorioCuenta {
           ciudad: d.ciudad,
           canal: d.canal,
           canal_detalle: d.canalDetalle || null,
+          // el trigger de la base lo usa para darle la cuenta al cliente
+          // que ya existe en la tienda en vez de crear uno nuevo
+          ...(d.enlace ? { enlace: d.enlace } : {}),
         },
       },
     });
@@ -158,6 +170,28 @@ export class RepositorioCuenta {
       options: { captchaToken: captcha || undefined },
     });
     if (error) throw traducirError(error);
+  }
+
+  /** Código del QR guardado en este aparato, si falta usarlo. */
+  enlacePendiente(): string | null {
+    return enlacePendiente();
+  }
+
+  olvidarEnlace(): void {
+    olvidarEnlace();
+  }
+
+  async revisarEnlace(codigo: string): Promise<EnlaceRevisado> {
+    const db = await supabase();
+    const r = revisar(await db.rpc("revisar_enlace_cuenta", { p_codigo: codigo })) as { valido?: unknown; nombre?: unknown } | null;
+    return { valido: r?.valido === true, nombre: typeof r?.nombre === "string" ? r.nombre : null };
+  }
+
+  /** Con sesión: la cuenta abierta se queda con el cliente del QR. */
+  async enlazarMiCuenta(codigo: string): Promise<{ numeroCliente: number; nombre: string }> {
+    const db = await supabase();
+    const r = revisar(await db.rpc("enlazar_mi_cuenta", { p_codigo: codigo })) as { numero_cliente?: unknown; nombre?: unknown } | null;
+    return { numeroCliente: Number(r?.numero_cliente ?? 0), nombre: String(r?.nombre ?? "") };
   }
 
   async salir(): Promise<void> {
