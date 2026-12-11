@@ -77,6 +77,7 @@
 .rapida-pagos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rapida-cobrar { min-height: 58px; padding: 0 10px; font-size: 15px; white-space: normal; line-height: 1.2; touch-action: manipulation; }
 .rapida-ticket > .boton-chico { align-self: center; }
+.rapida-otros-pagos { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 
 .rapida-exito { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--radio-chico); background: var(--sano-fondo); color: var(--sano); }
 .rapida-exito-texto { margin: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; color: var(--ebano); }
@@ -120,7 +121,7 @@
   .rapida-quitar { width: 34px; height: 34px; }
   .rapida-total-fila { padding-top: 4px; }
   .rapida-total { font-size: 26px; }
-  .rapida-ticket > .boton-chico { min-height: 32px; }
+  .rapida-otros-pagos .boton-chico { min-height: 32px; }
   .rapida-cobrar { min-height: 52px; font-size: 14px; }
 }
 

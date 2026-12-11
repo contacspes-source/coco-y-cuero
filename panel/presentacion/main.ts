@@ -209,9 +209,9 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaPreventa(preventa, navegar, sesionVencida);
   } else if (rifa) {
     vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
-  } else if (/^#\/vitrina(\/(qr|precios|conteo))?$/.test(ruta)) {
+  } else if (/^#\/vitrina(\/(qr|precios|conteo|transferencia))?$/.test(ruta)) {
     const p = ruta.split("/")[2];
-    vista = vistaVitrina(p === "qr" || p === "precios" || p === "conteo" ? p : "pantalla", sesionVencida);
+    vista = vistaVitrina(p === "qr" || p === "precios" || p === "conteo" || p === "transferencia" ? p : "pantalla", sesionVencida);
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
   } else if (venta) {

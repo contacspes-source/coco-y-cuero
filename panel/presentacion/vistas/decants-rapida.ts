@@ -26,6 +26,7 @@ import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "
 import { avisar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
 import { barraFrasco } from "../abrir-frasco";
 import { miniatura } from "./catalogo";
+import { pantallaTransferencia } from "./transferencia";
 import "../../decants-rapida.css";
 
 interface Renglon {
@@ -201,6 +202,11 @@ export function seccionVentaRapida(op: {
   efectivo.addEventListener("click", () => void cobrar("pagado", "efectivo", efectivo));
   transferencia.addEventListener("click", () => void cobrar("pagado", "transferencia", transferencia));
   fiado.addEventListener("click", () => void cobrar("fiado", null, fiado));
+  // enseñarle la CLABE al cliente; al ver el comprobante, "Ya transfirió" registra la venta
+  const verClabe = h("button", { type: "button", clase: "boton boton-fantasma boton-chico rapida-clabe" }, "Enseñar CLABE");
+  verClabe.addEventListener("click", () =>
+    pantallaTransferencia(totalDecants(lineas()), { alConfirmar: () => void cobrar("pagado", "transferencia", transferencia) }),
+  );
 
   function pintarTicket() {
     vaciarBoton.hidden = !ticket.length;
@@ -234,7 +240,7 @@ export function seccionVentaRapida(op: {
     const total = totalDecants(lineas());
     const hay = ticket.length > 0 && Number.isFinite(total) && total > 0;
     totalTxt.textContent = hay ? fmtPesos(total) : "$0";
-    efectivo.disabled = transferencia.disabled = !hay || ocupado;
+    efectivo.disabled = transferencia.disabled = verClabe.disabled = !hay || ocupado;
     fiado.disabled = !hay || ocupado || cliente.tipo === "mostrador";
     fiado.title = cliente.tipo === "mostrador" ? "Para fiar pon el nombre del cliente" : "";
     efectivo.textContent = hay ? `Efectivo · ${fmtPesos(total)}` : "Efectivo";
@@ -366,7 +372,7 @@ export function seccionVentaRapida(op: {
     cajaNuevo,
     errorGeneral,
     h("div", { clase: "rapida-pagos" }, efectivo, transferencia),
-    fiado,
+    h("div", { clase: "rapida-otros-pagos" }, verClabe, fiado),
   );
 
   pintarRejilla();
