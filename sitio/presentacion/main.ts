@@ -46,13 +46,13 @@ import {
 } from "../negocio/catalogo";
 import { cargarCatalogo, conviene } from "../negocio/servicio";
 import { CONFIG, linkWhatsApp } from "./config";
-import { iconoFamilia, iconoInstagram, iconoWhatsApp } from "./iconos";
+import { iconoFacebook, iconoFamilia, iconoInstagram, iconoWhatsApp } from "./iconos";
 import { LOGOS_MARCAS } from "./logos-marcas";
 import { abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./cuenta";
 import { vistaDetalle } from "./detalle";
 import { iniciarPortada } from "./portada";
 import { abrirHoja, cerrarHoja, hojaAbierta } from "./hoja";
-import { medirClicsInstagram, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
+import { medirClicsFacebook, medirClicsInstagram, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -867,6 +867,11 @@ const igFlotante = $<HTMLAnchorElement>("ig-flotante");
 igFlotante.append(iconoInstagram());
 igFlotante.href = CONFIG.instagram;
 medirClicsInstagram();
+// Facebook flotante: encima del de Instagram, mismo comportamiento
+const fbFlotante = $<HTMLAnchorElement>("fb-flotante");
+fbFlotante.append(iconoFacebook());
+fbFlotante.href = CONFIG.facebook;
+medirClicsFacebook();
 
 for (const id of ["wa-portada", "wa-originales", "wa-pie", "wa-vacio"]) {
   const a = document.getElementById(id) as HTMLAnchorElement | null;
@@ -879,7 +884,10 @@ const igPie = $<HTMLAnchorElement>("ig-pie");
 igPie.href = CONFIG.instagram;
 igPie.target = "_blank";
 igPie.rel = "noopener";
-($<HTMLAnchorElement>("fb-pie")).href = CONFIG.facebook;
+const fbPie = $<HTMLAnchorElement>("fb-pie");
+fbPie.href = CONFIG.facebook;
+fbPie.target = "_blank";
+fbPie.rel = "noopener";
 $("anio").textContent = String(new Date().getFullYear());
 
 // ------------------------------------------------------------ portada
