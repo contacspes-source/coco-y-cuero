@@ -279,7 +279,7 @@ export function seccionVentaRapida(op: {
       ticket.length = 0;
       clienteInicial();
       pintarExito(ids, vendidos, total, pago === "fiado" ? "fiado" : FORMAS_PAGO[forma!].toLowerCase());
-      if (conBoleto) void darBoletoDeVenta(ids[0]!, exito.querySelector(".rapida-exito-texto"));
+      if (conBoleto) void darBoletoDeVenta(ids, exito.querySelector(".rapida-exito-texto"));
       // los ml del frasco, ya: así la siguiente venta no se pasa
       await recargarDecants().catch(() => {});
       op.alCambiarFrascos();
