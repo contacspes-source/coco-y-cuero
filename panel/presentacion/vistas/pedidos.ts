@@ -27,6 +27,7 @@ import { enlaceVolver } from "../navegacion";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
+import { avisoQrCuenta, botonQrCuenta } from "../qr-cuenta";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 const fechaHora = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -539,6 +540,8 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
 
   const pasos: EstadoPedido[] = ["consultado", "apartado", "comprado", "entregado"];
   const cuando = (e: EstadoPedido) => p.historial.find((x) => x.estado === e)?.fecha;
+  const clienteDelPedido = estado.clientes.find((x) => x.id === p.clienteId);
+  const recienVendido = Date.now() - new Date(p.creadoEn).getTime() < 60 * 60 * 1000;
   const historial = h(
     "ol",
     { clase: "historial" },
@@ -569,6 +572,8 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
       ),
       acciones,
     ),
+    // venta recién hecha a un cliente sin cuenta: el QR a la mano
+    recienVendido ? avisoQrCuenta(clienteDelPedido, { alSesionVencida, alCerrar: () => navegar(`#/pedidos/${p.id}`) }) : null,
     h(
       "div",
       { clase: "formulario-rejilla" },
@@ -616,6 +621,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
             wa ? h("a", { clase: "boton boton-primario boton-chico", href: wa, target: "_blank", rel: "noopener" }, "Mensaje por WhatsApp") : h("span", { clase: "renglon-detalle" }, "Sin teléfono"),
           ),
           wa ? h("p", { clase: "panel-ayuda mensaje-previo" }, mensajeParaCliente(p)) : null,
+          botonQrCuenta(clienteDelPedido, { clase: "boton boton-fantasma boton-chico qrc-en-ficha", alSesionVencida, alCerrar: () => navegar(`#/pedidos/${p.id}`) }),
         ),
         h("section", { clase: "panel" }, h("h2", null, "Historial"), historial),
       ),

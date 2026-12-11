@@ -29,6 +29,7 @@ import { barraFrasco } from "../abrir-frasco";
 import { miniatura } from "./catalogo";
 import { pantallaTransferencia } from "./transferencia";
 import "../../decants-rapida.css";
+import { avisoQrDeVenta } from "../qr-cuenta";
 
 interface Renglon {
   linea: LineaDecant;
@@ -302,8 +303,13 @@ export function seccionVentaRapida(op: {
       // los ml del frasco, ya: así la siguiente venta no se pasa
       await recargarDecants().catch(() => {});
       op.alCambiarFrascos();
-      // ventas del día y clientes nuevos: sin hacerte esperar
-      void recargarVentas().then(pintarHoy, () => {});
+      // ventas del día y clientes nuevos: sin hacerte esperar. Si el
+      // cliente no tiene cuenta, aparece el botón del QR en el aviso verde
+      void recargarVentas().then(() => {
+        pintarHoy();
+        const qr = avisoQrDeVenta(ids[0], { alSesionVencida: op.alSesionVencida });
+        if (qr && !exito.hidden) exito.append(qr);
+      }, () => {});
     } catch (e) {
       if (e instanceof ErrorDeValidacion) mostrarProblemas(e.problemas);
       else {

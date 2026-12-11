@@ -204,3 +204,15 @@ Para darle precio de varios perfumes a una persona (revendedora, cliente frecuen
 "Misma lista a otra persona" copia los perfumes y precios para otro cliente o para re-cotizar una vencida. Reglas y pruebas en `panel/negocio/preventa.ts` y `pruebas/preventa.test.ts`.
 
 Requiere aplicar una vez `supabase/migrations/20261207000000_029_preventa.sql` en el SQL Editor. Sin ella, la pantalla avisa que falta la 029; lo demás del panel funciona igual.
+
+## Que el cliente cree su cuenta con un QR (Panel → Clientes)
+
+Para clientes que das de alta en el panel (al venderles) y todavía no tienen cuenta en la página. En su ficha, en el pedido recién vendido y en el aviso verde de Decants aparece **"X todavía no tiene cuenta en la página · Mostrar QR"**.
+
+1. **Mostrar QR:** el cliente lo escanea con la cámara de su celular (o se lo mandas por WhatsApp / copias el enlace).
+2. En la página lo saluda por su nombre: **Crear mi cuenta** o **Ya tengo cuenta: entrar**. Si ya había abierto sesión, solo toca **Unir mi cuenta**.
+3. Su cuenta queda unida a SU cliente: conserva su número y ve sus compras en "Mi cuenta". Si ya tenía una cuenta propia con pedidos, esos pedidos pasan a su cliente del panel. Sus datos los respeta tal como los escribiste; solo llena los que estaban vacíos.
+
+Seguridad: el QR solo lleva un código al azar (va después del `#`, no llega al servidor). Sirve una vez, vence en 7 días y generar otro anula el anterior. La base guarda su huella SHA-256, no el código. Nunca enlaza a un admin, a un cliente dado de baja ni a uno que ya tiene cuenta confirmada. Pruebas 204–224 en `supabase/pruebas/seguridad.sql`.
+
+Requiere aplicar una vez `supabase/migrations/20261211000000_031_enlazar_cuenta.sql` en el SQL Editor.
