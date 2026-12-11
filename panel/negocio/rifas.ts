@@ -75,6 +75,28 @@ export function textoBoletoDeVenta(b: BoletoDeVenta | null): { texto: string; al
   }
 }
 
+/**
+ * Lo que se le dice a Jorge cuando una venta de varios (decants o
+ * perfumes) da un boleto por cada uno. Con uno solo es igual que
+ * textoBoletoDeVenta.
+ */
+export function textoBoletosDeVentas(res: (BoletoDeVenta | null)[]): { texto: string; alerta: boolean } | null {
+  const dados = res.filter((b): b is Extract<BoletoDeVenta, { motivo: "boleto" | "ya_tenia" }> => b?.motivo === "boleto" || b?.motivo === "ya_tenia");
+  const llena = res.find((b): b is Extract<BoletoDeVenta, { motivo: "llena" }> => b?.motivo === "llena");
+  if (dados.length <= 1 && !(dados.length === 1 && llena)) return textoBoletoDeVenta(dados[0] ?? llena ?? null);
+  if (dados.length === 0) return textoBoletoDeVenta(llena ?? null);
+  const ultimo = dados[dados.length - 1]!;
+  const numeros = dados.map((b) => fmtNumero(b.numero, b.boletos)).join(", ");
+  const faltaron = res.filter((b) => b?.motivo === "llena").length;
+  if (faltaron > 0) {
+    return { texto: `🎟️ Entró a la ${ultimo.rifa} con ${dados.length} boletos: ${numeros}. Se llenó: ${faltaron === 1 ? "faltó 1" : `faltaron ${faltaron}`}. Sortéala y abre la siguiente.`, alerta: true };
+  }
+  return {
+    texto: `🎟️ Entró a la ${ultimo.rifa} con ${dados.length} boletos: ${numeros}. ${ultimo.libres === 0 ? "¡Ya se llenó! Sortéala en Rifas." : `Quedan ${ultimo.libres} de ${ultimo.boletos}.`}`,
+    alerta: ultimo.libres === 0,
+  };
+}
+
 export function aEditable(r: Rifa): RifaEditable {
   const { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas, automatica } = r;
   return { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas, automatica };
