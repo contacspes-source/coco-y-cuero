@@ -485,9 +485,9 @@ export class ServicioPreventa {
    * Entrega: registra cada pieza como venta (una por una) y marca la
    * cotización como entregada. Si algo falla a la mitad, guarda las que
    * sí se registraron; al reintentar sigue con las que faltan.
-   * Devuelve cuántas ventas quedaron registradas.
+   * Devuelve las ventas (pedidos) que quedaron registradas, en orden.
    */
-  async entregar(c: Cotizacion): Promise<number> {
+  async entregar(c: Cotizacion): Promise<number[]> {
     if (!puedeEntregar(c)) throw new ErrorDeValidacion([{ campo: "estado", mensaje: "Primero tiene que aceptar la cotización." }]);
     if (c.productos.some((p) => p.presentacionId === null)) {
       throw new ErrorDeValidacion([{ campo: "estado", mensaje: "Uno de los perfumes ya no está en el catálogo: edita la cotización o regístralo a mano." }]);
@@ -499,7 +499,7 @@ export class ServicioPreventa {
       await this.repo.cambiarEstado(c.id, { estado: c.estado, pedidos: hechos });
     }
     await this.repo.cambiarEstado(c.id, { estado: "entregada", pedidos: hechos });
-    return hechos.length;
+    return hechos;
   }
 }
 
