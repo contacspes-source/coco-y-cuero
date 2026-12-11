@@ -1514,11 +1514,44 @@ html.con-vitrina, html.con-vitrina body { overflow: hidden; }
 .qr-tarjeta-grande .qr-texto { font-size: clamp(20px, 5cqmin, 60px); margin-top: 2.5cqmin; }
 .qr-tarjeta-grande .qr-pie { font-size: clamp(12px, 2.4cqmin, 28px); }
 
+/* Tarjeta "Los 4 juntos": sitio, WhatsApp, Instagram y Facebook */
+.qr-tarjeta-todos { padding: 24px 20px 0; overflow: hidden; }
+.qrt-cabecera { display: flex; align-items: center; gap: 14px; text-align: left; }
+.qrt-logo { width: 74px; height: 74px; object-fit: contain; }
+.qrt-nombre { margin: 0; font-family: var(--display); font-weight: 600; font-size: 38px; line-height: 1; color: var(--ebano, #2e1f16); }
+.qrt-lema { margin: 6px 0 0; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--cuero); }
+.qrt-escanea { margin: 14px 0 14px; font-family: var(--display); font-style: italic; font-size: 20px; color: var(--cuero); }
+.qrt-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 440px; }
+.qrt-celda { display: flex; flex-direction: column; align-items: center; padding: 10px 8px 12px; background: #fffcf7; border: 1px solid var(--linea-fuerte); border-radius: 14px; }
+.qrt-codigo { width: 100%; height: auto; display: block; }
+.qrt-titulo { margin: 6px 0 0; font-size: 14px; font-weight: 500; }
+.qrt-texto { margin: 0; font-family: var(--display); font-weight: 600; font-size: 18px; color: var(--cuero); overflow-wrap: anywhere; }
+.qrt-banda { align-self: stretch; margin: 18px -20px 0; padding: 12px 10px 14px; background: #2e1f16; color: #f8f1e8; display: flex; flex-direction: column; align-items: center; }
+.qrt-banda span { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #c9a888; }
+.qrt-banda strong { font-family: var(--display); font-weight: 600; font-size: 36px; line-height: 1.1; }
+/* En pantalla completa: crece con la pantalla y el número se lee de lejos */
+.qr-tarjeta-todos.qr-tarjeta-grande { padding: 0; overflow: visible; }
+.qr-tarjeta-grande .qrt-logo { width: clamp(50px, 9cqmin, 120px); height: auto; }
+.qr-tarjeta-grande .qrt-nombre { font-size: clamp(28px, 5.5cqmin, 70px); }
+.qr-tarjeta-grande .qrt-lema { font-size: clamp(10px, 1.6cqmin, 18px); }
+.qr-tarjeta-grande .qrt-escanea { font-size: clamp(16px, 2.8cqmin, 34px); margin: 1.6cqmin 0; }
+.qr-tarjeta-grande .qrt-rejilla { max-width: none; width: min(80cqw, 46cqh); gap: 1.6cqmin; }
+.qr-tarjeta-grande .qrt-titulo { font-size: clamp(12px, 1.9cqmin, 24px); }
+.qr-tarjeta-grande .qrt-texto { font-size: clamp(14px, 2.4cqmin, 30px); }
+.qr-tarjeta-grande .qrt-banda { margin: 1.8cqmin 0 0; border-radius: 14px; padding: 1cqmin 4cqmin 1.4cqmin; align-self: center; }
+.qr-tarjeta-grande .qrt-banda span { font-size: clamp(10px, 1.5cqmin, 18px); }
+.qr-tarjeta-grande .qrt-banda strong { font-size: clamp(26px, 5cqmin, 64px); }
 @media print {
   html.imprimiendo-qr body * { visibility: hidden; }
   html.imprimiendo-qr .vista-vitrina .qr-tarjeta, html.imprimiendo-qr .vista-vitrina .qr-tarjeta * { visibility: visible; }
   html.imprimiendo-qr .vista-vitrina .qr-tarjeta { position: fixed; inset: 0; justify-content: center; border: 0; background: #fff; }
   html.imprimiendo-qr .qr-codigo { width: 11cm; box-shadow: none; }
+  html.imprimiendo-qr .vista-vitrina .qr-tarjeta-todos { justify-content: flex-start; padding: 1.2cm 1cm 0; background: #f8f1e8; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html.imprimiendo-qr .qrt-rejilla { max-width: none; width: 13.5cm; gap: 0.5cm; }
+  html.imprimiendo-qr .qrt-nombre { font-size: 40pt; }
+  html.imprimiendo-qr .qrt-escanea { font-size: 18pt; }
+  html.imprimiendo-qr .qrt-banda { margin: 0.7cm 0 0; align-self: center; border-radius: 10px; padding: 0.3cm 1.5cm; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html.imprimiendo-qr .qrt-banda strong { font-size: 36pt; }
 }
 .vista-vitrina .pestanas a.pestana { text-decoration: none; }
 

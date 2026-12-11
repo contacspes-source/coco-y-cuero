@@ -17,6 +17,8 @@ import {
   SEGUNDOS_VITRINA,
   candidatosVitrina,
   datosQr,
+  DESTINOS_TARJETA,
+  urlTarjeta,
   filtrarVitrina,
   leerPreferenciasVitrina,
   listaPreciosDecants,
@@ -52,7 +54,9 @@ function guardar(p: PreferenciasVitrina) {
   }
 }
 
-let destinoQr: DestinoQr = "sitio";
+/** "todos" = la tarjeta con los 4 códigos juntos (sitio, WhatsApp, Instagram y Facebook). */
+type OpcionQr = DestinoQr | "todos";
+let destinoQr: OpcionQr = "todos";
 
 export type PestanaTianguis = "pantalla" | "precios" | "conteo" | "qr" | "transferencia";
 
@@ -576,10 +580,12 @@ function panelQr(): HTMLElement {
   const enlace = h("p", { clase: "qr-enlace" });
 
   function pintar() {
-    const opciones: [DestinoQr, string][] = [
+    const opciones: [OpcionQr, string][] = [
+      ["todos", "Los 4 juntos"],
       ["sitio", "Sitio web"],
       ["whatsapp", "WhatsApp"],
       ["instagram", "Instagram"],
+      ["facebook", "Facebook"],
     ];
     vaciar(
       chips,
@@ -587,8 +593,9 @@ function panelQr(): HTMLElement {
         h("button", { type: "button", clase: `chip-forma${destinoQr === v ? " elegida" : ""}`, role: "radio", "aria-checked": String(destinoQr === v), al: { click: () => { destinoQr = v; pintar(); } } }, t),
       ),
     );
-    vaciar(tarjeta, ...contenidoQr(destinoQr));
-    enlace.textContent = datosQr(destinoQr).url;
+    tarjeta.classList.toggle("qr-tarjeta-todos", destinoQr === "todos");
+    vaciar(tarjeta, ...(destinoQr === "todos" ? contenidoTodos() : contenidoQr(destinoQr)));
+    enlace.textContent = destinoQr === "todos" ? "Sitio, WhatsApp 565 445 4067, Instagram y Facebook en una sola hoja." : datosQr(destinoQr).url;
   }
   pintar();
 
@@ -605,7 +612,7 @@ function panelQr(): HTMLElement {
         "div",
         { clase: "qr-acciones" },
         h("button", { type: "button", clase: "boton boton-primario", al: { click: () => pantallaQr(destinoQr) } }, "⛶ Mostrar en pantalla completa"),
-        h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => void descargarQr(destinoQr) } }, "⬇ Descargar imagen"),
+        h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => void (destinoQr === "todos" ? descargarTodos() : descargarQr(destinoQr)) } }, "⬇ Descargar imagen"),
         h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => imprimirQr() } }, "🖨 Imprimir"),
       ),
       enlace,
@@ -626,10 +633,38 @@ function contenidoQr(destino: DestinoQr): Node[] {
   ];
 }
 
-function pantallaQr(destino: DestinoQr) {
+function contenidoTodos(): Node[] {
+  return [
+    h(
+      "div",
+      { clase: "qrt-cabecera" },
+      h("img", { clase: "qrt-logo", src: LOGO, alt: "" }),
+      h("div", null, h("p", { clase: "qrt-nombre" }, "Coco & Cuero"), h("p", { clase: "qrt-lema" }, "Perfumes árabes · nicho · diseñador")),
+    ),
+    h("p", { clase: "qrt-escanea" }, "Escanea con la cámara de tu celular"),
+    h(
+      "div",
+      { clase: "qrt-rejilla" },
+      ...DESTINOS_TARJETA.map((destino) => {
+        const d = datosQr(destino);
+        return h(
+          "div",
+          { clase: "qrt-celda" },
+          svgQr(urlTarjeta(destino), "qrt-codigo"),
+          h("p", { clase: "qrt-titulo" }, d.corto),
+          h("p", { clase: "qrt-texto" }, d.texto),
+        );
+      }),
+    ),
+    h("div", { clase: "qrt-banda" }, h("span", null, "Pedidos y dudas por WhatsApp"), h("strong", null, "565 445 4067")),
+  ];
+}
+
+function pantallaQr(destino: OpcionQr) {
   const { capa, cerrar, barra } = capaCompleta("vt-qr-completo", () => {});
   vaciar(barra, h("button", { type: "button", clase: "vt-boton vt-salir", al: { click: () => cerrar() } }, "✕ Salir"));
-  capa.append(h("div", { clase: "qr-tarjeta qr-tarjeta-grande" }, ...contenidoQr(destino)));
+  if (destino === "todos") capa.append(h("div", { clase: "qr-tarjeta qr-tarjeta-todos qr-tarjeta-grande" }, ...contenidoTodos()));
+  else capa.append(h("div", { clase: "qr-tarjeta qr-tarjeta-grande" }, ...contenidoQr(destino)));
 }
 
 function imprimirQr() {
@@ -691,4 +726,182 @@ async function descargarQr(destino: DestinoQr) {
   a.click();
   a.remove();
   avisar("Imagen descargada.", "exito");
+}
+
+/** Iconos sencillos dibujados a mano (no son los logos oficiales). */
+function iconoQr(ctx: CanvasRenderingContext2D, tipo: DestinoQr, cx: number, cy: number, r: number, grosor: number) {
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = "#7a4e32";
+  ctx.lineWidth = grosor;
+  const circulo = (x: number, y: number, rr: number, relleno = false) => {
+    ctx.beginPath();
+    ctx.arc(x, y, rr, 0, Math.PI * 2);
+    if (relleno) ctx.fill();
+    else ctx.stroke();
+  };
+  if (tipo === "instagram") {
+    ctx.beginPath();
+    ctx.roundRect(cx - r, cy - r, 2 * r, 2 * r, r * 0.55);
+    ctx.stroke();
+    circulo(cx, cy, r * 0.45);
+    circulo(cx + r * 0.55, cy - r * 0.55, r * 0.12, true);
+  } else if (tipo === "facebook") {
+    circulo(cx, cy, r, true);
+    ctx.fillStyle = "#fffcf7";
+    ctx.font = `700 ${Math.round(r * 1.7)}px Jost, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("f", cx + r * 0.08, cy + r * 0.12);
+  } else if (tipo === "whatsapp") {
+    circulo(cx, cy, r);
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.7, cy + r * 0.5);
+    ctx.lineTo(cx - r * 1.05, cy + r * 1.05);
+    ctx.lineTo(cx - r * 0.3, cy + r * 0.85);
+    ctx.fill();
+    for (const k of [-1, 0, 1]) circulo(cx + k * r * 0.42, cy, r * 0.14, true);
+  } else {
+    circulo(cx, cy, r);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 0.45, r, 0, 0, Math.PI * 2);
+    ctx.moveTo(cx - r, cy);
+    ctx.lineTo(cx + r, cy);
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx, cy + r);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Texto con letras separadas, centrado en cx. */
+function textoEspaciado(ctx: CanvasRenderingContext2D, texto: string, cx: number, y: number, separacion: number) {
+  const letras = [...texto];
+  const ancho = letras.reduce((t, c) => t + ctx.measureText(c).width, 0) + separacion * (letras.length - 1);
+  let x = cx - ancho / 2;
+  ctx.textAlign = "left";
+  for (const c of letras) {
+    ctx.fillText(c, x, y);
+    x += ctx.measureText(c).width + separacion;
+  }
+  ctx.textAlign = "center";
+}
+
+/**
+ * Hoja tamaño carta (2550×3300 px = 300 dpi) con los 4 códigos y el número
+ * de WhatsApp en grande: para el mostrador, el puesto o meter en las bolsas.
+ */
+async function descargarTodos() {
+  const W = 2550;
+  const H = 3300;
+  const u = W / 1000;
+  const lienzo = document.createElement("canvas");
+  lienzo.width = W;
+  lienzo.height = H;
+  const ctx = lienzo.getContext("2d")!;
+  try {
+    await Promise.all([
+      document.fonts.load("600 80px 'Cormorant Garamond'"),
+      document.fonts.load("italic 500 40px 'Cormorant Garamond'"),
+      document.fonts.load("500 30px Jost"),
+      document.fonts.load("400 20px Jost"),
+    ]);
+  } catch {
+    /* sin internet: usa letras del sistema */
+  }
+  const serif = "'Cormorant Garamond', Georgia, serif";
+  const sans = "Jost, system-ui, sans-serif";
+  ctx.fillStyle = "#f8f1e8";
+  ctx.fillRect(0, 0, W, H);
+  const borde = 75;
+  ctx.strokeStyle = "#c9a888";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(borde, borde, W - 2 * borde, H - 2 * borde);
+
+  // Cabecera: logo a la izquierda, nombre y lema a la derecha
+  const logo = await cargarImagen(LOGO);
+  const logoTam = 150 * u;
+  ctx.font = `600 ${82 * u}px ${serif}`;
+  const anchoNombre = ctx.measureText("Coco & Cuero").width;
+  const lema = "PERFUMES ÁRABES · NICHO · DISEÑADOR";
+  ctx.font = `400 ${19 * u}px ${sans}`;
+  const sep = 4.5 * u;
+  const anchoLema = [...lema].reduce((t, c) => t + ctx.measureText(c).width, 0) + sep * (lema.length - 1);
+  const anchoTexto = Math.max(anchoNombre, anchoLema);
+  const total = logoTam + 30 * u + anchoTexto;
+  let y = borde + 50 * u;
+  const x0 = (W - total) / 2;
+  if (logo) ctx.drawImage(logo, x0, y, logoTam, logoTam);
+  const tx = x0 + logoTam + 30 * u;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#2e1f16";
+  ctx.font = `600 ${82 * u}px ${serif}`;
+  ctx.fillText("Coco & Cuero", tx, y + logoTam / 2 + 8 * u);
+  ctx.fillStyle = "#7a4e32";
+  ctx.font = `400 ${19 * u}px ${sans}`;
+  let lx = tx;
+  for (const c of lema) {
+    ctx.fillText(c, lx, y + logoTam / 2 + 48 * u);
+    lx += ctx.measureText(c).width + sep;
+  }
+  ctx.textAlign = "center";
+  y += logoTam + 55 * u;
+  ctx.font = `italic 500 ${40 * u}px ${serif}`;
+  ctx.fillText("Escanea con la cámara de tu celular", W / 2, y);
+  y += 40 * u;
+
+  // Rejilla 2×2
+  const banda = 150 * u;
+  const pad = 24 * u;
+  const textoAlto = 120 * u;
+  const hueco = 32 * u;
+  // el QR toma todo lo que quepa entre la cabecera y la banda
+  const qr = Math.min(300 * u, (H - borde - banda - y - 40 * u - hueco - 2 * (pad + textoAlto)) / 2);
+  const cw = qr + 2 * pad;
+  const ch = pad + qr + textoAlto;
+  const libre = H - borde - banda - y - (2 * ch + hueco);
+  y += libre / 2;
+  DESTINOS_TARJETA.forEach((destino, i) => {
+    const d = datosQr(destino);
+    const cx0 = W / 2 - cw - hueco / 2 + (i % 2) * (cw + hueco);
+    const cy0 = y + Math.floor(i / 2) * (ch + hueco);
+    ctx.fillStyle = "#fffcf7";
+    ctx.strokeStyle = "#e6d5c4";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(cx0, cy0, cw, ch, 24 * u);
+    ctx.fill();
+    ctx.stroke();
+    dibujarQr(ctx, urlTarjeta(destino), cx0 + pad, cy0 + pad, qr);
+    const ty = cy0 + pad + qr + 38 * u;
+    ctx.font = `500 ${30 * u}px ${sans}`;
+    const anchoT = ctx.measureText(d.corto).width;
+    const r = 17 * u;
+    const ix = cx0 + cw / 2 - (2 * r + 12 * u + anchoT) / 2;
+    iconoQr(ctx, destino, ix + r, ty - 10 * u, r, 3.2 * u);
+    ctx.fillStyle = "#2e1f16";
+    ctx.textAlign = "left";
+    ctx.fillText(d.corto, ix + 2 * r + 12 * u, ty);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7a4e32";
+    ctx.font = `600 ${38 * u}px ${serif}`;
+    ctx.fillText(d.texto, cx0 + cw / 2, ty + 54 * u);
+  });
+
+  // Banda con el número de WhatsApp
+  const by = H - borde - banda;
+  ctx.fillStyle = "#2e1f16";
+  ctx.fillRect(borde, by, W - 2 * borde, banda);
+  ctx.fillStyle = "#c9a888";
+  ctx.font = `500 ${20 * u}px ${sans}`;
+  textoEspaciado(ctx, "PEDIDOS Y DUDAS POR WHATSAPP", W / 2, by + 46 * u, 6 * u);
+  ctx.fillStyle = "#f8f1e8";
+  ctx.font = `600 ${74 * u}px ${serif}`;
+  ctx.fillText("565 445 4067", W / 2, by + 118 * u);
+
+  const a = h("a", { href: lienzo.toDataURL("image/png"), download: "qr-cocoycuero-redes-y-whatsapp.png" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  avisar("Imagen descargada. Es tamaño carta: imprímela al 100 %.", "exito");
 }
