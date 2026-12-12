@@ -5,7 +5,8 @@
  */
 import type { Rifa, TipoRifaAutomatica } from "../../compartido/tipos";
 import { mensajeDe } from "../negocio/errores";
-import { NOMBRE_TIPO_AUTOMATICA, resumenRifa, boletosDe, rifaAutomaticaAbierta, textoBoletoDeVenta } from "../negocio/rifas";
+import type { BoletoDeVenta } from "../../compartido/tipos";
+import { NOMBRE_TIPO_AUTOMATICA, resumenRifa, boletosDe, rifaAutomaticaAbierta, textoBoletosDeVentas } from "../negocio/rifas";
 import { servicios } from "./estado";
 import { avisar, h } from "./ui";
 
@@ -32,15 +33,28 @@ export function avisoRifa(a: { rifa: Rifa; libres: number }): HTMLElement {
   );
 }
 
-/** Después de registrar la venta: le da su boleto y lo avisa (también justo después de `despuesDe`, si se da). */
-export async function darBoletoDeVenta(pedidoId: number, despuesDe?: Element | null): Promise<void> {
+/**
+ * Después de registrar la venta: un boleto por cada venta (cada decant o
+ * perfume), y lo avisa (también justo después de `despuesDe`, si se da).
+ */
+export async function darBoletoDeVenta(pedidoIds: number | number[], despuesDe?: Element | null): Promise<void> {
+  const ids = Array.isArray(pedidoIds) ? pedidoIds : [pedidoIds];
+  const res: (BoletoDeVenta | null)[] = [];
   try {
-    const t = textoBoletoDeVenta(await servicios.rifas.boletoPorVenta(pedidoId));
+    for (const id of ids) {
+      const b = await servicios.rifas.boletoPorVenta(id);
+      res.push(b);
+      if (b?.motivo === "llena") break;
+    }
+    // las que ya no alcanzaron cuentan como "llena"
+    const llena = res.at(-1);
+    if (llena?.motivo === "llena") for (let i = res.length; i < ids.length; i++) res.push(llena);
+    const t = textoBoletosDeVentas(res);
     if (!t) return;
     avisar(t.texto, t.alerta ? "error" : "exito");
     despuesDe?.after(h("p", { clase: `rifa-aviso${t.alerta ? " alerta" : ""}` }, t.texto));
   } catch (e) {
-    avisar(`La venta quedó, pero no se dio el boleto de la rifa: ${mensajeDe(e)}. Apártalo a mano en Rifas.`, "error");
+    avisar(`La venta quedó, pero no se ${ids.length > 1 ? "dieron todos los boletos" : "dio el boleto"} de la rifa: ${mensajeDe(e)}. Apártalo a mano en Rifas.`, "error");
   }
 }
 

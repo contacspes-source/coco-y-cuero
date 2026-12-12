@@ -47,13 +47,13 @@ import {
 } from "../negocio/catalogo";
 import { cargarCatalogo, conviene } from "../negocio/servicio";
 import { CONFIG, linkWhatsApp } from "./config";
-import { iconoFamilia, iconoWhatsApp } from "./iconos";
+import { iconoFacebook, iconoFamilia, iconoInstagram, iconoWhatsApp } from "./iconos";
 import { LOGOS_MARCAS } from "./logos-marcas";
 import { abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./cuenta";
 import { vistaDetalle } from "./detalle";
 import { iniciarPortada } from "./portada";
 import { abrirHoja, cerrarHoja, hojaAbierta } from "./hoja";
-import { medirClicsWhatsApp, medirVerPerfume } from "./medicion";
+import { medirClicsFacebook, medirClicsInstagram, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -868,6 +868,16 @@ const waFlotante = $<HTMLAnchorElement>("wa-flotante");
 waFlotante.prepend(iconoWhatsApp());
 waFlotante.href = linkWhatsApp("Hola, vengo de la página de Coco & Cuero. ¿Me ayudan a elegir un perfume?");
 medirClicsWhatsApp();
+// Instagram flotante: encima del de WhatsApp, mismo comportamiento
+const igFlotante = $<HTMLAnchorElement>("ig-flotante");
+igFlotante.append(iconoInstagram());
+igFlotante.href = CONFIG.instagram;
+medirClicsInstagram();
+// Facebook flotante: encima del de Instagram, mismo comportamiento
+const fbFlotante = $<HTMLAnchorElement>("fb-flotante");
+fbFlotante.append(iconoFacebook());
+fbFlotante.href = CONFIG.facebook;
+medirClicsFacebook();
 
 for (const id of ["wa-portada", "wa-originales", "wa-pie", "wa-vacio"]) {
   const a = document.getElementById(id) as HTMLAnchorElement | null;
@@ -876,8 +886,14 @@ for (const id of ["wa-portada", "wa-originales", "wa-pie", "wa-vacio"]) {
   a.target = "_blank";
   a.rel = "noopener";
 }
-($<HTMLAnchorElement>("ig-pie")).href = CONFIG.instagram;
-($<HTMLAnchorElement>("fb-pie")).href = CONFIG.facebook;
+const igPie = $<HTMLAnchorElement>("ig-pie");
+igPie.href = CONFIG.instagram;
+igPie.target = "_blank";
+igPie.rel = "noopener";
+const fbPie = $<HTMLAnchorElement>("fb-pie");
+fbPie.href = CONFIG.facebook;
+fbPie.target = "_blank";
+fbPie.rel = "noopener";
 $("anio").textContent = String(new Date().getFullYear());
 
 // ------------------------------------------------------------ portada

@@ -29,7 +29,7 @@ import {
   type SesionActual,
   validarRegistro,
 } from "../negocio/cuenta";
-import { cuenta, enlaceAlAbrir } from "../negocio/servicio";
+import { cuenta, enlaceAlAbrir, vinoDeQr } from "../negocio/servicio";
 import { CIUDADES, DESCUENTO_BIENVENIDA, OTRA_CIUDAD } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
 import { medirApartado } from "./medicion";
@@ -212,7 +212,128 @@ async function prepararSesion() {
       // quedó confirmada, pero la sesión no se pudo crear aquí
       abrirEntrar(undefined, "¡Tu cuenta quedó confirmada! Entra con tu correo y contraseña.");
     }
+  } else if (vinoDeQr) {
+    void abrirEnlace();
   }
+}
+
+// ------------------------------------------------------------ QR de la tienda
+/**
+ * Con sesión abierta y un código del QR guardado: une la cuenta con el
+ * cliente de la tienda. Si falla, avisa pero no detiene lo demás.
+ */
+async function enlazarSiHayCodigo(): Promise<void> {
+  const codigo = cuenta.enlacePendiente();
+  if (!codigo || !sesion) return;
+  try {
+    const r = await cuenta.enlazarMiCuenta(codigo);
+    avisar(`¡Listo${r.nombre ? `, ${r.nombre}` : ""}! Tu cuenta quedó unida a tus compras de la tienda (cliente #${r.numeroCliente}).`, "exito");
+    await refrescarSesion();
+  } catch (e) {
+    avisar(mensaje(e), "error");
+  }
+}
+
+/**
+ * Pantalla que ve el cliente al escanear el QR que le enseñan en la
+ * tienda: le da la bienvenida por su nombre y lo lleva a crear su
+ * cuenta o a entrar con la que ya tiene. La cuenta se une a su
+ * expediente de la tienda (mismo número de cliente, sus compras).
+ */
+export async function abrirEnlace(): Promise<void> {
+  const codigo = cuenta.enlacePendiente();
+  if (!codigo) return;
+  const hoja = abrirHoja({ etiqueta: "Tu cuenta de Coco & Cuero", clase: "hoja-angosta hoja-enlace" });
+  hoja.pintar(...encabezado("Un momento…"), h("p", { clase: "cta-texto" }, "Revisando tu código…"));
+  await prepararSesion();
+  let r: { valido: boolean; nombre: string | null };
+  try {
+    r = await cuenta.revisarEnlace(codigo);
+  } catch (e) {
+    hoja.pintar(
+      ...encabezado("No pudimos revisar tu código", mensaje(e)),
+      h("button", { type: "button", clase: "boton boton-oscuro boton-ancho", al: { click: () => void abrirEnlace() } }, "Intentar de nuevo"),
+    );
+    return;
+  }
+  if (!r.valido) {
+    cuenta.olvidarEnlace();
+    hoja.pintar(
+      ...encabezado("Este código ya no sirve", "Ya se usó o pasaron más de 7 días. Pide que te enseñen uno nuevo en la tienda o escríbenos."),
+      h(
+        "a",
+        { clase: "boton boton-linea boton-ancho", href: linkWhatsApp("Hola, quiero enlazar mi cuenta de Coco & Cuero y mi código ya no sirve."), target: "_blank", rel: "noopener" },
+        "Escribir por WhatsApp",
+      ),
+      ...(sesion ? [] : [h("button", { type: "button", clase: "boton boton-oscuro boton-ancho", al: { click: () => void abrirRegistro() } }, "Crear mi cuenta de todas formas")]),
+      h("button", { clase: "enlace cta-seguir", type: "button", al: { click: cerrarHoja } }, "Seguir viendo perfumes"),
+    );
+    return;
+  }
+
+  const hola = r.nombre ? `¡Hola, ${r.nombre}!` : "¡Hola!";
+  const beneficios = h(
+    "ul",
+    { clase: "enlace-beneficios" },
+    h("li", null, "Ves tus compras de la tienda en «Mi cuenta»."),
+    h("li", null, "Conservas tu número de cliente."),
+    h("li", null, "Apartas perfumes en línea cuando quieras."),
+  );
+  if (sesion) {
+    const s = sesion;
+    const error = errorGeneral();
+    const unir = h("button", { type: "button", clase: "boton boton-oscuro boton-ancho" }, "Unir mi cuenta");
+    unir.addEventListener("click", async () => {
+      vaciar(error);
+      try {
+        await conBotonOcupado(unir, "Uniendo…", async () => {
+          const x = await cuenta.enlazarMiCuenta(codigo);
+          avisar(`¡Listo${x.nombre ? `, ${x.nombre}` : ""}! Tu cuenta quedó unida a tus compras (cliente #${x.numeroCliente}).`, "exito");
+          await refrescarSesion();
+        });
+        void abrirMiCuenta();
+      } catch (e) {
+        error.textContent = mensaje(e);
+      }
+    });
+    hoja.pintar(
+      ...encabezado(hola, `Une tus compras de la tienda con tu cuenta ${s.correo}.`),
+      beneficios,
+      error,
+      unir,
+      h(
+        "p",
+        { clase: "cta-cambio" },
+        "¿No es tu cuenta? ",
+        h(
+          "button",
+          {
+            type: "button",
+            clase: "enlace",
+            al: {
+              click: async () => {
+                await cuenta.salir();
+                void abrirEnlace();
+              },
+            },
+          },
+          "Salir y usar otra",
+        ),
+      ),
+    );
+    return;
+  }
+  hoja.pintar(
+    ...encabezado(hola, "Crea tu cuenta en un minuto y queda unida a tus compras de la tienda."),
+    beneficios,
+    h("button", { type: "button", clase: "boton boton-oscuro boton-ancho", al: { click: () => void abrirRegistro() } }, "Crear mi cuenta"),
+    h(
+      "button",
+      { type: "button", clase: "boton boton-linea boton-ancho", al: { click: () => abrirEntrar(undefined, "Entra con tu cuenta y la unimos a tus compras de la tienda.") } },
+      "Ya tengo cuenta: entrar",
+    ),
+    h("p", { clase: "cta-nota" }, "Tu código sirve una sola vez y vence en 7 días."),
+  );
 }
 
 // ------------------------------------------------------------ piezas
@@ -500,6 +621,8 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
             await prepararSesion();
             await cuenta.entrar(correoIn.value, clave.value, token);
             await refrescarSesion();
+            // vino del QR de la tienda: su cuenta se une a ese cliente
+            await enlazarSiHayCodigo();
             if (continuar) continuar();
             else abrirMiCuenta();
           });
@@ -613,7 +736,7 @@ export async function abrirRegistro(continuar?: () => void) {
             // los errores de los campos se ven antes de gastar la verificación
             const problemas = validarRegistro(datos);
             if (problemas.length) throw new ErrorDeValidacion(problemas);
-            let r: { requiereConfirmacion: boolean };
+            let r: { requiereConfirmacion: boolean; conEnlace: boolean };
             try {
               const token = await captcha.token();
               r = await cuenta.registrar(datos, volverAqui(), token);
@@ -634,7 +757,7 @@ export async function abrirRegistro(continuar?: () => void) {
               });
             } else {
               await refrescarSesion();
-              avisar("¡Bienvenido a Coco & Cuero!", "exito");
+              avisar(r.conEnlace ? "¡Bienvenido! Tu cuenta quedó unida a tus compras de la tienda." : "¡Bienvenido a Coco & Cuero!", "exito");
               if (continuar) continuar();
               else abrirMiCuenta();
             }
@@ -701,7 +824,12 @@ export async function abrirRegistro(continuar?: () => void) {
         h("button", { type: "button", clase: "enlace cta-volver", al: { click: cerrarHoja } }, "← Volver a la tienda"),
         h("span", { clase: "cta-marca" }, "Coco & Cuero"),
       ),
-      ...encabezado("Crear cuenta", `Recibes tu número de cliente, apartas en línea y te llevas ${PORCENTAJE} de descuento en tu primera compra.`),
+      ...encabezado(
+        "Crear cuenta",
+        cuenta.enlacePendiente()
+          ? "Tu cuenta quedará unida a tus compras de la tienda y conservas tu número de cliente."
+          : `Recibes tu número de cliente, apartas en línea y te llevas ${PORCENTAJE} de descuento en tu primera compra.`,
+      ),
       form,
       h("p", { clase: "cta-cambio" }, "¿Ya tienes cuenta? ", h("button", { type: "button", clase: "enlace", al: { click: () => abrirEntrar(continuar) } }, "Entra")),
     );

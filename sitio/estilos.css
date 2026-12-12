@@ -497,6 +497,9 @@ html.con-hoja{overflow:hidden}
 .cta-error-acciones .boton{padding:9px 16px;font-size:15px}
 .cta-seguir{display:block;margin:2px auto 0;font-size:14px}
 .cta-nota{margin:0;font-size:12.5px;color:var(--tinta-suave)}
+.hoja-enlace .hoja-cuerpo>*+*{margin-top:12px}
+.enlace-beneficios{margin:0 0 8px;padding:14px 16px 14px 34px;background:var(--crema);border-radius:var(--radio-chico);font-size:14.5px;line-height:1.6;color:var(--tinta)}
+.enlace-beneficios li::marker{color:var(--cuero)}
 .cta-cambio{margin:0;font-size:14px;color:var(--tinta-suave)}
 .boton-ancho{width:100%;justify-content:center}
 .boton:disabled{opacity:.55;cursor:default}
@@ -1223,6 +1226,40 @@ html.encabezado-oculto .barra-fija{top:0}
 @media (max-width:620px){
   .wa-flotante{right:14px;height:54px;padding:0 15px}
   .wa-flotante-texto{display:none}
+}
+
+/* Instagram flotante: redondo, encima del de WhatsApp (que pesa más) */
+.ig-flotante{
+  position:fixed;right:18px;bottom:calc(16px + 56px + 12px + env(safe-area-inset-bottom));z-index:28;
+  display:grid;place-items:center;width:52px;height:52px;border-radius:50%;color:#fff;
+  background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%);
+  box-shadow:0 10px 30px rgba(46,31,22,.28);transition:transform .18s ease,filter .18s ease;
+  animation:wa-entra .6s var(--salto) 1.05s backwards;
+}
+.ig-flotante:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.ig-flotante:active{transform:scale(.94)}
+.ig-flotante svg{width:26px;height:26px;fill:currentColor}
+.con-hoja .ig-flotante{display:none}
+@media (max-width:620px){
+  /* con Facebook ya son tres: en teléfono los redondos bajan a 44 px para estorbar menos */
+  .ig-flotante{right:19px;width:44px;height:44px;bottom:calc(16px + 54px + 8px + env(safe-area-inset-bottom))}
+  .ig-flotante svg{width:22px;height:22px}
+}
+
+/* Facebook flotante: redondo, encima del de Instagram */
+.fb-flotante{
+  position:fixed;right:18px;bottom:calc(16px + 56px + 12px + 52px + 10px + env(safe-area-inset-bottom));z-index:28;
+  display:grid;place-items:center;width:52px;height:52px;border-radius:50%;color:#fff;background:#1877f2;
+  box-shadow:0 10px 30px rgba(46,31,22,.28);transition:transform .18s ease,background .18s ease;
+  animation:wa-entra .6s var(--salto) 1.2s backwards;
+}
+.fb-flotante:hover{transform:translateY(-2px);background:#0f66d8}
+.fb-flotante:active{transform:scale(.94)}
+.fb-flotante svg{width:27px;height:27px;fill:currentColor}
+.con-hoja .fb-flotante{display:none}
+@media (max-width:620px){
+  .fb-flotante{right:19px;width:44px;height:44px;bottom:calc(16px + 54px + 8px + 44px + 8px + env(safe-area-inset-bottom))}
+  .fb-flotante svg{width:23px;height:23px}
 }
 
 /* --------------------------------------------- "ver más" del catálogo */

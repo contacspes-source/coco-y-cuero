@@ -83,3 +83,36 @@ export function medirClicsWhatsApp() {
     true,
   );
 }
+
+/**
+ * Clics que van al Instagram de la tienda (botón flotante y pie). Solo a
+ * GTM como "clic_instagram": no se manda "Contact" al píxel de Meta para no
+ * mezclar a quien solo va a ver fotos con quien escribe para comprar.
+ */
+export function medirClicsInstagram() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.('a[href*="instagram.com/"]');
+      if (!a) return;
+      enviar({ event: "clic_instagram", origen: origenDeEnlace(a) });
+    },
+    true,
+  );
+}
+
+/**
+ * Clics que van al Facebook de la tienda (botón flotante y pie). Igual que
+ * Instagram: solo a GTM como "clic_facebook", sin "Contact" al píxel.
+ */
+export function medirClicsFacebook() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.('a[href*="facebook.com/"]');
+      if (!a) return;
+      enviar({ event: "clic_facebook", origen: origenDeEnlace(a) });
+    },
+    true,
+  );
+}

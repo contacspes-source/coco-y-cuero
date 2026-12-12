@@ -233,7 +233,7 @@ describe("ServicioPreventa", () => {
     const { repo, llamadas } = repoFalso();
     const ventas: NuevoPedido[] = [];
     const s = new ServicioPreventa(repo, async (n) => { ventas.push(n); return 100 + ventas.length; });
-    expect(await s.entregar(cot({ estado: "recibida", pagos: [pago(2900)] }))).toBe(3);
+    expect(await s.entregar(cot({ estado: "recibida", pagos: [pago(2900)] }))).toEqual([101, 102, 103]);
     expect(ventas).toHaveLength(3);
     expect(llamadas.estados.at(-1)).toEqual({ estado: "entregada", pedidos: [101, 102, 103] });
   });
@@ -245,7 +245,7 @@ describe("ServicioPreventa", () => {
     await expect(s.entregar(cot({ estado: "anticipo", pagos: [pago(1450)] }))).rejects.toThrow("sin red");
     expect(llamadas.estados.at(-1)).toEqual({ estado: "anticipo", pedidos: [201] });
     // la base ya guardó el primer pedido
-    expect(await s.entregar(cot({ estado: "anticipo", pagos: [pago(1450)], pedidos: [201] }))).toBe(3);
+    expect(await s.entregar(cot({ estado: "anticipo", pagos: [pago(1450)], pedidos: [201] }))).toHaveLength(3);
     expect(llamadas.estados.at(-1)).toEqual({ estado: "entregada", pedidos: [201, 203, 204] });
   });
 

@@ -16,6 +16,7 @@
 import type { Bitmap } from "../negocio/etiquetas";
 import {
   CAMPOS_POR_OMISION,
+  claveMarca,
   cambiarNombreEtiqueta,
   nombreEnEtiqueta,
   TAMANOS_ETIQUETA,
@@ -142,6 +143,122 @@ export function logoListo(): Promise<void> {
   return cargaLogo;
 }
 
+// ------------------------------------------------------------ logos de marca
+/**
+ * Logos de marca (opcional): los subes una vez por marca y se guardan
+ * en Supabase Storage (marcas/<marca>.png), así los ve el iPad y la
+ * compu de la tienda. No se bajan de internet: los logos tienen dueño.
+ */
+let logosMarca: Record<string, string> | null = null;
+let cargaLogosMarca: Promise<Record<string, string>> | null = null;
+const imagenesMarca = new Map<string, Promise<HTMLImageElement | null>>();
+
+/** Lista de logos subidos (una vez por sesión; `otraVez` la vuelve a pedir). */
+export function cargarLogosDeMarca(otraVez = false): Promise<Record<string, string>> {
+  if (!cargaLogosMarca || otraVez) {
+    cargaLogosMarca = servicios.etiquetas.logosDeMarca().then(
+      (r) => (logosMarca = r),
+      () => (logosMarca = logosMarca ?? {}),
+    );
+  }
+  return cargaLogosMarca;
+}
+
+/** URL del logo de esa marca, si ya lo subiste (y ya se cargó la lista). */
+export const logoDeMarca = (marca: string | null | undefined): string | null => (marca ? logosMarca?.[claveMarca(marca)] ?? null : null);
+
+function imagenDeMarca(url: string): Promise<HTMLImageElement | null> {
+  if (!imagenesMarca.has(url)) {
+    imagenesMarca.set(
+      url,
+      new Promise((listo) => {
+        const img = new Image();
+        // sin esto el lienzo queda "manchado" y no se puede imprimir
+        img.crossOrigin = "anonymous";
+        img.onload = () => listo(img);
+        img.onerror = () => listo(null);
+        img.src = url;
+      }),
+    );
+  }
+  return imagenesMarca.get(url)!;
+}
+const imagenLista = new Map<string, HTMLImageElement>();
+
+/** Deja listas las imágenes (logo de la tienda y de las marcas) antes de dibujar. */
+export async function imagenesListas(textos: TextoEtiqueta[]): Promise<void> {
+  const esperas: Promise<unknown>[] = [];
+  if (textos.some((x) => x.logo)) esperas.push(logoListo());
+  for (const url of new Set(textos.map((x) => x.logoMarca).filter((u): u is string => !!u))) {
+    esperas.push(imagenDeMarca(url).then((img) => { if (img) imagenLista.set(url, img); }));
+  }
+  await Promise.all(esperas);
+}
+
+/**
+ * Prepara el logo que subes: lo recorta al dibujo (quita el blanco o lo
+ * transparente de alrededor), lo achica y lo pasa a blanco y negro, que
+ * es lo que imprime la térmica. Regresa un PNG.
+ */
+export async function prepararLogoDeMarca(archivo: Blob): Promise<{ png: Blob; vista: string }> {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, mal) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => mal(new Error("No se pudo abrir la imagen. Usa PNG o JPG."));
+      i.src = url;
+    });
+    const w0 = img.naturalWidth;
+    const h0 = img.naturalHeight;
+    const base = h("canvas", { width: w0, height: h0 });
+    const b = base.getContext("2d", { willReadFrequently: true })!;
+    b.fillStyle = "#fff";
+    b.fillRect(0, 0, w0, h0);
+    b.drawImage(img, 0, 0);
+    const d = b.getImageData(0, 0, w0, h0).data;
+    const oscuro = (i: number) => 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]! < 170;
+    let x1 = w0, y1 = h0, x2 = -1, y2 = -1;
+    for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (oscuro((y * w0 + x) * 4)) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+    if (x2 < 0) throw new Error("La imagen está en blanco. Usa el logo en negro sobre fondo blanco o transparente.");
+    const rw = x2 - x1 + 1;
+    const rh = y2 - y1 + 1;
+    // 480 × 160 puntos sobra para 51 × 25 mm (8 puntos por mm)
+    const k = Math.min(1, 480 / rw, 160 / rh);
+    const w = Math.max(1, Math.round(rw * k));
+    const hh = Math.max(1, Math.round(rh * k));
+    const c = h("canvas", { width: w, height: hh });
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, hh);
+    ctx.drawImage(base, x1, y1, rw, rh, 0, 0, w, hh);
+    const px = ctx.getImageData(0, 0, w, hh);
+    for (let i = 0; i < px.data.length; i += 4) {
+      const v = 0.299 * px.data[i]! + 0.587 * px.data[i + 1]! + 0.114 * px.data[i + 2]! < 170 ? 0 : 255;
+      px.data[i] = px.data[i + 1] = px.data[i + 2] = v;
+      px.data[i + 3] = 255;
+    }
+    ctx.putImageData(px, 0, 0);
+    const png = await new Promise<Blob>((ok, mal) => c.toBlob((x) => (x ? ok(x) : mal(new Error("No se pudo preparar el logo."))), "image/png"));
+    return { png, vista: c.toDataURL("image/png") };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Sube el logo de la marca y actualiza la lista. */
+export async function guardarLogoDeMarca(marca: string, png: Blob): Promise<void> {
+  const url = await servicios.etiquetas.subirLogoDeMarca(marca, png);
+  logosMarca = { ...(logosMarca ?? {}), [claveMarca(marca)]: url };
+}
+
+export async function quitarLogoDeMarca(marca: string): Promise<void> {
+  await servicios.etiquetas.quitarLogoDeMarca(marca);
+  const r = { ...(logosMarca ?? {}) };
+  delete r[claveMarca(marca)];
+  logosMarca = r;
+}
+
 // ------------------------------------------------------------ dibujo
 const FUENTE = "-apple-system, system-ui, 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
@@ -179,11 +296,20 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   while (detalle > 10 && !cabe(`500 ${detalle}px ${FUENTE}`, texto.detalle)) detalle--;
   let chico = Math.max(10, Math.round(alto * 0.15));
   while (chico > 9 && !(cabe(`600 ${chico}px ${FUENTE}`, texto.arriba) && cabe(`italic 500 ${chico}px ${FUENTE}`, texto.abajo))) chico--;
-  const arriba = texto.arriba ? chico + 2 : 0;
+  // logo de la marca arriba: una franja de ~28 % del alto, centrado en el espacio del texto
+  const imgMarca = texto.logoMarca ? imagenLista.get(texto.logoMarca) ?? null : null;
+  const franjaMarca = imgMarca ? Math.round(alto * (t.tienda ? 0.28 : 0.3)) : 0;
+  const arriba = imgMarca ? franjaMarca + 3 : texto.arriba ? chico + 2 : 0;
   const abajo = texto.abajo ? chico + 2 : 0;
   const espacioNombre = alto - detalle - arriba - abajo - margen * 2 - (detalle ? 2 : 0);
 
-  if (texto.arriba) {
+  if (imgMarca) {
+    const k = Math.min(franjaMarca / imgMarca.naturalHeight, util / imgMarca.naturalWidth);
+    const w = imgMarca.naturalWidth * k;
+    const hh = imgMarca.naturalHeight * k;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(imgMarca, cx - w / 2, margen + (franjaMarca - hh) / 2, w, hh);
+  } else if (texto.arriba) {
     ctx.font = `600 ${chico}px ${FUENTE}`;
     ctx.fillText(texto.arriba, cx, margen + chico * 0.85, util);
   }
@@ -245,7 +371,7 @@ export function aBitmap(c: HTMLCanvasElement): Bitmap {
 
 /** Comparte la imagen (iPad: "Guardar imagen" → Fotos) o la descarga. */
 export async function compartirEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta): Promise<void> {
-  if (texto.logo) await logoListo();
+  await imagenesListas([texto]);
   const c = dibujarEtiqueta(texto, t, 4);
   const blob = await new Promise<Blob>((r, x) => c.toBlob((b) => (b ? r(b) : x(new Error("No se pudo crear la imagen."))), "image/png"));
   const nombre = `etiqueta-${texto.nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "decant"}.png`;
@@ -279,7 +405,7 @@ export function imprimirEnTienda(texto: TextoEtiqueta, t: TamanoEtiqueta, copias
 /** Varias etiquetas (distintas o repetidas) en una sola impresión: una página cada una. */
 export async function imprimirLote(textos: TextoEtiqueta[], t: TamanoEtiqueta): Promise<void> {
   if (textos.length === 0) return;
-  if (textos.some((x) => x.logo)) await logoListo();
+  await imagenesListas(textos);
   // la misma etiqueta repetida se dibuja una vez
   const urls = new Map<string, string>();
   const urlDe = (x: TextoEtiqueta) => {
@@ -349,7 +475,7 @@ export async function imprimirVarias(textos: TextoEtiqueta[]): Promise<void> {
 /** Imprime por Bluetooth con las preferencias guardadas. */
 export async function imprimirEtiqueta(texto: TextoEtiqueta, copias = 1): Promise<void> {
   const p = preferencias();
-  if (texto.logo) await logoListo();
+  await imagenesListas([texto]);
   const bitmap = aBitmap(dibujarEtiqueta(texto, tamanoEtiqueta(p.tamano)));
   await servicios.etiquetas.imprimir(bitmap, { densidad: p.densidad, voltear: p.voltear, copias });
 }
@@ -360,7 +486,7 @@ export function tarjetaEtiqueta(texto: TextoEtiqueta): HTMLElement {
   const t = tamanoEtiqueta(preferencias().tamano);
   const previa = h("div", { clase: `etiqueta-previa${t.tienda ? " etiqueta-previa-tienda" : ""}` });
   previa.replaceChildren(dibujarEtiqueta(texto, t, 3));
-  if (texto.logo) void logoListo().then(() => previa.replaceChildren(dibujarEtiqueta(texto, t, 3)));
+  if (texto.logo || texto.logoMarca) void imagenesListas([texto]).then(() => previa.replaceChildren(dibujarEtiqueta(texto, t, 3)));
   const copias = h("input", { type: "number", min: 1, max: 10, value: 1, inputmode: "numeric", clase: "etiqueta-copias", "aria-label": "Copias" });
   const nCopias = () => Math.max(1, Math.min(10, Number(copias.value) || 1));
   const imprimir = h("button", { type: "button", clase: "boton boton-primario" }, "Imprimir etiqueta");

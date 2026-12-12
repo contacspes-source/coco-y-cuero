@@ -137,6 +137,30 @@ function pintarMarco() {
   );
 }
 
+/**
+ * Si el menú tiene su propio scroll (barra lateral en pantalla bajita o
+ * barra de arriba en iPad vertical) y la sección
+ * activa quedó fuera de vista, lo desplaza hasta mostrarla. Solo mueve el
+ * menú, nunca la página.
+ */
+function mostrarEnlaceActivo() {
+  const nav = document.querySelector<HTMLElement>(".navegacion");
+  const activo = nav?.querySelector<HTMLElement>("a.activo");
+  if (!nav || !activo) return;
+  const caja = nav.getBoundingClientRect();
+  const a = activo.getBoundingClientRect();
+  // barra lateral (computadora): scroll vertical
+  if (nav.scrollHeight > nav.clientHeight + 1) {
+    if (a.top < caja.top) nav.scrollTop -= caja.top - a.top + 12;
+    else if (a.bottom > caja.bottom) nav.scrollTop += a.bottom - caja.bottom + 12;
+  }
+  // barra arriba (iPad vertical): scroll horizontal
+  if (nav.scrollWidth > nav.clientWidth + 1) {
+    if (a.left < caja.left) nav.scrollLeft -= caja.left - a.left + 12;
+    else if (a.right > caja.right) nav.scrollLeft += a.right - caja.right + 12;
+  }
+}
+
 // ------------------------------------------------------------ rutas
 let rutaActual = "";
 
@@ -164,6 +188,7 @@ function enrutar(forzar = false) {
   document.querySelectorAll<HTMLElement>(".navegacion a, .atajo-vitrina").forEach((a) => {
     a.classList.toggle("activo", a.dataset.ruta === seccionDelMenu(ruta));
   });
+  mostrarEnlaceActivo();
 
   // secciones de ventas: se recargan al entrar para ver siempre lo último
   const ventas = /^#\/(pedidos|clientes|venta|deudores|decants|inventario|preventa)/.test(ruta);
@@ -195,8 +220,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);
-  } else if (ruta === "#/compras" || ruta === "#/compras/gastos") {
-    vista = vistaCompras(ruta === "#/compras" ? "mercancia" : "gastos", sesionVencida);
+  } else if (ruta === "#/compras" || ruta === "#/compras/mercancia" || ruta === "#/compras/gastos") {
+    vista = vistaCompras(ruta === "#/compras" ? "resumen" : ruta === "#/compras/mercancia" ? "mercancia" : "gastos", sesionVencida);
   } else if (ruta === "#/precios") {
     vista = vistaPreciosCostos(sesionVencida);
   } else if (ruta === "#/precios/masivo") {
@@ -209,9 +234,9 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaPreventa(preventa, navegar, sesionVencida);
   } else if (rifa) {
     vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
-  } else if (/^#\/vitrina(\/(qr|precios|conteo))?$/.test(ruta)) {
+  } else if (/^#\/vitrina(\/(qr|precios|conteo|transferencia))?$/.test(ruta)) {
     const p = ruta.split("/")[2];
-    vista = vistaVitrina(p === "qr" || p === "precios" || p === "conteo" ? p : "pantalla", sesionVencida);
+    vista = vistaVitrina(p === "qr" || p === "precios" || p === "conteo" || p === "transferencia" ? p : "pantalla", sesionVencida);
   } else if (ruta === "#/deudores") {
     vista = vistaDeudores(sesionVencida);
   } else if (venta) {
