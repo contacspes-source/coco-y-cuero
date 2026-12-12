@@ -13,7 +13,6 @@ import {
   CONCENTRACIONES,
   FAMILIAS,
   PRESENTACIONES,
-  esBodyMist,
   RANGOS_PRECIO,
   claveDeTipo,
   cuantosExtra,
@@ -309,21 +308,18 @@ const ICONO_PALOMA = () => {
 
 /** Ficha de filtro: con foto (frasco) o lisa (solo texto). */
 function fichaFiltro(opciones: { nombre: string; n: number | null; activa: boolean; foto?: string; alClic: () => void; desactivada?: boolean }) {
-  const { nombre, n, activa, alClic, desactivada } = opciones;
-  // "frascos.webp" → foto de la carpeta de filtros; "/assets/…" o "https://…" → foto de un producto (fondo blanco)
-  const deProducto = Boolean(opciones.foto && /^(\/|https?:)/.test(opciones.foto));
-  const foto = opciones.foto && !deProducto ? FOTOS_FILTRO + opciones.foto : opciones.foto;
+  const { nombre, n, activa, foto, alClic, desactivada } = opciones;
   const cuenta = n === null ? null : `${n} ${n === 1 ? "perfume" : "perfumes"}`;
   return h(
     "button",
     {
       type: "button",
-      clase: `ff${foto ? " ff-foto" : " ff-lisa"}${deProducto ? " ff-producto" : ""}${activa ? " activa" : ""}`,
+      clase: `ff${foto ? " ff-foto" : " ff-lisa"}${activa ? " activa" : ""}`,
       "aria-pressed": String(activa),
       disabled: Boolean(desactivada) && !activa,
       al: { click: alClic },
     },
-    foto ? h("img", { src: foto, alt: "", loading: "lazy", decoding: "async" }) : null,
+    foto ? h("img", { src: FOTOS_FILTRO + foto, alt: "", loading: "lazy", decoding: "async" }) : null,
     foto ? h("span", { clase: "ff-velo", "aria-hidden": "true" }) : null,
     h("span", { clase: "ff-texto" }, h("span", { clase: "ff-nombre" }, nombre), cuenta ? h("span", { clase: "ff-cuenta" }, cuenta) : null),
     ICONO_PALOMA(),
@@ -611,8 +607,6 @@ function pintarControles() {
   pintarRuleta();
 
   // presentación: estuches de regalo, solo el perfume o body mist
-  // (body mist no tiene foto propia: usa la del primero que tenga foto)
-  const fotoBodyMist = urlDeFoto(perfumes.find((p) => esBodyMist(p) && p.imagenUrl)?.imagenUrl ?? null) ?? undefined;
   vaciar(
     presentaciones,
     fichaFiltro({ nombre: "Todas", n: null, activa: filtros.presentacion === null, alClic: () => elegirYCerrar({ presentacion: null }) }),
@@ -621,7 +615,7 @@ function pintarControles() {
         nombre: x.nombre,
         n: c.presentaciones[x.clave] ?? 0,
         activa: filtros.presentacion === x.clave,
-        foto: x.clave === "body-mist" ? fotoBodyMist : `${x.clave}.webp`,
+        foto: `${x.clave}.webp`,
         alClic: () => elegirYCerrar({ presentacion: filtros.presentacion === x.clave ? null : x.clave }),
       }),
     ),

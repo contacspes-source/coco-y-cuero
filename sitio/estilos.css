@@ -813,7 +813,6 @@ a:focus-visible, button:focus-visible, input:focus-visible{
 .ff-foto img{display:block;width:100%;aspect-ratio:0.8;object-fit:cover;object-position:center;transition:transform .5s ease}
 .ff-foto:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(0,0,0,.5)}
 .ff-foto:hover img{transform:scale(1.04)}
-.ff-producto img{background:#fff;object-fit:contain;padding:12%;box-sizing:border-box}
 .ff-velo{display:none}
 /* el nombre va en una banda bajo la foto: nunca encima del frasco */
 .ff-foto .ff-texto{display:block;padding:11px 14px 13px;border-top:1px solid rgba(255,255,255,.06);background:#2a1b11}
@@ -1511,7 +1510,6 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .fichas-filtro,.fichas-tres,.fichas-lisas{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .ff-foto{display:flex;align-items:center}
   .ff-foto img{width:54px;height:54px;flex:none;aspect-ratio:1;margin:8px 0 8px 8px;border-radius:12px}
-  .ff-producto img{padding:4px}
   .ff-foto .ff-texto{flex:1;min-width:0;padding:8px 10px;border-top:0;background:none}
   .ff-foto.activa{background:linear-gradient(135deg,#f8f1e8,#e6d5c4)}
   .ff-foto.activa .ff-texto{background:none}
