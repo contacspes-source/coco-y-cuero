@@ -154,6 +154,18 @@ export interface PrecioEnEtiqueta {
 export const ML_PRECIOS = 0;
 
 /**
+ * Y con este, la etiqueta de la BOTELLA SELLADA: marca, nombre, ml y el
+ * precio del frasco completo (para los perfumes en existencia).
+ */
+export const ML_BOTELLA = -1;
+
+/** El precio de la botella como una sola columna: "100 ml · EDP" / "$950". */
+export function precioDeBotella(ml: number, precio: number, tipo?: string | null): PrecioEnEtiqueta[] {
+  if (!(precio > 0)) return [];
+  return [{ titulo: [fmtMl(ml), tipo?.trim() || null].filter(Boolean).join(" · "), precio }];
+}
+
+/**
  * Los precios de la etiqueta: uno por cada tamaño de decant que vendes
  * (los activos en Ajustes; hoy 5 y 10 ml, y si agregas 20 ml sale solo).
  * La botella no va (Jorge, 2026-12-12).
