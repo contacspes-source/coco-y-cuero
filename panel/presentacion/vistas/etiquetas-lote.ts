@@ -38,6 +38,8 @@ import {
   imprimirEtiqueta,
   imprimirLote,
   logoDeMarca,
+  logoListoParaDibujar,
+  logoSubido,
   nombreDeEtiqueta,
   preferencias,
   prepararLogoDeMarca,
@@ -285,9 +287,12 @@ export function seccionEtiquetasLote(): HTMLElement {
   });
   const previa = h("div", { clase: "etiqueta-previa etiqueta-previa-tienda etq-previa" });
   let editando: number | null = null;
+  /** el ejemplo muestra la última que tocaste */
+  let ultimo: { presentacionId: number; ml: number } | null = null;
 
   function agregar(r: RenglonLote) {
     if (totalLote(lote) >= MAX_LOTE) return avisar(`Máximo ${MAX_LOTE} etiquetas por impresión.`, "error");
+    ultimo = { presentacionId: r.presentacionId, ml: r.ml };
     cambiarLote(agregarAlLote(lote, r));
   }
 
@@ -329,7 +334,7 @@ export function seccionEtiquetasLote(): HTMLElement {
                 type: "button",
                 clase: "etq-renglon-nombre",
                 title: "Cambiar el nombre que sale en la etiqueta",
-                al: { click: () => { editando = editando === r.presentacionId ? null : r.presentacionId; pintarLista(); } },
+                al: { click: () => { editando = editando === r.presentacionId ? null : r.presentacionId; ultimo = { presentacionId: r.presentacionId, ml: r.ml }; pintarLista(); pintarPrevia(); } },
               },
               h("strong", null, d?.nombre ?? "Perfume"),
               ` ${r.ml} ml`,
@@ -346,7 +351,7 @@ export function seccionEtiquetasLote(): HTMLElement {
                   "div",
                   { clase: "etq-cantidad" },
                   h("button", { type: "button", clase: "rapida-quitar", "aria-label": "Una menos", al: { click: () => poner(r.cantidad - 1) } }, "−"),
-                  h("span", { clase: "etq-n", "aria-live": "polite" }, String(r.cantidad)),
+                  cantidadEditable(r.cantidad, poner, d?.nombre ?? "Perfume", r.ml),
                   h("button", { type: "button", clase: "rapida-quitar", "aria-label": "Una más", al: { click: () => poner(r.cantidad + 1) } }, "+"),
                 ),
               ),
@@ -355,6 +360,15 @@ export function seccionEtiquetasLote(): HTMLElement {
           })
         : [h("li", { clase: "rapida-ticket-vacio" }, "Toca 5 ml o 10 ml en un perfume para agregar su etiqueta.")]),
     );
+  }
+
+  /** Cuántas: se puede escribir el número (o usar − y +). */
+  function cantidadEditable(n: number, poner: (n: number) => void, nombre: string, ml: number): HTMLInputElement {
+    const entrada = h("input", { type: "number", min: 0, max: MAX_LOTE, step: 1, inputmode: "numeric", value: String(n), clase: "etq-n", "aria-label": `Cuántas etiquetas de ${nombre} ${ml} ml` });
+    entrada.addEventListener("focus", () => entrada.select());
+    entrada.addEventListener("change", () => poner(Number(entrada.value)));
+    entrada.addEventListener("keydown", (e) => { if (e.key === "Enter") entrada.blur(); });
+    return entrada;
   }
 
   /** Cambiar el nombre que sale impreso de ese perfume. */
@@ -378,7 +392,8 @@ export function seccionEtiquetasLote(): HTMLElement {
   }
 
   function pintarPrevia() {
-    const primero = lote.map(datosDe).find(Boolean) ?? EJEMPLO;
+    const elegido = ultimo && lote.some((r) => r.presentacionId === ultimo!.presentacionId && r.ml === ultimo!.ml) ? datosDe(ultimo) : null;
+    const primero = elegido ?? lote.map(datosDe).find(Boolean) ?? EJEMPLO;
     const texto = armarEtiqueta(primero, campos, fecha.value || hoy);
     const dibujar = () => previa.replaceChildren(dibujarEtiqueta(texto, tamanoEtiqueta(preferencias().tamano), 3));
     dibujar();
@@ -452,16 +467,17 @@ export function seccionEtiquetasLote(): HTMLElement {
       h(
         "p",
         { clase: "campo-ayuda" },
-        "Sube el logo una vez por marca (PNG o JPG, de preferencia en negro sobre fondo blanco o transparente). Se pasa solo a blanco y negro. Si una marca no tiene logo, sale su nombre en mayúsculas.",
+        "Se usan los mismos logos del filtro de marcas de la tienda. Si una marca no tiene, sale su nombre en mayúsculas; ahí puedes subir uno (PNG o JPG, en negro sobre fondo blanco o transparente).",
       ),
       marcas.length
         ? h(
             "ul",
             { clase: "etq-logos-lista" },
             marcas.map((m) => {
+              const subido = logoSubido(m);
               const url = logoDeMarca(m);
               const archivo = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true });
-              const subir = h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => archivo.click() } }, url ? "Cambiar" : "Subir logo");
+              const subir = h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => archivo.click() } }, subido ? "Cambiar" : "Subir logo");
               archivo.addEventListener("change", () => {
                 const f = archivo.files?.[0];
                 if (!f) return;
@@ -477,7 +493,7 @@ export function seccionEtiquetasLote(): HTMLElement {
                   }
                 });
               });
-              const quitar = url
+              const quitar = subido
                 ? h(
                     "button",
                     {
@@ -485,7 +501,7 @@ export function seccionEtiquetasLote(): HTMLElement {
                       clase: "enlace",
                       al: {
                         click: async () => {
-                          if (!(await confirmar({ titulo: `¿Quitar el logo de ${m}?`, texto: "La etiqueta llevará el nombre de la marca en letras.", aceptar: "Quitar" }))) return;
+                          if (!(await confirmar({ titulo: `¿Quitar el logo de ${m}?`, texto: "Se usará el de la tienda (si hay) o el nombre de la marca en letras.", aceptar: "Quitar" }))) return;
                           try {
                             await quitarLogoDeMarca(m);
                             pintarLogos();
@@ -503,13 +519,31 @@ export function seccionEtiquetasLote(): HTMLElement {
                 "li",
                 null,
                 h("span", { clase: "etq-logo-marca" }, m),
-                url ? h("img", { src: url, alt: `Logo de ${m}`, clase: "etq-logo-img" }) : h("span", { clase: "etq-logo-sin" }, m.toUpperCase()),
+                vistaLogo(url, m),
                 h("span", { clase: "etq-logo-acciones" }, subir, quitar, archivo),
               );
             }),
           )
         : h("p", { clase: "campo-ayuda" }, "Agrega etiquetas a la lista y aquí salen sus marcas."),
     );
+  }
+
+  /** El logo como saldrá (en negro); si esa marca no tiene, su nombre en letras. */
+  function vistaLogo(url: string | null, marca: string): HTMLElement {
+    const caja = h("span", { clase: "etq-logo-sin", title: "Sin logo: sale el nombre" }, marca.toUpperCase());
+    if (url) {
+      void logoListoParaDibujar(url).then((img) => {
+        if (!img) return;
+        const c = h("canvas", { width: 192, height: 64, clase: "etq-logo-img", "aria-label": `Logo de ${marca}` });
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, 192, 64);
+        const k = Math.min(56 / img.height, 184 / img.width);
+        ctx.drawImage(img, (192 - img.width * k) / 2, (64 - img.height * k) / 2, img.width * k, img.height * k);
+        caja.replaceWith(c);
+      });
+    }
+    return caja;
   }
 
   const opcionesEtiqueta = h(
