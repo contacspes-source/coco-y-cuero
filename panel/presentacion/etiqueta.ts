@@ -337,14 +337,18 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   };
   let detalle = texto.detalle ? Math.max(12, Math.round(alto * 0.16)) : 0;
   while (detalle > 10 && !cabe(`500 ${detalle}px ${FUENTE}`, texto.detalle)) detalle--;
-  let chico = Math.max(10, Math.round(alto * 0.15));
+  // en la de precios la marca va más chica: el nombre y los precios mandan
+  let chico = Math.max(10, Math.round(alto * (texto.precios?.length ? 0.12 : 0.15)));
   while (chico > 9 && !(cabe(`600 ${chico}px ${FUENTE}`, texto.arriba) && cabe(`italic 500 ${chico}px ${FUENTE}`, texto.abajo))) chico--;
   // logo de la marca arriba: una franja de ~28 % del alto, centrado en el espacio del texto
   const imgMarca = texto.logoMarca ? imagenLista.get(texto.logoMarca) ?? null : null;
-  const franjaMarca = imgMarca ? Math.round(alto * (t.tienda ? 0.27 : 0.26)) : 0;
+  const franjaMarca = imgMarca ? Math.round(alto * (texto.precios?.length ? 0.2 : t.tienda ? 0.27 : 0.26)) : 0;
   const arriba = imgMarca ? franjaMarca + 3 : texto.arriba ? chico + 2 : 0;
   const abajo = texto.abajo ? chico + 2 : 0;
-  const espacioNombre = alto - detalle - arriba - abajo - margen * 2 - (detalle ? 2 : 0);
+  // etiqueta de precios: una fila de columnas (tamaño arriba, precio grande abajo)
+  const precios = texto.precios?.length ? texto.precios : null;
+  const filaPrecios = precios ? Math.round(alto * 0.34) : 0;
+  const espacioNombre = alto - detalle - arriba - abajo - filaPrecios - margen * 2 - (detalle ? 2 : 0) - (precios ? 3 : 0);
 
   if (imgMarca) {
     const k = Math.min(franjaMarca / imgMarca.height, util / imgMarca.width);
@@ -391,6 +395,30 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
     y += tam * 1.05;
   }
 
+  if (precios) {
+    const n = precios.length;
+    const col = util / n;
+    const base = alto - margen - abajo;
+    const tope = base - filaPrecios;
+    let tit = Math.max(9, Math.round(filaPrecios * 0.3));
+    let pre = Math.max(11, Math.round(filaPrecios * 0.5));
+    // todas las columnas con el mismo tamaño de letra: se achica hasta que quepan todas
+    const cabeCol = (f: string, txt: string) => {
+      ctx.font = f;
+      return ctx.measureText(txt).width <= col - 14;
+    };
+    while (tit > 8 && !precios.every((p) => cabeCol(`500 ${tit}px ${FUENTE}`, p.titulo))) tit--;
+    while (pre > 9 && !precios.every((p) => cabeCol(`800 ${pre}px ${FUENTE}`, p.precio))) pre--;
+    ctx.fillRect(izq, tope, util, Math.max(1, Math.round(alto / 120)));
+    precios.forEach((p, i) => {
+      const x = izq + col * i + col / 2;
+      if (i > 0) ctx.fillRect(Math.round(izq + col * i), tope + 3, Math.max(1, Math.round(alto / 120)), filaPrecios - 3);
+      ctx.font = `500 ${tit}px ${FUENTE}`;
+      ctx.fillText(p.titulo, x, tope + 3 + tit * 0.95, col - 4);
+      ctx.font = `800 ${pre}px ${FUENTE}`;
+      ctx.fillText(p.precio, x, base - 1, col - 4);
+    });
+  }
   if (texto.detalle) {
     ctx.font = `500 ${detalle}px ${FUENTE}`;
     ctx.fillText(texto.detalle, cx, alto - margen - abajo, util);

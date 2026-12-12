@@ -71,6 +71,8 @@ export interface TextoEtiqueta {
   logo?: boolean;
   /** URL del logo de la marca: si carga, va arriba en lugar de `arriba` */
   logoMarca?: string;
+  /** etiqueta de precios: columnas "5 ml $95 · 10 ml $170 · Botella $900" en lugar del detalle */
+  precios?: { titulo: string; precio: string }[];
 }
 
 const fmtDia = (fecha: Date | string) =>
@@ -136,6 +138,27 @@ export interface DatosDeEtiqueta {
   precio?: number | null;
   /** URL del logo de la marca, si lo subiste */
   logoMarca?: string | null;
+  /** si viene, es etiqueta de precios (decants y botella) y no lleva ml ni fecha */
+  precios?: PrecioEnEtiqueta[];
+}
+
+export interface PrecioEnEtiqueta {
+  titulo: string;
+  precio: number;
+}
+
+/**
+ * En la lista, un renglón con este "ml" es la etiqueta de PRECIOS del
+ * perfume (no una de decant): lleva el precio de cada decant y de la botella.
+ */
+export const ML_PRECIOS = 0;
+
+/** Los precios de la etiqueta: cada tamaño de decant y la botella completa. */
+export function preciosParaEtiqueta(decants: { ml: number; precio: number }[], botella: { ml: number; precio: number }): PrecioEnEtiqueta[] {
+  return [
+    ...decants.filter((d) => d.precio > 0).map((d) => ({ titulo: fmtMl(d.ml), precio: d.precio })),
+    ...(botella.precio > 0 ? [{ titulo: `Botella ${fmtMl(botella.ml)}`, precio: botella.precio }] : []),
+  ];
 }
 
 const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
@@ -144,7 +167,7 @@ const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDi
 export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date | string = new Date()): TextoEtiqueta {
   const limpio = (t: string) => t.trim().replace(/\s+/g, " ");
   const nombre = limpio(`${d.nombre}${c.concentracion && d.tipo ? ` ${d.tipo}` : ""}`);
-  const detalle = [
+  const detalle = d.precios?.length ? "" : [
     c.ml ? fmtMl(d.ml) : null,
     c.precio && d.precio ? pesos(d.precio) : null,
     c.fecha ? fmtDia(fecha) : null,
@@ -152,6 +175,7 @@ export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date
     .filter(Boolean)
     .join(" · ");
   const t: TextoEtiqueta = { nombre, detalle };
+  if (d.precios?.length) t.precios = d.precios.map((x) => ({ titulo: x.titulo, precio: pesos(x.precio) }));
   // sin logo de esa marca (o si no carga), sale su nombre: así igual ubicas el frasco
   if ((c.marca || c.logoMarca) && d.marca?.trim()) t.arriba = limpio(d.marca).toUpperCase();
   if (c.logoMarca && d.logoMarca) t.logoMarca = d.logoMarca;
