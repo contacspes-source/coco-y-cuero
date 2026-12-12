@@ -6,7 +6,7 @@
  *     abiertos; con los chips ves lo que tienes en existencia o todo.
  *   - En cada perfume tocas "5 ml" o "10 ml": se suma 1 a la lista.
  *     Tocar otra vez suma otra. "＄ Precios" es la etiqueta con el precio
- *     de cada decant y de la botella; "Precios de cada uno" pone una de
+ *     de cada tamaño de decant; "Precios de cada uno" pone una de
  *     cada perfume que estás viendo.
  *   - A la derecha (en el teléfono, abajo) está la lista con − / + y el
  *     botón Imprimir. La lista se recuerda en este aparato.
@@ -95,7 +95,7 @@ function datosDe(r: { presentacionId: number; ml: number }): DatosDeEtiqueta | n
   const x = buscar(r.presentacionId);
   if (!x) return null;
   if (r.ml === ML_PRECIOS) {
-    // etiqueta de precios: cada decant y la botella, sacados del precio de la botella
+    // etiqueta de precios: un precio por cada tamaño de decant (sale del precio de la botella)
     const fuente = { perfumeId: x.p.id, precio: x.precio, ml: x.ml };
     const decants = tamanosDecant().map((ml) => ({ ml, precio: precioDecant(estado.decants, fuente, ml).precio }));
     return {
@@ -104,7 +104,7 @@ function datosDe(r: { presentacionId: number; ml: number }): DatosDeEtiqueta | n
       tipo: x.p.tipo,
       ml: x.ml,
       logoMarca: logoDeMarca(x.p.marca),
-      precios: preciosParaEtiqueta(decants, { ml: x.ml, precio: x.precio }),
+      precios: preciosParaEtiqueta(decants),
     };
   }
   const { precio } = precioDecant(estado.decants, { perfumeId: x.p.id, precio: x.precio, ml: x.ml }, r.ml);
@@ -290,7 +290,7 @@ export function seccionEtiquetasLote(): HTMLElement {
               {
                 type: "button",
                 clase: "boton boton-fantasma boton-chico",
-                title: "Una etiqueta con los precios (decants y botella) de cada perfume que ves",
+                title: "Una etiqueta con los precios de los decants de cada perfume que ves",
                 al: {
                   click: () => {
                     let nuevo = lote;
@@ -318,7 +318,7 @@ export function seccionEtiquetasLote(): HTMLElement {
     );
   }
 
-  /** En la tarjeta: la etiqueta con los precios de ese perfume (decants y botella). */
+  /** En la tarjeta: la etiqueta con los precios de los decants de ese perfume. */
   function botonPrecios(o: Opcion): HTMLElement {
     const ya = lote.find((r) => r.presentacionId === o.presentacionId && r.ml === ML_PRECIOS)?.cantidad ?? 0;
     return h(
@@ -326,7 +326,7 @@ export function seccionEtiquetasLote(): HTMLElement {
       {
         type: "button",
         clase: `rapida-tam etq-tam etq-tam-precios${ya ? " elegida" : ""}`,
-        title: "Etiqueta con los precios: cada decant y la botella",
+        title: "Etiqueta con el precio de cada decant (5 ml, 10 ml…)",
         "aria-label": `Agregar etiqueta de precios de ${o.p.nombre}`,
         al: { click: () => agregar({ presentacionId: o.presentacionId, ml: ML_PRECIOS, cantidad: 1 }) },
       },

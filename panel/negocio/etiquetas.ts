@@ -71,7 +71,7 @@ export interface TextoEtiqueta {
   logo?: boolean;
   /** URL del logo de la marca: si carga, va arriba en lugar de `arriba` */
   logoMarca?: string;
-  /** etiqueta de precios: columnas "5 ml $95 · 10 ml $170 · Botella $900" en lugar del detalle */
+  /** etiqueta de precios: columnas "5 ml $95 · 10 ml $170" en lugar del detalle */
   precios?: { titulo: string; precio: string }[];
 }
 
@@ -138,7 +138,7 @@ export interface DatosDeEtiqueta {
   precio?: number | null;
   /** URL del logo de la marca, si lo subiste */
   logoMarca?: string | null;
-  /** si viene, es etiqueta de precios (decants y botella) y no lleva ml ni fecha */
+  /** si viene, es etiqueta de precios (un precio por tamaño de decant) y no lleva ml ni fecha */
   precios?: PrecioEnEtiqueta[];
 }
 
@@ -149,16 +149,17 @@ export interface PrecioEnEtiqueta {
 
 /**
  * En la lista, un renglón con este "ml" es la etiqueta de PRECIOS del
- * perfume (no una de decant): lleva el precio de cada decant y de la botella.
+ * perfume (no una de decant): lleva el precio de cada tamaño de decant.
  */
 export const ML_PRECIOS = 0;
 
-/** Los precios de la etiqueta: cada tamaño de decant y la botella completa. */
-export function preciosParaEtiqueta(decants: { ml: number; precio: number }[], botella: { ml: number; precio: number }): PrecioEnEtiqueta[] {
-  return [
-    ...decants.filter((d) => d.precio > 0).map((d) => ({ titulo: fmtMl(d.ml), precio: d.precio })),
-    ...(botella.precio > 0 ? [{ titulo: `Botella ${fmtMl(botella.ml)}`, precio: botella.precio }] : []),
-  ];
+/**
+ * Los precios de la etiqueta: uno por cada tamaño de decant que vendes
+ * (los activos en Ajustes; hoy 5 y 10 ml, y si agregas 20 ml sale solo).
+ * La botella no va (Jorge, 2026-12-12).
+ */
+export function preciosParaEtiqueta(decants: { ml: number; precio: number }[]): PrecioEnEtiqueta[] {
+  return decants.filter((d) => d.precio > 0).map((d) => ({ titulo: fmtMl(d.ml), precio: d.precio }));
 }
 
 const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
