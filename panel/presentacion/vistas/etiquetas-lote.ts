@@ -22,6 +22,7 @@ import {
   armarEtiqueta,
   coincide,
   etiquetasDelLote,
+  mismaCantidad,
   tamanoEtiqueta,
   totalLote,
   type CamposEtiqueta,
@@ -278,6 +279,29 @@ export function seccionEtiquetasLote(): HTMLElement {
     "Vaciar",
   );
   const ayudaImprimir = h("p", { clase: "campo-ayuda etq-ayuda" });
+  // "10 de cada una": la misma cantidad a todas de un golpe
+  const otraCantidad = h("input", { type: "number", min: 1, max: MAX_LOTE, step: 1, inputmode: "numeric", placeholder: "#", clase: "etq-n etq-todas-n", "aria-label": "Cuántas de cada una" });
+  const ponerATodas = (n: number) => {
+    if (!lote.length || !(n > 0)) return;
+    const r = mismaCantidad(lote, n);
+    cambiarLote(r.lote);
+    otraCantidad.value = "";
+    avisar(
+      r.cantidad < Math.floor(n)
+        ? `No caben ${Math.floor(n)} de cada una (máximo ${MAX_LOTE} por impresión): quedaron ${r.cantidad} de cada una.`
+        : `${r.cantidad} de cada una · ${totalLote(lote)} etiquetas.`,
+      r.cantidad < Math.floor(n) ? "info" : "exito",
+    );
+  };
+  otraCantidad.addEventListener("keydown", (e) => { if (e.key === "Enter") ponerATodas(Number(otraCantidad.value)); });
+  otraCantidad.addEventListener("change", () => ponerATodas(Number(otraCantidad.value)));
+  const filaTodas = h(
+    "div",
+    { clase: "etq-todas", role: "group", "aria-label": "La misma cantidad para todas" },
+    h("span", null, "De cada una:"),
+    ...[1, 5, 10].map((n) => h("button", { type: "button", clase: "chip-forma etq-todas-chip", al: { click: () => ponerATodas(n) } }, String(n))),
+    otraCantidad,
+  );
   // en el teléfono la lista va plegada (solo total e Imprimir) para que se vean los perfumes
   const verLista = h("button", { type: "button", clase: "enlace etq-ver-lista", "aria-expanded": "false" });
   verLista.addEventListener("click", () => {
@@ -311,6 +335,7 @@ export function seccionEtiquetasLote(): HTMLElement {
     imprimir.textContent = total === 0 ? "Imprimir" : total === 1 ? "Imprimir 1 etiqueta" : `Imprimir ${total} etiquetas`;
     imprimir.disabled = total === 0;
     vaciarLista.hidden = total === 0;
+    filaTodas.hidden = lote.length === 0;
     verLista.textContent = lado.classList.contains("abierta") ? "Ocultar lista ▾" : `Ver lista (${lote.length}) ▴`;
     lado.classList.toggle("vacio", total === 0);
     const t = tamanoEtiqueta(preferencias().tamano);
@@ -561,6 +586,7 @@ export function seccionEtiquetasLote(): HTMLElement {
     "aside",
     { clase: "panel rapida-ticket etq-lado", "aria-label": "Etiquetas para imprimir" },
     h("div", { clase: "rapida-ticket-cabeza" }, h("h2", null, "Para imprimir"), verLista, vaciarLista),
+    filaTodas,
     listaUl,
     previa,
     h("div", { clase: "etq-total" }, cuenta, imprimir),

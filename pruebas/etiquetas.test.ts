@@ -20,6 +20,7 @@ import {
   sugerenciasDeEtiquetas,
   totalLote,
   MAX_LOTE,
+  mismaCantidad,
   trabajoNiimbot,
   nombreEnEtiqueta,
   cambiarNombreEtiqueta,
@@ -229,5 +230,23 @@ describe("logo de la marca y buscador de etiquetas", () => {
     expect(coincide("lancome", "Lancôme", "Idôle")).toBe(true);
     expect(coincide("asad", "Lattafa", "Khamrah")).toBe(false);
     expect(coincide("  ", "x")).toBe(true);
+  });
+});
+
+describe("la misma cantidad para todas", () => {
+  const lote = [{ presentacionId: 1, ml: 5, cantidad: 2 }, { presentacionId: 2, ml: 10, cantidad: 1 }];
+  test("10 de cada una", () => {
+    const r = mismaCantidad(lote, 10);
+    expect(r.cantidad).toBe(10);
+    expect(r.lote.map((x) => x.cantidad)).toEqual([10, 10]);
+  });
+  test("si no caben, baja parejo", () => {
+    const muchos = Array.from({ length: 60 }, (_, i) => ({ presentacionId: i, ml: 5, cantidad: 1 }));
+    const r = mismaCantidad(muchos, 10);
+    expect(r.cantidad).toBe(Math.floor(MAX_LOTE / 60));
+    expect(totalLote(r.lote)).toBeLessThanOrEqual(MAX_LOTE);
+  });
+  test("lista vacía no hace nada", () => {
+    expect(mismaCantidad([], 10)).toEqual({ lote: [], cantidad: 0 });
   });
 });
