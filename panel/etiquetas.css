@@ -38,7 +38,8 @@
 .etq-ver-lista { display: none; }
 .etq-lapiz { color: var(--tinta-tenue); font-size: 12px; }
 .etq-cantidad { display: flex; align-items: center; gap: 6px; }
-.etq-n { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.etq-n { width: 56px; min-height: 38px; padding: 0 4px; border: 1px solid var(--linea-fuerte); border-radius: 8px; background: var(--papel); text-align: center; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.etq-n::-webkit-outer-spin-button, .etq-n::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .etq-renglones .etiqueta-nombre-editor { margin-top: 6px; }
 .etq-previa { display: flex; justify-content: center; }
 .etq-previa canvas { max-width: 100%; height: auto; max-height: 110px; }
@@ -85,7 +86,8 @@
 
 /* iPad vertical y teléfono: la lista queda pegada abajo, como en la venta rápida */
 @media (max-width: 900px) {
-  .etq-lado .etq-previa, .etq-lado .etq-ayuda { display: none; }
+  .etq-lado .etq-ayuda { display: none; }
+  .etq-previa canvas { max-height: 84px; }
   .etq-lado.vacio > :not(.etq-total) { display: none; }
   .etq-lado.vacio .etq-total { border-top: 0; padding-top: 0; }
   .etq-lado.vacio { padding: 10px 14px; }
@@ -109,5 +111,6 @@
   .etq-lado .rapida-ticket-cabeza h2 { display: none; }
   .etq-ver-lista { display: inline; margin-right: auto; }
   .etq-lado:not(.abierta) > .etq-renglones, .etq-lado:not(.abierta) > .etq-opciones { display: none; }
+  .etq-previa canvas { max-height: 64px; }
   .etq-lado:not(.abierta) .etq-total { border-top: 0; padding-top: 0; }
 }

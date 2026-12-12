@@ -165,7 +165,41 @@ export function cargarLogosDeMarca(otraVez = false): Promise<Record<string, stri
 }
 
 /** URL del logo de esa marca, si ya lo subiste (y ya se cargó la lista). */
-export const logoDeMarca = (marca: string | null | undefined): string | null => (marca ? logosMarca?.[claveMarca(marca)] ?? null : null);
+/**
+ * Logos que ya usa la tienda en el filtro de marcas (los mismos archivos
+ * del sitio, en una sola tinta con fondo transparente). Si una marca no
+ * tiene archivo, la imagen no carga y la etiqueta lleva el nombre en letras.
+ */
+export const RUTA_LOGOS_SITIO = "/assets/img/marcas/";
+export const logoDelSitio = (marca: string) => `${RUTA_LOGOS_SITIO}${claveMarca(marca)}.webp`;
+
+/** URL del logo de esa marca: el que subiste (si hay) o el del filtro de la tienda. */
+export const logoDeMarca = (marca: string | null | undefined): string | null =>
+  !marca?.trim() ? null : logosMarca?.[claveMarca(marca)] ?? logoDelSitio(marca);
+
+/** ¿Lo subiste tú (y no es el de la tienda)? */
+export const logoSubido = (marca: string) => !!logosMarca?.[claveMarca(marca)];
+
+/**
+ * Los logos del sitio vienen en color crema sobre transparente (se pintan
+ * con CSS en la tienda): aquí se pasan a negro sólido para la térmica.
+ */
+function enNegro(img: HTMLImageElement): HTMLCanvasElement {
+  const c = h("canvas", { width: img.naturalWidth, height: img.naturalHeight });
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(img, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/** Carga el logo (ya en negro) para dibujarlo; null si esa marca no tiene. */
+export async function logoListoParaDibujar(url: string): Promise<HTMLCanvasElement | HTMLImageElement | null> {
+  const img = await imagenDeMarca(url);
+  if (!img) return null;
+  return url.startsWith(RUTA_LOGOS_SITIO) ? enNegro(img) : img;
+}
 
 function imagenDeMarca(url: string): Promise<HTMLImageElement | null> {
   if (!imagenesMarca.has(url)) {
@@ -183,14 +217,15 @@ function imagenDeMarca(url: string): Promise<HTMLImageElement | null> {
   }
   return imagenesMarca.get(url)!;
 }
-const imagenLista = new Map<string, HTMLImageElement>();
+const imagenLista = new Map<string, HTMLCanvasElement | HTMLImageElement>();
 
 /** Deja listas las imágenes (logo de la tienda y de las marcas) antes de dibujar. */
 export async function imagenesListas(textos: TextoEtiqueta[]): Promise<void> {
   const esperas: Promise<unknown>[] = [];
   if (textos.some((x) => x.logo)) esperas.push(logoListo());
   for (const url of new Set(textos.map((x) => x.logoMarca).filter((u): u is string => !!u))) {
-    esperas.push(imagenDeMarca(url).then((img) => { if (img) imagenLista.set(url, img); }));
+    if (imagenLista.has(url)) continue;
+    esperas.push(logoListoParaDibujar(url).then((img) => { if (img) imagenLista.set(url, img); }));
   }
   await Promise.all(esperas);
 }
@@ -298,15 +333,15 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
   while (chico > 9 && !(cabe(`600 ${chico}px ${FUENTE}`, texto.arriba) && cabe(`italic 500 ${chico}px ${FUENTE}`, texto.abajo))) chico--;
   // logo de la marca arriba: una franja de ~28 % del alto, centrado en el espacio del texto
   const imgMarca = texto.logoMarca ? imagenLista.get(texto.logoMarca) ?? null : null;
-  const franjaMarca = imgMarca ? Math.round(alto * (t.tienda ? 0.28 : 0.3)) : 0;
+  const franjaMarca = imgMarca ? Math.round(alto * (t.tienda ? 0.33 : 0.3)) : 0;
   const arriba = imgMarca ? franjaMarca + 3 : texto.arriba ? chico + 2 : 0;
   const abajo = texto.abajo ? chico + 2 : 0;
   const espacioNombre = alto - detalle - arriba - abajo - margen * 2 - (detalle ? 2 : 0);
 
   if (imgMarca) {
-    const k = Math.min(franjaMarca / imgMarca.naturalHeight, util / imgMarca.naturalWidth);
-    const w = imgMarca.naturalWidth * k;
-    const hh = imgMarca.naturalHeight * k;
+    const k = Math.min(franjaMarca / imgMarca.height, util / imgMarca.width);
+    const w = imgMarca.width * k;
+    const hh = imgMarca.height * k;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(imgMarca, cx - w / 2, margen + (franjaMarca - hh) / 2, w, hh);
   } else if (texto.arriba) {
