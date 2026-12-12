@@ -7,8 +7,9 @@
  *   decants a la venta para corregirla.
  *
  * Solo salen los perfumes con frasco abierto, primero los que más se
- * venden. Para fiado con abono, descuento con nota o cliente nuevo con
- * más datos está la pestaña "Con detalle" (la venta de siempre).
+ * venden. El precio de cada decant se puede cambiar a mano (descuento).
+ * "Fiado con anticipo · nota" (plegado) guarda lo que dejó a cuenta y
+ * una nota interna: antes eso estaba en la pestaña "Con detalle".
  */
 import type { ClienteAdmin, FormaPago, FrascoDecant, LineaDecant, NuevaVentaDecants, Rifa } from "../../../compartido/tipos";
 import { sinAcentos } from "../../../compartido/texto";
@@ -20,13 +21,15 @@ import { armarEtiqueta, tamanoEtiqueta, type TextoEtiqueta } from "../../negocio
 import { problemasPorRifa } from "../../negocio/rifas";
 import { FORMAS_PAGO, type ClienteDeVenta } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
-import { compartirEtiqueta, imprimirEtiqueta, imprimirVarias, nombreDeEtiqueta, preferencias } from "../etiqueta";
+import { compartirEtiqueta, imprimirEtiqueta, imprimirVarias, logoDeMarca, nombreDeEtiqueta, preferencias } from "../etiqueta";
 import { estado, recargarDecants, recargarVentas, servicios } from "../estado";
 import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
 import { avisar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
 import { barraFrasco } from "../abrir-frasco";
 import { miniatura } from "./catalogo";
+import { pantallaTransferencia } from "./transferencia";
 import "../../decants-rapida.css";
+import { avisoQrDeVenta } from "../qr-cuenta";
 
 interface Renglon {
   linea: LineaDecant;
@@ -200,7 +203,24 @@ export function seccionVentaRapida(op: {
   const vaciarBoton = h("button", { type: "button", clase: "enlace", al: { click: () => { ticket.length = 0; pintarRejilla(); pintarTicket(); } } }, "Vaciar");
   efectivo.addEventListener("click", () => void cobrar("pagado", "efectivo", efectivo));
   transferencia.addEventListener("click", () => void cobrar("pagado", "transferencia", transferencia));
-  fiado.addEventListener("click", () => void cobrar("fiado", null, fiado));
+  fiado.addEventListener("click", () => void cobrar("fiado", Number(abono.value) > 0 ? formaAbono.value as FormaPago : null, fiado));
+  // fiado con anticipo y nota interna: plegado para no estorbar
+  const abono = h("input", { type: "number", min: 0, step: 10, inputmode: "numeric", placeholder: "0", clase: "rapida-precio", "aria-label": "Anticipo" });
+  const formaAbono = h("select", { "aria-label": "Cómo dejó el anticipo" }, h("option", { value: "efectivo" }, "Efectivo"), h("option", { value: "transferencia" }, "Transferencia"));
+  const nota = h("textarea", { rows: 2, maxlength: 1000, placeholder: "Nota interna (solo la ves tú)" });
+  const masOpciones = h(
+    "details",
+    { clase: "rapida-mas" },
+    h("summary", null, "Fiado con anticipo · nota"),
+    h("div", { clase: "campo rapida-anticipo", dataset: { campo: "abono" } }, h("label", null, "Si es fiado, ¿dejó algo a cuenta?"), h("div", { clase: "rapida-anticipo-fila" }, abono, formaAbono), h("p", { clase: "campo-error", role: "alert" })),
+    nota,
+  );
+  abono.addEventListener("input", () => pintarBotones());
+  // enseñarle la CLABE al cliente; al ver el comprobante, "Ya transfirió" registra la venta
+  const verClabe = h("button", { type: "button", clase: "boton boton-fantasma boton-chico rapida-clabe" }, "Enseñar CLABE");
+  verClabe.addEventListener("click", () =>
+    pantallaTransferencia(totalDecants(lineas()), { alConfirmar: () => void cobrar("pagado", "transferencia", transferencia) }),
+  );
 
   function pintarTicket() {
     vaciarBoton.hidden = !ticket.length;
@@ -234,9 +254,11 @@ export function seccionVentaRapida(op: {
     const total = totalDecants(lineas());
     const hay = ticket.length > 0 && Number.isFinite(total) && total > 0;
     totalTxt.textContent = hay ? fmtPesos(total) : "$0";
-    efectivo.disabled = transferencia.disabled = !hay || ocupado;
+    efectivo.disabled = transferencia.disabled = verClabe.disabled = !hay || ocupado;
     fiado.disabled = !hay || ocupado || cliente.tipo === "mostrador";
     fiado.title = cliente.tipo === "mostrador" ? "Para fiar pon el nombre del cliente" : "";
+    const anticipo = Number(abono.value);
+    fiado.textContent = anticipo > 0 && hay ? `Fiado · deja ${fmtPesos(anticipo)}` : "Me lo debe (fiado)";
     efectivo.textContent = hay ? `Efectivo · ${fmtPesos(total)}` : "Efectivo";
     transferencia.textContent = hay ? `Transferencia · ${fmtPesos(total)}` : "Transferencia";
   }
@@ -248,7 +270,8 @@ export function seccionVentaRapida(op: {
     if (ocupado || !ticket.length) return;
     marcarErrores(ticketCaja, []);
     errorGeneral.textContent = "";
-    const v: NuevaVentaDecants = { clienteId: cliente.tipo === "nuevo" ? null : cliente.id, lineas: lineas(), pago, abono: 0, formaPago: forma, notaInterna: "" };
+    const anticipo = pago === "fiado" && abono.value !== "" ? Number(abono.value) : 0;
+    const v: NuevaVentaDecants = { clienteId: cliente.tipo === "nuevo" ? null : cliente.id, lineas: lineas(), pago, abono: anticipo, formaPago: forma, notaInterna: nota.value };
     const problemas = [...validarVentaDecants(v, frascoDe, cliente), ...problemasPorRifa(rifaVigente(), cliente)];
     if (problemas.length) {
       mostrarProblemas(problemas);
@@ -265,20 +288,28 @@ export function seccionVentaRapida(op: {
       const ids = await conBotonOcupado(boton, "Guardando…", async () => {
         if (vendidos.length === 1) {
           const l = v.lineas[0]!;
-          const r = await servicios.decants.vender({ ...l, clienteId: v.clienteId, pago, abono: 0, formaPago: forma, notaInterna: "" }, frascoDe(l.presentacionId), cliente, alCrear);
+          const r = await servicios.decants.vender({ ...l, clienteId: v.clienteId, pago, abono: v.abono, formaPago: forma, notaInterna: v.notaInterna }, frascoDe(l.presentacionId), cliente, alCrear);
           return [r.pedidoId];
         }
         return (await servicios.decants.venderVarios(v, frascoDe, cliente, alCrear)).pedidoIds;
       });
       ticket.length = 0;
       clienteInicial();
+      abono.value = "";
+      nota.value = "";
+      masOpciones.open = false;
       pintarExito(ids, vendidos, total, pago === "fiado" ? "fiado" : FORMAS_PAGO[forma!].toLowerCase());
-      if (conBoleto) void darBoletoDeVenta(ids[0]!, exito.querySelector(".rapida-exito-texto"));
+      if (conBoleto) void darBoletoDeVenta(ids, exito.querySelector(".rapida-exito-texto"));
       // los ml del frasco, ya: así la siguiente venta no se pasa
       await recargarDecants().catch(() => {});
       op.alCambiarFrascos();
-      // ventas del día y clientes nuevos: sin hacerte esperar
-      void recargarVentas().then(pintarHoy, () => {});
+      // ventas del día y clientes nuevos: sin hacerte esperar. Si el
+      // cliente no tiene cuenta, aparece el botón del QR en el aviso verde
+      void recargarVentas().then(() => {
+        pintarHoy();
+        const qr = avisoQrDeVenta(ids[0], { alSesionVencida: op.alSesionVencida });
+        if (qr && !exito.hidden) exito.append(qr);
+      }, () => {});
     } catch (e) {
       if (e instanceof ErrorDeValidacion) mostrarProblemas(e.problemas);
       else {
@@ -297,6 +328,7 @@ export function seccionVentaRapida(op: {
 
   function mostrarProblemas(problemas: { campo: string; mensaje: string }[]) {
     marcarErrores(ticketCaja, problemas);
+    if (problemas.some((p) => p.campo === "abono" || p.campo === "forma")) masOpciones.open = true;
     // los que no son del cliente (precio, ml, frasco…) van en un solo renglón
     const otros = problemas.filter((p) => !p.campo.startsWith("cliente"));
     if (otros.length) errorGeneral.textContent = otros[0]!.mensaje;
@@ -305,7 +337,7 @@ export function seccionVentaRapida(op: {
   function pintarExito(ids: number[], vendidos: Renglon[], total: number, como: string) {
     const textos: TextoEtiqueta[] = vendidos.map(({ linea, p }) =>
       armarEtiqueta(
-        { nombre: nombreDeEtiqueta(p.perfumeId, p.nombre), marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: linea.ml, precio: precioFinalDecant(linea) },
+        { nombre: nombreDeEtiqueta(p.perfumeId, p.nombre), marca: p.marca, tipo: estado.perfumes.find((x) => x.id === p.perfumeId)?.tipo, ml: linea.ml, precio: precioFinalDecant(linea), logoMarca: logoDeMarca(p.marca) },
         preferencias().campos,
       ),
     );
@@ -366,7 +398,8 @@ export function seccionVentaRapida(op: {
     cajaNuevo,
     errorGeneral,
     h("div", { clase: "rapida-pagos" }, efectivo, transferencia),
-    fiado,
+    h("div", { clase: "rapida-otros-pagos" }, verClabe, fiado),
+    masOpciones,
   );
 
   pintarRejilla();

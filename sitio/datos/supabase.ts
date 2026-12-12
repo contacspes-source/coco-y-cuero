@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_LLAVE_PUBLICABLE, SUPABASE_URL } from "../../compartido/config";
+import { codigoDeEnlace, DIAS_ENLACE, PATRON_CODIGO_ENLACE } from "../../compartido/enlace-cuenta";
 
 const LLAVE_SESION = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
 
@@ -24,6 +25,56 @@ function leerEnlace(hash: string): EnlaceDeCorreo | null {
 }
 export const enlaceDeCorreo: EnlaceDeCorreo | null = leerEnlace(location.hash);
 
+/**
+ * QR del panel (#enlazar=código): el código se guarda en este aparato
+ * y se borra de la barra en el momento, para que no quede en el
+ * historial ni se comparta por error al copiar la dirección. Así, si
+ * el cliente crea su cuenta más tarde (o entra con la que ya tiene),
+ * la página todavía sabe a qué cliente enlazarla.
+ */
+const LLAVE_ENLACE = "cyc-enlace-cuenta";
+const MS_ENLACE = DIAS_ENLACE * 24 * 60 * 60 * 1000;
+
+export const enlaceDeQrAlAbrir: string | null = codigoDeEnlace(location.hash);
+let enMemoria = enlaceDeQrAlAbrir;
+if (enlaceDeQrAlAbrir) {
+  try {
+    localStorage.setItem(LLAVE_ENLACE, JSON.stringify({ codigo: enlaceDeQrAlAbrir, desde: Date.now() }));
+  } catch {
+    /* sin almacenamiento: se usa solo en esta visita */
+  }
+  history.replaceState(history.state, "", location.pathname + location.search);
+}
+
+/** El código del QR que falta usar en este aparato (o null). */
+export function enlacePendiente(): string | null {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(LLAVE_ENLACE) ?? "null") as { codigo?: unknown; desde?: unknown } | null;
+    if (
+      guardado &&
+      typeof guardado.codigo === "string" &&
+      PATRON_CODIGO_ENLACE.test(guardado.codigo) &&
+      typeof guardado.desde === "number" &&
+      Date.now() - guardado.desde < MS_ENLACE
+    ) {
+      return guardado.codigo;
+    }
+    if (guardado) localStorage.removeItem(LLAVE_ENLACE);
+  } catch {
+    /* nada */
+  }
+  return enMemoria;
+}
+
+export function olvidarEnlace(): void {
+  enMemoria = null;
+  try {
+    localStorage.removeItem(LLAVE_ENLACE);
+  } catch {
+    /* nada */
+  }
+}
+
 export function supabase(): Promise<SupabaseClient> {
   promesa ??= import("@supabase/supabase-js").then(({ createClient }) =>
     createClient(SUPABASE_URL, SUPABASE_LLAVE_PUBLICABLE, {
@@ -39,7 +90,7 @@ export function supabase(): Promise<SupabaseClient> {
  * cuenta o cambiar contraseña).
  */
 export function haySesionOEnlace(): boolean {
-  if (enlaceDeCorreo !== null) return true;
+  if (enlaceDeCorreo !== null || enlaceDeQrAlAbrir !== null) return true;
   try {
     return localStorage.getItem(LLAVE_SESION) !== null;
   } catch {

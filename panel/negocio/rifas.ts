@@ -75,6 +75,28 @@ export function textoBoletoDeVenta(b: BoletoDeVenta | null): { texto: string; al
   }
 }
 
+/**
+ * Lo que se le dice a Jorge cuando una venta de varios (decants o
+ * perfumes) da un boleto por cada uno. Con uno solo es igual que
+ * textoBoletoDeVenta.
+ */
+export function textoBoletosDeVentas(res: (BoletoDeVenta | null)[]): { texto: string; alerta: boolean } | null {
+  const dados = res.filter((b): b is Extract<BoletoDeVenta, { motivo: "boleto" | "ya_tenia" }> => b?.motivo === "boleto" || b?.motivo === "ya_tenia");
+  const llena = res.find((b): b is Extract<BoletoDeVenta, { motivo: "llena" }> => b?.motivo === "llena");
+  if (dados.length <= 1 && !(dados.length === 1 && llena)) return textoBoletoDeVenta(dados[0] ?? llena ?? null);
+  if (dados.length === 0) return textoBoletoDeVenta(llena ?? null);
+  const ultimo = dados[dados.length - 1]!;
+  const numeros = dados.map((b) => fmtNumero(b.numero, b.boletos)).join(", ");
+  const faltaron = res.filter((b) => b?.motivo === "llena").length;
+  if (faltaron > 0) {
+    return { texto: `🎟️ Entró a la ${ultimo.rifa} con ${dados.length} boletos: ${numeros}. Se llenó: ${faltaron === 1 ? "faltó 1" : `faltaron ${faltaron}`}. Sortéala y abre la siguiente.`, alerta: true };
+  }
+  return {
+    texto: `🎟️ Entró a la ${ultimo.rifa} con ${dados.length} boletos: ${numeros}. ${ultimo.libres === 0 ? "¡Ya se llenó! Sortéala en Rifas." : `Quedan ${ultimo.libres} de ${ultimo.boletos}.`}`,
+    alerta: ultimo.libres === 0,
+  };
+}
+
 export function aEditable(r: Rifa): RifaEditable {
   const { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas, automatica } = r;
   return { id, nombre, premio, presentacionId, costoPremio, precioBoleto, boletos, fechaSorteo, notas, automatica };
@@ -238,7 +260,8 @@ export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): Pr
 /**
  * Clientes que ya te compraron antes de abrir la rifa automática: las
  * ventas entregadas de su tipo (decant o botella), con nombre de cliente,
- * que todavía no han dado boleto en NINGUNA rifa (una venta, un boleto).
+ * que todavía no han dado boleto en NINGUNA rifa (un perfume, un boleto:
+ * una cotización de 5 perfumes son 5 ventas y 5 boletos).
  * La más vieja primero, para que los números sigan el orden de compra.
  */
 export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], todosLosBoletos: BoletoRifa[]): PedidoAdmin[] {
@@ -254,6 +277,21 @@ export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], todosLosBoletos
         !conBoleto.has(p.id),
     )
     .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn) || a.id - b.id);
+}
+
+/**
+ * Los boletos que ya dieron las ventas de una compra (p. ej. una
+ * cotización entregada: un boleto por perfume) y las ventas que faltan.
+ */
+export function boletosDeCompra(datos: DatosRifas, pedidoIds: number[]): { boletos: { rifa: Rifa | null; boleto: BoletoRifa }[]; sinBoleto: number[] } {
+  const porPedido = new Map(datos.boletos.filter((b) => b.pedidoId !== null).map((b) => [b.pedidoId!, b]));
+  return {
+    boletos: pedidoIds
+      .map((id) => porPedido.get(id))
+      .filter((b): b is BoletoRifa => !!b)
+      .map((boleto) => ({ rifa: datos.rifas.find((r) => r.id === boleto.rifaId) ?? null, boleto })),
+    sinBoleto: pedidoIds.filter((id) => !porPedido.has(id)),
+  };
 }
 
 export interface ResultadoVentasAnteriores {

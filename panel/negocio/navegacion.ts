@@ -66,7 +66,8 @@ export function tituloDeRuta(ruta: string): string {
   if (/^#\/perfume\/nuevo$/.test(r)) return "Nuevo perfume";
   if (/^#\/perfume\//.test(r)) return "Perfume";
   if (r === "#/reportes") return "Reportes";
-  if (r === "#/compras") return "Compras";
+  if (r === "#/compras") return "Resumen";
+  if (r === "#/compras/mercancia") return "Compras";
   if (r === "#/compras/gastos") return "Gastos";
   if (r === "#/precios") return "Precios y costos";
   if (r === "#/precios/masivo") return "Ajuste masivo";
@@ -75,6 +76,7 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/vitrina/qr") return "Código QR";
   if (r === "#/vitrina/precios") return "Precios de decants";
   if (r === "#/vitrina/conteo") return "Conteo de inventario";
+  if (r === "#/vitrina/transferencia") return "Transferencia";
   if (r === "#/vitrina") return "Vitrina";
   if (r === "#/rifas/nueva") return "Nueva rifa";
   if (/^#\/rifas\/\d+$/.test(r)) return "Rifa";

@@ -55,6 +55,14 @@ export interface RepositorioFotos {
   subir(archivo: Blob, ruta: string): Promise<string>;
 }
 
+/** Logos de marca para las etiquetas: clave de la marca → URL pública. */
+export interface RepositorioLogosMarca {
+  listar(): Promise<Record<string, string>>;
+  /** Sube (o reemplaza) el logo ya en blanco y negro. Devuelve su URL. */
+  subir(clave: string, png: Blob): Promise<string>;
+  borrar(clave: string): Promise<void>;
+}
+
 export type EventoDeSesion = "entro" | "salio" | "recuperar-contrasena";
 
 export interface RepositorioSesion {
@@ -77,6 +85,8 @@ export interface RepositorioVentas {
   reactivarCliente(clienteId: number): Promise<void>;
   /** Para siempre, con su cuenta de acceso. Solo dados de baja y sin pedidos. */
   borrarCliente(clienteId: number): Promise<void>;
+  /** Código de un solo uso (7 días) para el QR con que el cliente crea o enlaza su cuenta. */
+  crearEnlaceCuenta(clienteId: number): Promise<{ codigo: string; venceEn: string }>;
   listarPedidos(): Promise<PedidoAdmin[]>;
   /** `anticipo` ya trae lo que se cobra al registrar (0, anticipo o el total). */
   crearPedido(p: NuevoPedido): Promise<number>;

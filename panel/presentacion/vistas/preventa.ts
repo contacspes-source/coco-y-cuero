@@ -10,7 +10,7 @@
  * Las cuentas y reglas viven en negocio/preventa.ts; aquí solo se pinta.
  */
 import "../../preventa.css";
-import type { ClienteAdmin } from "../../../compartido/tipos";
+import type { ClienteAdmin, DatosRifas } from "../../../compartido/tipos";
 import type { Cotizacion, CotizacionEditable, EstadoCotizacion, FormaPagoPreventa, ProductoCotizado } from "../../../compartido/preventa";
 import { opcionesDeCliente, opcionesDePerfume, puedeCrearCliente, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
@@ -47,7 +47,9 @@ import {
   ventasDeEntrega,
   type FiltroPreventa,
 } from "../../negocio/preventa";
+import { boletosDe, boletosDeCompra, fmtNumero, resumenRifa, rifaAutomaticaAbierta } from "../../negocio/rifas";
 import { formularioAltaPerfume } from "../alta-perfume";
+import { casillaSinRifa } from "../rifa-en-venta";
 import { abrirImagenCotizacion } from "../imagen-cotizacion";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarVentas, servicios } from "../estado";
@@ -142,6 +144,8 @@ async function copiar(texto: string) {
 export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string) => void, alSesionVencida: () => void): HTMLElement {
   const raiz = h("div", { clase: "vista vista-preventa" });
   let lista: Cotizacion[] = [];
+  // para el boleto de la rifa de botellas al entregar (null si no se pudo cargar)
+  let rifas: DatosRifas | null = null;
   const hoy = hoyMx();
 
   const fallo = (e: unknown) => {
@@ -150,7 +154,9 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
   };
 
   async function cargar() {
-    lista = await servicios.preventa.listar();
+    const [l, r] = await Promise.all([servicios.preventa.listar(), servicios.rifas.cargar().catch(() => null)]);
+    lista = l;
+    rifas = r;
   }
 
   vaciar(raiz, cargando("Cargando cotizaciones…"));
@@ -635,6 +641,39 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
     const terminado = c.estado === "entregada" || c.estado === "cancelada";
     const cajaPaso = h("section", { clase: "panel pv-paso-caja" });
 
+    // ------------------------------------------------ rifa de botellas: un boleto por perfume
+    const rifaAbierta = rifas ? rifaAutomaticaAbierta(rifas, "frasco") : null;
+    const deCompra = rifas ? boletosDeCompra(rifas, c.pedidos) : { boletos: [], sinBoleto: [] as number[] };
+    const sinRifa = casillaSinRifa(() => {});
+    const libresRifa = () => (rifaAbierta && rifas ? resumenRifa(rifaAbierta, boletosDe(rifas, rifaAbierta.id)).libres : 0);
+    const boletosTexto = (n: number) => (n === 1 ? "1 boleto" : `${n} boletos`);
+    function avisoRifaEntrega(): HTMLElement | null {
+      if (!rifaAbierta) return null;
+      const libres = libresRifa();
+      if (libres === 0) return h("p", { clase: "rifa-aviso alerta" }, `🎟️ La ${rifaAbierta.nombre} ya está llena: sortéala en Rifas y abre la siguiente.`);
+      const piezas = ventasDeEntrega(c, null).length;
+      return h(
+        "p",
+        { clase: `rifa-aviso${piezas > libres ? " alerta" : ""}` },
+        `🎟️ ${rifaAbierta.nombre} abierta (${rifaAbierta.premio}): al entregar, ${nombre} entra con ${boletosTexto(piezas)}` +
+          (piezas > 1 ? " (uno por perfume)" : "") +
+          `. Quedan ${libres} de ${rifaAbierta.boletos}.` +
+          (piezas > libres ? ` Solo alcanzan ${libres}: sortéala y abre la siguiente para darle los demás.` : "") +
+          (cliente && !cliente.telefono ? " No tiene WhatsApp guardado: agrégalo en Clientes para avisarle si gana." : ""),
+      );
+    }
+    /** Un boleto por cada venta (perfume) que todavía no tiene. */
+    async function darBoletos(pedidoIds: number[]) {
+      if (!rifaAbierta || pedidoIds.length === 0) return;
+      try {
+        const r = await servicios.rifas.boletosPorVentasAnteriores(pedidoIds);
+        if (r.dados > 0) avisar(`🎟️ ${nombre} entró a la ${rifaAbierta.nombre} con ${boletosTexto(r.dados)}.`, "exito");
+        if (r.sinLugar > 0) avisar(`La ${rifaAbierta.nombre} se llenó: ${r.sinLugar === 1 ? "faltó 1 boleto" : `faltaron ${r.sinLugar} boletos`}. Sortéala, abre la siguiente y dáselos desde aquí.`, "error");
+      } catch (e) {
+        avisar(`Las ventas quedaron, pero no se dieron los boletos: ${mensajeDe(e)}. Vuelve a abrir la cotización para dárselos.`, "error");
+      }
+    }
+
     // ------------------------------------------------ pasos
     const pasos = FLUJO.map((e: EstadoCotizacion) => {
       const cuando = [...c.eventos].reverse().find((x) => x.estado === e);
@@ -672,14 +711,59 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
       });
       if (!ok) return;
       try {
-        const n = await conBotonOcupado(boton, "Registrando ventas…", () => servicios.preventa.entregar(c));
+        const conBoleto = !!rifaAbierta && !sinRifa.marcada();
+        const ids = await conBotonOcupado(boton, "Registrando ventas…", () => servicios.preventa.entregar(c));
+        const n = ids.length;
         avisar(`Entregada. ${n} ${n === 1 ? "venta registrada" : "ventas registradas"} en Pedidos.`, "exito");
+        // un boleto por cada perfume
+        if (conBoleto) await darBoletos(ids);
       } catch (e) {
         if (e instanceof ErrorDeValidacion) avisar(e.problemas[0]?.mensaje ?? "Revisa los datos.", "error");
         else fallo(e);
         avisar("Si se registraron algunas ventas, quedaron guardadas: vuelve a tocar «Entregar» para seguir con las que faltan.", "info");
       }
       await refrescar();
+    }
+
+    /** Ya entregada: sus boletos (uno por perfume) y, si le faltan, el botón para dárselos. */
+    function rifaDeEntregada(): HTMLElement | null {
+      const tiene = deCompra.boletos;
+      const faltan = rifaAbierta && libresRifa() > 0 ? deCompra.sinBoleto : [];
+      if (tiene.length === 0 && faltan.length === 0) return null;
+      const lineas: (Node | null)[] = [];
+      if (tiene.length) {
+        const r = tiene[0]!.rifa;
+        const numeros = tiene.map((x) => fmtNumero(x.boleto.numero, x.rifa?.boletos ?? 100)).join(", ");
+        lineas.push(
+          h("p", { clase: "rifa-aviso" }, `🎟️ Tiene ${boletosTexto(tiene.length)} en la ${r?.nombre ?? "rifa"}: ${numeros}${r && r.estado !== "abierta" ? " (ya se sorteó)" : ""}.`),
+        );
+      }
+      if (faltan.length) {
+        lineas.push(
+          tiene.length ? null : h("p", { clase: "rifa-aviso" }, `🎟️ Hay ${rifaAbierta!.nombre} abierta y ${nombre} todavía no tiene boletos por esta compra.`),
+          h(
+            "div",
+            { clase: "pv-acciones" },
+            h(
+              "button",
+              {
+                type: "button",
+                clase: "boton boton-primario",
+                al: {
+                  click: async (e) => {
+                    await conBotonOcupado(e.currentTarget as HTMLButtonElement, "Dando boletos…", () => darBoletos(faltan));
+                    await refrescar();
+                  },
+                },
+              },
+              tiene.length
+                ? `Darle ${faltan.length === 1 ? "el boleto que falta" : `los ${faltan.length} boletos que faltan`}`
+                : `Darle sus boletos (${faltan.length}, uno por perfume)`,
+            ),
+          ),
+        );
+      }
+      return h("div", { clase: "pv-rifa-entregada" }, ...nodos(...lineas));
     }
 
     // ------------------------------------------------ siguiente paso
@@ -716,6 +800,8 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
           conFecha ? campo("Llegan aprox.", entrega, { nombre: "entregaEstimada" }) : null,
           h("div", { clase: "pv-acciones" }, boton, directo),
           ayuda,
+          puedeEntregar(c) ? avisoRifaEntrega() : null,
+          puedeEntregar(c) && rifaAbierta ? sinRifa.elemento : null,
         ),
       );
     } else {
@@ -732,6 +818,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
               ". Si quedó saldo, lo cobras desde «Me deben».",
             )
           : h("p", { clase: "panel-ayuda" }, yaPagado > 0 ? `Te dio ${fmtPesos(yaPagado)} de anticipo: decide si se lo regresas o queda a cuenta.` : "Sin pagos."),
+        c.estado === "entregada" ? rifaDeEntregada() : null,
         c.estado === "cancelada"
           ? h("div", { clase: "pv-acciones" }, h("button", { type: "button", clase: "boton boton-fantasma", al: { click: (e) => void mover("cotizada", e.currentTarget as HTMLButtonElement) } }, "Reabrir"))
           : null,
