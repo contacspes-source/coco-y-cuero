@@ -136,3 +136,7 @@
 /* (la regla general de inputs de estilos.css usa :not() y gana; por eso tantos :not) */
 .etq-lado input.etq-n:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { width: 60px; min-height: 38px; padding: 0 4px; flex: none; text-align: center; font-size: 16px; font-weight: 600; }
 .etq-todas input.etq-todas-n:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { width: 64px; min-height: 34px; display: inline-block; }
+
+/* etiqueta de precios (decants + botella) */
+.etq-precios-todos { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--tinta-suave); padding: 6px 10px; border-radius: var(--radio-chico); background: var(--crema); }
+.etq-tam-precios .rapida-tam-ml { font-size: 13px; white-space: nowrap; }

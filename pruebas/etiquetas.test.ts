@@ -21,6 +21,8 @@ import {
   totalLote,
   MAX_LOTE,
   mismaCantidad,
+  preciosParaEtiqueta,
+  ML_PRECIOS,
   trabajoNiimbot,
   nombreEnEtiqueta,
   cambiarNombreEtiqueta,
@@ -248,5 +250,36 @@ describe("la misma cantidad para todas", () => {
   });
   test("lista vacía no hace nada", () => {
     expect(mismaCantidad([], 10)).toEqual({ lote: [], cantidad: 0 });
+  });
+});
+
+describe("etiqueta de precios", () => {
+  test("un precio por cada tamaño de decant, sin la botella", () => {
+    const p = preciosParaEtiqueta([{ ml: 5, precio: 95 }, { ml: 10, precio: 170 }]);
+    expect(p).toEqual([
+      { titulo: "5 ml", precio: 95 },
+      { titulo: "10 ml", precio: 170 },
+    ]);
+  });
+
+  test("si agregas 20 ml sale su columna; sin precio no sale", () => {
+    expect(preciosParaEtiqueta([{ ml: 5, precio: 95 }, { ml: 10, precio: 170 }, { ml: 20, precio: 320 }])).toHaveLength(3);
+    expect(preciosParaEtiqueta([{ ml: 5, precio: 0 }])).toEqual([]);
+  });
+
+  test("la etiqueta lleva los precios y no ml ni fecha", () => {
+    const t = armarEtiqueta(
+      { nombre: "Khamrah", marca: "Lattafa", ml: 100, precios: [{ titulo: "5 ml", precio: 95 }, { titulo: "10 ml", precio: 1250 }] },
+      { ...CAMPOS_POR_OMISION, marca: true },
+      "2026-12-12",
+    );
+    expect(t.detalle).toBe("");
+    expect(t.arriba).toBe("LATTAFA");
+    expect(t.precios).toEqual([{ titulo: "5 ml", precio: "$95" }, { titulo: "10 ml", precio: "$1,250" }]);
+  });
+
+  test("en la lista va aparte de las de decant del mismo perfume", () => {
+    const l = agregarAlLote(agregarAlLote([], { presentacionId: 7, ml: 5, cantidad: 1 }), { presentacionId: 7, ml: ML_PRECIOS, cantidad: 1 });
+    expect(l).toHaveLength(2);
   });
 });
