@@ -801,6 +801,7 @@ a:focus-visible, button:focus-visible, input:focus-visible{
 /* fichas: con foto del frasco o lisas */
 .fichas-filtro{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .fichas-tres{grid-template-columns:repeat(3,1fr);max-width:760px}
+.fichas-tres:has(> :nth-child(4)){grid-template-columns:repeat(4,1fr);max-width:1000px}
 .fichas-lisas{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .ff{
   position:relative;display:block;padding:0;text-align:left;cursor:pointer;overflow:hidden;border-radius:var(--radio);

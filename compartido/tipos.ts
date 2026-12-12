@@ -4,8 +4,9 @@
  */
 
 export type ClaveCategoria = "arabes" | "nicho" | "disenador";
-export type TipoPerfume = "EDT" | "EDP" | "Parfum" | "Extrait" | "Colonia";
-export const TIPOS_PERFUME: readonly TipoPerfume[] = ["EDT", "EDP", "Parfum", "Extrait", "Colonia"];
+/** "Body mist" es el agua corporal (más ligera que una colonia); se vende por botella, igual que un perfume. */
+export type TipoPerfume = "EDT" | "EDP" | "Parfum" | "Extrait" | "Colonia" | "Body mist";
+export const TIPOS_PERFUME: readonly TipoPerfume[] = ["EDT", "EDP", "Parfum", "Extrait", "Colonia", "Body mist"];
 
 export interface Opcion {
   id: number;

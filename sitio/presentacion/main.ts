@@ -606,7 +606,7 @@ function pintarControles() {
   });
   pintarRuleta();
 
-  // presentación: estuches de regalo o solo el perfume
+  // presentación: estuches de regalo, solo el perfume o body mist
   vaciar(
     presentaciones,
     fichaFiltro({ nombre: "Todas", n: null, activa: filtros.presentacion === null, alClic: () => elegirYCerrar({ presentacion: null }) }),

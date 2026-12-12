@@ -30,10 +30,14 @@ export const FAMILIAS = [
   { clave: "fresco", nombre: "Fresco y cítrico", corto: "Fresco" },
 ] as const;
 
-/** Estuche de regalo o el perfume solo. Se deduce del nombre ("… Estuche 3 piezas"). */
+/**
+ * Estuche de regalo, el perfume solo o body mist. El estuche se deduce
+ * del nombre ("… Estuche 3 piezas"); el body mist, de su tipo.
+ */
 export const PRESENTACIONES = [
   { clave: "estuches", nombre: "Estuches de regalo", corto: "Estuches" },
   { clave: "frascos", nombre: "Solo el perfume", corto: "Solo perfume" },
+  { clave: "body-mist", nombre: "Body mist", corto: "Body mist" },
 ] as const;
 
 /** Rangos de precio sobre el precio de cualquiera de sus presentaciones. */
@@ -61,7 +65,7 @@ export interface Filtros {
   aromas: string[];
   texto: string;
   orden: Orden;
-  /** "estuches" | "frascos" */
+  /** "estuches" | "frascos" | "body-mist" */
   presentacion: string | null;
   /** clave de RANGOS_PRECIO */
   precio: string | null;
@@ -164,6 +168,16 @@ export function esEstuche(p: PerfumePublico): boolean {
   return /\bestuche\b/i.test(sinAcentos(p.nombre));
 }
 
+export function esBodyMist(p: Pick<PerfumePublico, "tipo">): boolean {
+  return p.tipo === "Body mist";
+}
+
+/** A qué opción de "Presentación" pertenece. */
+export function presentacionDe(p: PerfumePublico): (typeof PRESENTACIONES)[number]["clave"] {
+  if (esBodyMist(p)) return "body-mist";
+  return esEstuche(p) ? "estuches" : "frascos";
+}
+
 export function claveDeMarca(marca: string): string {
   return slug(marca);
 }
@@ -221,7 +235,7 @@ function pasa(p: PerfumePublico, f: Filtros, ignorar: Grupo | null = null): bool
   if (ignorar !== "genero" && f.genero && p.genero !== f.genero) return false;
   if (ignorar !== "categoria" && f.categoria && p.categoria !== f.categoria) return false;
   if (ignorar !== "aromas" && !coincideAroma(p, f.aromas)) return false;
-  if (ignorar !== "presentacion" && f.presentacion && esEstuche(p) !== (f.presentacion === "estuches")) return false;
+  if (ignorar !== "presentacion" && f.presentacion && presentacionDe(p) !== f.presentacion) return false;
   if (ignorar !== "precio" && f.precio && !enRango(p, f.precio)) return false;
   if (ignorar !== "tipos" && f.tipos.length && !f.tipos.includes(claveDeTipo(p.tipo))) return false;
   if (ignorar !== "marca" && f.marca && claveDeMarca(p.marca) !== f.marca) return false;
@@ -265,7 +279,7 @@ export function conteos(perfumes: PerfumePublico[], f: Filtros) {
       FAMILIAS.map((a) => [a.clave, contar("aromas", (p) => familiasDe(p).includes(a.clave))]),
     ) as Record<string, number>,
     presentaciones: Object.fromEntries(
-      PRESENTACIONES.map((x) => [x.clave, contar("presentacion", (p) => esEstuche(p) === (x.clave === "estuches"))]),
+      PRESENTACIONES.map((x) => [x.clave, contar("presentacion", (p) => presentacionDe(p) === x.clave)]),
     ) as Record<string, number>,
     precios: Object.fromEntries(RANGOS_PRECIO.map((r) => [r.clave, contar("precio", (p) => enRango(p, r.clave))])) as Record<
       string,
@@ -349,6 +363,7 @@ export const TIPO_LARGO: Record<string, string> = {
   Parfum: "Parfum",
   Extrait: "Extrait de Parfum",
   Colonia: "Eau de Cologne",
+  "Body mist": "Body mist",
 };
 
 const PARA: Record<string, string> = { caballero: "para caballero", dama: "para dama", unisex: "unisex" };
