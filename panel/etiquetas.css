@@ -114,3 +114,25 @@
   .etq-previa canvas { max-height: 64px; }
   .etq-lado:not(.abierta) .etq-total { border-top: 0; padding-top: 0; }
 }
+
+/* ---------------------------------------------------------- lista siempre a la vista (2026-12-12)
+   Con muchas etiquetas la lista se encogía hasta casi desaparecer: ahora
+   ella es la que crece y se recorre por dentro; lo demás no se aplasta. */
+.etq-lado > * { flex-shrink: 0; }
+.etq-lado > .etq-renglones { flex: 1 1 auto; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.etq-lado > .etq-renglones:has(> li.rapida-ticket-vacio) { min-height: 0; flex: 0 0 auto; }
+.etq-lado { overflow-y: auto; }
+.etq-todas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; color: var(--tinta-suave); padding: 6px 8px; border-radius: var(--radio-chico); background: var(--crema); }
+.etq-todas > span { margin-right: 2px; }
+.etq-todas-chip { min-height: 34px; min-width: 44px; padding: 4px 12px; font-size: 15px; font-weight: 600; justify-content: center; }
+.etq-todas-n { width: 64px; min-height: 34px; }
+@media (max-width: 900px) {
+  .etq-lado > .etq-renglones { min-height: 140px; max-height: 34vh; }
+}
+@media (max-width: 680px) {
+  .etq-lado > .etq-renglones { min-height: 120px; max-height: 32vh; }
+  .etq-lado:not(.abierta) > .etq-todas { display: none; }
+}
+/* (la regla general de inputs de estilos.css usa :not() y gana; por eso tantos :not) */
+.etq-lado input.etq-n:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { width: 60px; min-height: 38px; padding: 0 4px; flex: none; text-align: center; font-size: 16px; font-weight: 600; }
+.etq-todas input.etq-todas-n:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { width: 64px; min-height: 34px; display: inline-block; }

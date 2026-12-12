@@ -297,6 +297,14 @@ export async function quitarLogoDeMarca(marca: string): Promise<void> {
 // ------------------------------------------------------------ dibujo
 const FUENTE = "-apple-system, system-ui, 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
+/**
+ * Tamaño fijo del nombre, en puntos: el que deja caber dos renglones en el
+ * espacio libre (sin pasar de ~24 % del alto de la etiqueta).
+ */
+export function tamanoNombre(alto: number, espacioNombre: number): number {
+  return Math.max(10, Math.min(Math.round(alto * 0.24), Math.floor(espacioNombre / 2.1)));
+}
+
 /** Dibuja la etiqueta acostada. `escala` 1 = puntos reales de la impresora. */
 export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala = 1): HTMLCanvasElement {
   const { ancho, alto } = medidasEtiqueta(t);
@@ -327,13 +335,13 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
     ctx.font = fuente;
     return ctx.measureText(txt).width <= util;
   };
-  let detalle = texto.detalle ? Math.max(12, Math.round(alto * 0.22)) : 0;
+  let detalle = texto.detalle ? Math.max(12, Math.round(alto * 0.16)) : 0;
   while (detalle > 10 && !cabe(`500 ${detalle}px ${FUENTE}`, texto.detalle)) detalle--;
   let chico = Math.max(10, Math.round(alto * 0.15));
   while (chico > 9 && !(cabe(`600 ${chico}px ${FUENTE}`, texto.arriba) && cabe(`italic 500 ${chico}px ${FUENTE}`, texto.abajo))) chico--;
   // logo de la marca arriba: una franja de ~28 % del alto, centrado en el espacio del texto
   const imgMarca = texto.logoMarca ? imagenLista.get(texto.logoMarca) ?? null : null;
-  const franjaMarca = imgMarca ? Math.round(alto * (t.tienda ? 0.33 : 0.3)) : 0;
+  const franjaMarca = imgMarca ? Math.round(alto * (t.tienda ? 0.27 : 0.26)) : 0;
   const arriba = imgMarca ? franjaMarca + 3 : texto.arriba ? chico + 2 : 0;
   const abajo = texto.abajo ? chico + 2 : 0;
   const espacioNombre = alto - detalle - arriba - abajo - margen * 2 - (detalle ? 2 : 0);
@@ -349,14 +357,16 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
     ctx.fillText(texto.arriba, cx, margen + chico * 0.85, util);
   }
 
-  // nombre: una línea lo más grande posible; si no cabe, dos líneas
-  let tam = Math.round(espacioNombre * 0.95);
+  // nombre: SIEMPRE del mismo tamaño en todas las etiquetas (lo pidió Jorge:
+  // unos salían enormes y otros chiquitos). El tamaño fijo es el que deja
+  // caber dos renglones; si el nombre no cabe en uno, se parte en dos. Solo
+  // un nombre larguísimo que no cabe ni en dos renglones se achica.
   const ajusta = (s: number, txt: string) => {
     ctx.font = `700 ${s}px ${FUENTE}`;
     return ctx.measureText(txt).width <= util;
   };
+  let tam = tamanoNombre(alto, espacioNombre);
   let lineas = [texto.nombre];
-  while (tam > 14 && !ajusta(tam, texto.nombre)) tam--;
   if (!ajusta(tam, texto.nombre)) {
     const palabras = texto.nombre.split(" ");
     let mejor = 1;
@@ -371,7 +381,6 @@ export function dibujarEtiqueta(texto: TextoEtiqueta, t: TamanoEtiqueta, escala 
       }
     }
     lineas = palabras.length > 1 ? [palabras.slice(0, mejor).join(" "), palabras.slice(mejor).join(" ")] : [texto.nombre];
-    tam = Math.round(espacioNombre / (lineas.length * 1.05));
     while (tam > 8 && !lineas.every((l) => ajusta(tam, l))) tam--;
   }
   ctx.font = `700 ${tam}px ${FUENTE}`;

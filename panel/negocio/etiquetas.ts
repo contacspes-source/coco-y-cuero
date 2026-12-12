@@ -192,7 +192,19 @@ export interface RenglonLote {
   cantidad: number;
 }
 
-export const MAX_LOTE = 200;
+export const MAX_LOTE = 500;
+
+/**
+ * La misma cantidad para todas ("10 de cada una"). Si no caben en una
+ * impresión, se baja a lo que sí cabe parejo. Regresa la lista nueva y
+ * cuántas quedaron de cada una.
+ */
+export function mismaCantidad(lote: RenglonLote[], n: number): { lote: RenglonLote[]; cantidad: number } {
+  if (!lote.length) return { lote, cantidad: 0 };
+  const pedida = Math.max(1, Math.floor(n) || 1);
+  const cantidad = Math.min(pedida, Math.floor(MAX_LOTE / lote.length));
+  return { lote: lote.map((r) => ({ ...r, cantidad })), cantidad };
+}
 
 /** Total de etiquetas del lote. */
 export const totalLote = (lote: RenglonLote[]) => lote.reduce((s, r) => s + Math.max(0, Math.floor(r.cantidad) || 0), 0);
