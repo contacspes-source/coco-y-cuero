@@ -33,6 +33,8 @@
 }
 .rapida-nombre { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .rapida-nombre strong { font-size: 15.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rapida-botella { margin: 3px 0 1px; font-size: 13px; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.rapida-nombre .rapida-botella strong { display: inline; font-size: 14px; font-weight: 600; color: var(--cuero); -webkit-line-clamp: unset; }
 .rapida-marca { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-tenue); }
 .rapida-tarjeta .decant-barra { height: 6px; }
 .rapida-tams { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; margin-top: auto; }

@@ -109,6 +109,8 @@ export function seccionVentaRapida(op: {
             { clase: "rapida-nombre" },
             h("span", { clase: "rapida-marca" }, p.marca),
             h("strong", null, nombreDeEtiqueta(p.perfumeId, p.nombre)),
+            // precio del frasco completo, para comparar con el decant
+            p.precio > 0 ? h("span", { clase: "rapida-botella" }, `Frasco ${fmtMl(p.ml)} · `, h("strong", null, fmtPesos(p.precio))) : null,
             f.sinMedir ? h("span", { clase: "ac-detalle" }, `colección · ${fmtMl(f.mlVendido)} vendidos`) : h("span", { clase: "ac-detalle" }, `quedan ${fmtMl(Math.max(0, f.mlRestante - apartados))}`),
           ),
         ),
