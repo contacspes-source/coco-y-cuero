@@ -99,3 +99,12 @@ a.tb-tile-enlace:hover { border-color: var(--caramelo); transform: translateY(-1
   .tb-glosario dl { grid-template-columns: 1fr; gap: 2px; }
   .tb-glosario dd { margin-bottom: 8px; }
 }
+
+/* ganancia ya cobrada / por cobrar y "con lo que ya te pagaron" */
+.tb-linea.detalle { padding: 4px 0 4px 14px; font-size: 13px; color: var(--tinta-suave); }
+.tb-linea.detalle.cobrada .tb-monto { color: var(--sano); font-weight: 500; }
+.tb-linea.detalle.pendiente .tb-monto { color: var(--justo); font-weight: 500; }
+.tb-cobrado { margin-top: 14px; padding: 12px 12px 10px; border-radius: var(--radio-chico); background: var(--crema); }
+.tb-cobrado-titulo { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--tinta-suave); }
+.tb-cobrado .tb-cuenta { border-top-color: var(--linea-fuerte); }
+.tb-cobrado .enlace { display: inline-block; margin-top: 8px; font-size: 13px; }

@@ -7,6 +7,7 @@
 import type { Reporte, ResumenVentas, TipoReporte } from "../../compartido/tipos";
 import type { RepositorioReportes } from "../datos/contratos";
 import { RepositorioReportesSupabase } from "../datos/repositorio-reportes";
+import type { ResumenCobrado } from "./cobrado";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
 
 // ------------------------------------------------------------------
@@ -167,7 +168,7 @@ function celda(v: string | number | null): string {
 
 const renglon = (...c: (string | number | null)[]) => c.map(celda).join(",");
 
-export function aCsv(r: Reporte): string {
+export function aCsv(r: Reporte, cobrado: ResumenCobrado | null = null): string {
   const lineas: string[] = [];
   const seccion = (titulo: string) => {
     if (lineas.length) lineas.push("");
@@ -199,6 +200,22 @@ export function aCsv(r: Reporte): string {
     seccion("Decants por día");
     lineas.push(renglon("Día", "Ventas", "ml", "Ingresos", "Ganancia"));
     for (const d of r.decants.porDia) lineas.push(renglon(d.fecha, d.ventas, d.ml, d.ingresos, d.margen));
+  }
+
+  if (cobrado) {
+    seccion("Lo que ya te pagaron");
+    lineas.push(renglon("Indicador", "Monto"));
+    lineas.push(renglon("Vendiste (entregado)", cobrado.vendido));
+    lineas.push(renglon("De eso ya te pagaron", cobrado.vendidoCobrado));
+    lineas.push(renglon("De eso te deben", cobrado.vendidoPorCobrar));
+    lineas.push(renglon("Ganancia ya cobrada", cobrado.gananciaYaCobrada));
+    lineas.push(renglon("Ganancia por cobrar", cobrado.gananciaPorCobrar));
+    lineas.push(renglon("Dinero que entró en el periodo", cobrado.cobrado));
+    lineas.push(renglon("De eso es ganancia", cobrado.gananciaCobrada));
+
+    seccion("Por día");
+    lineas.push(renglon("Día", "Ventas", "Vendiste", "Ganancia", "Te pagaron", "Ganancia cobrada", "Te deben"));
+    for (const d of cobrado.porDia) lineas.push(renglon(d.fecha, d.ventas, d.vendido, d.ganancia, d.cobrado, d.gananciaCobrada, d.fiado));
   }
 
   seccion("Ventas por mes");

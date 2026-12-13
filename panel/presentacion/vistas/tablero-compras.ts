@@ -39,6 +39,9 @@ import {
 import { estado, servicios } from "../estado";
 import { cargando, fmtPesos, fmtPorcentaje, h, vaciar } from "../ui";
 import { renglones } from "./decants-resumen";
+import type { PedidoAdmin } from "../../../compartido/tipos";
+import type { ResumenCobrado } from "../../negocio/cobrado";
+import { calcularCobrado, cargarPedidosParaCobros } from "./cobrado";
 import "../../decants-rapida.css";
 import "../../tablero.css";
 
@@ -87,7 +90,7 @@ function tile(titulo: string, valor: string, nota: string | null, extra: HTMLEle
 }
 
 // ------------------------------------------------------------ 1. resultado
-function tarjetaResultado(r: Reporte, g: ResumenGastos, gAnt: ResumenGastos | null): HTMLElement {
+function tarjetaResultado(r: Reporte, g: ResumenGastos, gAnt: ResumenGastos | null, cob: ResumenCobrado | null): HTMLElement {
   const s = r.resumen;
   const neto = s.margen - g.total;
   const netoAnt = gAnt ? r.anterior.margen - gAnt.total : null;
@@ -118,9 +121,53 @@ function tarjetaResultado(r: Reporte, g: ResumenGastos, gAnt: ResumenGastos | nu
       ),
       linea("−", "Lo que te costó lo vendido", s.costo, "Lo que pagaste por esos perfumes"),
       linea("=", "Ganancia de tus ventas", s.margen, pct === null ? undefined : `De cada $100 te quedan $${Math.round(pct * 100)}`, "subtotal"),
+      ...(cob && cob.ventas > 0
+        ? [
+            linea("", "· ya cobrada", cob.gananciaYaCobrada, `Te pagaron ${fmtPesos(cob.vendidoCobrado)} de lo que vendiste`, "detalle cobrada"),
+            linea(
+              "",
+              "· por cobrar",
+              cob.gananciaPorCobrar,
+              cob.vendidoPorCobrar > 0 ? `Te deben ${fmtPesos(cob.vendidoPorCobrar)} (fiado)` : "Nadie te debe de este periodo",
+              `detalle${cob.gananciaPorCobrar > 0 ? " pendiente" : ""}`,
+            ),
+          ]
+        : []),
       linea("−", "Gastos operativos", g.total, g.porCategoria.length ? g.porCategoria.slice(0, 3).map((c) => nombreCategoria(c.categoria)).join(", ") : "Uber, jeringas, bolsas…"),
       linea("=", "Te quedó", neto, "Ganancia neta", `total${neto < 0 ? " perdida" : ""}`),
     ),
+    cob ? cuentaCobrada(cob, g) : null,
+  );
+}
+
+/** Lo mismo pero solo con el dinero que de verdad te entró (lo que debe cuadrar con tu caja). */
+function cuentaCobrada(cob: ResumenCobrado, g: ResumenGastos): HTMLElement {
+  const neto = cob.gananciaCobrada - g.total;
+  const extra = [
+    cob.cobradoDeAntes > 0 ? `${fmtPesos(cob.cobradoDeAntes)} de abonos de ventas de antes` : "",
+    cob.cobradoAnticipos > 0 ? `${fmtPesos(cob.cobradoAnticipos)} de anticipos` : "",
+  ].filter(Boolean);
+  const renglon = (signo: string, nombre: string, valor: number, nota: string | null, clase = "") =>
+    h(
+      "div",
+      { clase: `tb-linea ${clase}`.trim() },
+      h("span", { clase: "tb-signo", "aria-hidden": "true" }, signo),
+      h("span", { clase: "tb-nombre" }, nombre, nota ? h("small", null, nota) : null),
+      h("span", { clase: "tb-monto" }, fmtPesos(valor)),
+    );
+  return h(
+    "div",
+    { clase: "tb-cobrado" },
+    h("p", { clase: "tb-cobrado-titulo" }, "Con lo que ya te pagaron"),
+    h(
+      "div",
+      { clase: "tb-cuenta" },
+      renglon("", "Te pagaron", cob.cobrado, `${plural(cob.pagos, "pago", "pagos")}${extra.length ? ` · incluye ${extra.join(" y ")}` : ""}`),
+      renglon("", "De eso es ganancia", cob.gananciaCobrada, "Lo demás regresa lo que te costó la mercancía", "subtotal"),
+      renglon("−", "Gastos operativos", g.total, null),
+      renglon("=", "Te quedó en la bolsa", neto, "Ganancia cobrada menos gastos", `total${neto < 0 ? " perdida" : ""}`),
+    ),
+    h("a", { clase: "enlace", href: "#/reportes" }, "Ver día por día en Reportes →"),
   );
 }
 
@@ -328,6 +375,8 @@ function glosario(): HTMLElement {
       ...termino("Margen", "De cada $100 que vendes, cuántos son ganancia. Si subes precios o compras más barato, sube el margen y necesitas vender menos para no perder."),
       ...termino("Mercancía en mano", "Los perfumes que tienes guardados, con lo que te costaron. Es dinero tuyo que todavía no regresa: se vuelve dinero cuando los vendes."),
       ...termino("Te deben", "Ventas que ya entregaste pero no te han pagado completas (fiado)."),
+      ...termino("Ganancia ya cobrada / por cobrar", "La ganancia de una venta fiada se reparte según lo que te han pagado. Si te pagaron la mitad, ya cobraste la mitad de su ganancia y la otra mitad está por cobrar."),
+      ...termino("Te quedó en la bolsa", "La ganancia del dinero que de verdad te entró en el periodo (ventas, abonos y anticipos) menos los gastos. Es el número que debe cuadrar con tu caja y tu banco."),
     ),
   );
 }
@@ -364,6 +413,10 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
     );
   }
 
+  // los pedidos (con sus pagos) se piden una vez por visita; cambiar de periodo solo recalcula
+  let pedidos: Promise<PedidoAdmin[] | null> | null = null;
+  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch(() => ((pedidos = null), null)));
+
   let turno = 0;
   async function cargar() {
     const mio = ++turno;
@@ -374,15 +427,17 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
     etiqueta.textContent = etiquetaRango(rango);
     vaciar(cuerpo, cargando("Sumando tus números…"));
     try {
-      const [r, g, gAnt, listaGastos, listaCompras] = await Promise.all([
+      const [r, g, gAnt, listaGastos, listaCompras, lista] = await Promise.all([
         servicios.reportes.obtener(rango, "todo"),
         servicios.gastos.resumen(rango.desde, rango.hasta),
         servicios.gastos.resumen(anterior.desde, anterior.hasta).catch(() => null),
         servicios.gastos.listarGastos(inicioDeMeses(meses), rango.hasta).catch(() => []),
         servicios.gastos.listarCompras(inicioDeMeses(meses), rango.hasta).catch(() => []),
+        pedidosConPagos(),
       ]);
       if (mio !== turno) return;
-      pintar({ rango, meses, r, g, gAnt, gastosMes: gastosPorMes(listaGastos, meses), comprasMes: comprasPorMes(listaCompras, meses) });
+      const cob = lista ? calcularCobrado(lista, rango, "todo") : null;
+      pintar({ rango, meses, r, g, gAnt, cob, gastosMes: gastosPorMes(listaGastos, meses), comprasMes: comprasPorMes(listaCompras, meses) });
     } catch (e) {
       if (mio !== turno) return;
       vaciar(cuerpo, h("div", { clase: "vacio" }, h("p", null, mensajeDe(e)), h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => void cargar() } }, "Reintentar")));
@@ -390,7 +445,7 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
     }
   }
 
-  function pintar(d: { rango: Rango; meses: string[]; r: Reporte; g: ResumenGastos; gAnt: ResumenGastos | null; gastosMes: number[]; comprasMes: number[] }) {
+  function pintar(d: { rango: Rango; meses: string[]; r: Reporte; g: ResumenGastos; gAnt: ResumenGastos | null; cob: ResumenCobrado | null; gastosMes: number[]; comprasMes: number[] }) {
     const { r, g, gAnt, meses } = d;
     const s = r.resumen;
 
@@ -416,7 +471,7 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
       h(
         "div",
         { clase: "tb-fila-2" },
-        tarjetaResultado(r, g, gAnt),
+        tarjetaResultado(r, g, gAnt, d.cob),
         tarjetaEquilibrio({ periodo, e, gm, registrado: g.total, meta, r, alCambiarGasto: () => void cargar() }),
       ),
       h(
