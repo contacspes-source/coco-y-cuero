@@ -116,10 +116,23 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
   }
 
   async listarPedidos(): Promise<PedidoAdmin[]> {
-    const filas = revisar(
-      await supabase().from("pedido_detalle").select("*").order("creado_en", { ascending: false }),
-    ) as Record<string, unknown>[];
-    return filas.map(aPedido);
+    // Supabase entrega máximo 1 000 renglones por consulta: se piden por
+    // páginas para que los reportes no se queden cortos cuando haya más ventas.
+    const PAGINA = 1000;
+    const todas: Record<string, unknown>[] = [];
+    for (let desde = 0; ; desde += PAGINA) {
+      const filas = revisar(
+        await supabase()
+          .from("pedido_detalle")
+          .select("*")
+          .order("creado_en", { ascending: false })
+          .order("id", { ascending: false })
+          .range(desde, desde + PAGINA - 1),
+      ) as Record<string, unknown>[];
+      todas.push(...filas);
+      if (filas.length < PAGINA || desde > 50 * PAGINA) break;
+    }
+    return todas.map(aPedido);
   }
 
   async crearPedido(p: NuevoPedido): Promise<number> {

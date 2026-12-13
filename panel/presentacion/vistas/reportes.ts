@@ -25,6 +25,9 @@ import {
 } from "../../negocio/reportes";
 import { gananciaNeta, nombreCategoria } from "../../negocio/gastos";
 import { servicios } from "../estado";
+import type { PedidoAdmin } from "../../../compartido/tipos";
+import type { ResumenCobrado } from "../../negocio/cobrado";
+import { calcularCobrado, cargarPedidosParaCobros, panelCobrado, panelPorDia } from "./cobrado";
 import { campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 
 // se recuerda mientras el panel esté abierto
@@ -289,11 +292,15 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
   );
   const descargar = h("button", { type: "button", clase: "boton boton-fantasma", disabled: true }, "Descargar CSV");
   let actual: Reporte | null = null;
+  let actualCobrado: ResumenCobrado | null = null;
   let rangoActual: Rango | null = null;
+  // los pedidos (con sus pagos) se piden una vez por visita; cambiar de periodo solo recalcula
+  let pedidos: Promise<PedidoAdmin[] | null> | null = null;
+  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch(() => ((pedidos = null), null)));
 
   descargar.addEventListener("click", () => {
     if (!actual || !rangoActual) return;
-    const archivo = new Blob([aCsv(actual)], { type: "text/csv;charset=utf-8" });
+    const archivo = new Blob([aCsv(actual, actualCobrado)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(archivo);
     const a = h("a", { href: url, download: nombreDeArchivo(rangoActual, actual.tipo) });
     document.body.append(a);
@@ -376,16 +383,19 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     vaciar(cuerpo, cargando("Calculando…"));
     try {
       // los gastos son aparte: si falla (p. ej. falta la migración 022), el reporte sale igual
-      const [r, g] = await Promise.all([
+      const [r, g, lista] = await Promise.all([
         servicios.reportes.obtener(rango, tipo),
         // los gastos son del negocio entero: solo en "Todo"
         tipo === "todo" ? servicios.gastos.resumen(rango.desde, rango.hasta).catch(() => null) : Promise.resolve(null),
+        // lo cobrado y el por día: si falla, el reporte sale igual
+        pedidosConPagos(),
       ]);
       if (mio !== turno) return; // llegó tarde: ya se pidió otro periodo
       actual = r;
+      actualCobrado = lista ? calcularCobrado(lista, rango, tipo) : null;
       rangoActual = rango;
       descargar.disabled = false;
-      pintar(r, g);
+      pintar(r, g, actualCobrado);
     } catch (e) {
       if (mio !== turno) return;
       if (e instanceof ErrorDeValidacion) {
@@ -401,7 +411,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     }
   }
 
-  function pintar(r: Reporte, g: ResumenGastos | null) {
+  function pintar(r: Reporte, g: ResumenGastos | null, cob: ResumenCobrado | null) {
     const s = r.resumen;
     const pct = margenPorcentaje(s);
     const ticket = ticketPromedio(s);
@@ -574,7 +584,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
               h(
                 "section",
                 { clase: "panel" },
-                h("h2", null, "Por día de venta"),
+                h("h2", null, "ml por día de venta"),
                 h("p", { clase: "panel-ayuda" }, "Cada domingo (o día) que vendiste decants."),
                 tablaConBarras(
                   ["Día", "Decants", "ml", "Ingresos"],
@@ -598,6 +608,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
       ...(avisoCosto ? [avisoCosto] : []),
       ...(panelTipos ? [panelTipos] : []),
       ...(g ? [panelNeto(s.margen, g)] : []),
+      ...(cob ? [panelCobrado(cob, { gastos: g ? g.total : null }), panelPorDia(cob)] : []),
       ...panelesDecants,
       panelMeses,
       ...(esDecants
