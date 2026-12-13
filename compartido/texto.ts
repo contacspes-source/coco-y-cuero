@@ -105,3 +105,10 @@ export function perfumeDeRuta(ruta: string, nombres: Map<number, string>): numbe
 
 /** ¿Es una ruta de perfume bien formada? (antes de saber si existe) */
 export const esRutaDePerfume = (ruta: string) => /^\/p\/[a-z0-9-]{1,120}\/?$/.test(ruta);
+
+/**
+ * Identificador de cada tamaño en el catálogo de Meta (WhatsApp, Facebook,
+ * Instagram): "cyc-12-100ml". Lo usan la hoja /catalogo-whatsapp.csv y el
+ * píxel de la tienda; si no coinciden, Meta no liga visitas con productos.
+ */
+export const idCatalogoMeta = (perfumeId: number, ml: number) => `cyc-${perfumeId}-${ml}ml`;

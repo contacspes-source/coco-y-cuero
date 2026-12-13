@@ -14,7 +14,7 @@
  * price ("1234.00 MXN"), link (dominio propio), image_link, brand.
  * https://developers.facebook.com/docs/marketing-api/catalog/reference
  */
-import { nombresDeEnlace, rutaDePerfume, sinAcentos } from "../compartido/texto";
+import { idCatalogoMeta, nombresDeEnlace, rutaDePerfume, sinAcentos } from "../compartido/texto";
 
 export interface FilaPublica {
   id: number;
@@ -116,7 +116,7 @@ export function armarCsvWhatsApp(filas: FilaPublica[], origen: string): { csv: s
       const ml = Number(p.ml);
       const precio = Number(p.precio);
       if (!(ml > 0) || !(precio > 0)) continue;
-      const id = `cyc-${f.id}-${ml}ml`;
+      const id = idCatalogoMeta(f.id, ml);
       if (vistos.has(id)) continue;
       vistos.add(id);
       const titulo = limitar([f.marca, f.nombre, f.tipo, `${ml} ml`].filter(Boolean).join(" "), 150);

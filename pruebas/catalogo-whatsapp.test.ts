@@ -138,3 +138,18 @@ describe("worker: /catalogo-whatsapp.csv", () => {
     expect(r.status).toBe(405);
   });
 });
+
+describe("píxel de Meta: mismos ids que el catálogo", () => {
+  test("ViewContent y Lead mandan cyc-<id>-<ml>ml", async () => {
+    const llamadas: unknown[][] = [];
+    const { vi } = await import("vitest");
+    vi.stubGlobal("window", { fbq: (...a: unknown[]) => llamadas.push(a) });
+    const { medirVerPerfume, medirApartado } = await import("../sitio/presentacion/medicion");
+    const p = { id: 12, marca: "Lattafa", nombre: "Asad", categoria: "arabes", presentaciones: [{ id: 1, ml: 100, precio: 650, piezas: null }] } as never;
+    medirVerPerfume(p);
+    medirApartado(p, 100, 650, 7);
+    expect(llamadas[0]).toEqual(["track", "ViewContent", expect.objectContaining({ content_ids: ["cyc-12-100ml"], content_type: "product" })]);
+    expect(llamadas[1]).toEqual(["track", "Lead", expect.objectContaining({ content_ids: ["cyc-12-100ml"] })]);
+    vi.unstubAllGlobals();
+  });
+});
