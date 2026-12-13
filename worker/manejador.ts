@@ -2,13 +2,15 @@
  * Lógica del Worker de cocoycuero.com (index.ts solo la conecta).
  *
  * Casi todo el sitio son archivos estáticos que Cloudflare sirve solo
- * (este código ni se ejecuta). Solo pasan por aquí tres rutas:
+ * (este código ni se ejecuta). Solo pasan por aquí estas rutas:
  *
  *   /api/catalogo   → la vista catalogo_publico de Supabase
  *   /fotos/<archivo> → las fotos del bucket "perfumes"
  *   /p/<nombre>     → la tienda, con la vista previa de ese perfume
  *                      (foto, nombre y precio) para WhatsApp y redes.
  *                      También acepta los enlaces viejos /p/<id>-…
+ *   /catalogo-whatsapp.csv → hoja de productos para el catálogo de Meta
+ *                      (WhatsApp Business), ver catalogo-whatsapp.ts
  *
  * ¿Por qué? Algunas redes (escuelas, oficinas, bloqueadores de anuncios
  * o filtros de DNS) bloquean *.supabase.co. Pidiendo todo a nuestro
@@ -20,6 +22,9 @@
  */
 import { BUCKET_FOTOS, SUPABASE_LLAVE_PUBLICABLE, SUPABASE_URL } from "../compartido/config";
 import { esRutaDePerfume, nombresDeEnlace, perfumeDeRuta, rutaDePerfume } from "../compartido/texto";
+import { armarCsvWhatsApp, fotoAbsoluta, type FilaPublica } from "./catalogo-whatsapp";
+
+export { fotoAbsoluta };
 
 export interface Entorno {
   ASSETS: { fetch(peticion: Request): Promise<Response> };
@@ -68,7 +73,43 @@ export async function manejar(peticion: Request, entorno: Entorno, ctx: Contexto
     if (!esRutaDePerfume(url.pathname)) return Response.redirect(`${url.origin}/`, 302);
     return paginaDePerfume(peticion, entorno, ctx, dep);
   }
+  if (url.pathname === RUTA_CSV_WHATSAPP) {
+    if (!esLectura) return json({ error: "Método no permitido" }, 405, { Allow: "GET, HEAD" });
+    return csvWhatsApp(peticion, ctx, dep);
+  }
   return entorno.ASSETS.fetch(peticion);
+}
+
+export const RUTA_CSV_WHATSAPP = "/catalogo-whatsapp.csv";
+
+// ------------------------------------------------- /catalogo-whatsapp.csv
+async function csvWhatsApp(peticion: Request, ctx: Contexto, dep: Dependencias): Promise<Response> {
+  const guardada = await desdeCache(peticion, dep);
+  if (guardada) return guardada;
+  try {
+    const r = await dep.pedir(CATALOGO_UPSTREAM, {
+      headers: { apikey: SUPABASE_LLAVE_PUBLICABLE, Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return new Response(`Supabase respondió ${r.status}`, { status: 502 });
+    const filas = (await r.json()) as FilaPublica[];
+    if (!Array.isArray(filas) || filas.length === 0) return new Response("Catálogo vacío", { status: 502 });
+    const { csv, productos } = armarCsvWhatsApp(filas, new URL(peticion.url).origin);
+    const respuesta = new Response(csv, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'inline; filename="catalogo-whatsapp.csv"',
+        "Cache-Control": "public, max-age=300, s-maxage=600",
+        "X-Productos": String(productos),
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+    guardar(peticion, respuesta, ctx, dep);
+    return respuesta;
+  } catch (e) {
+    return new Response(e instanceof Error ? e.message : "Sin conexión con la base", { status: 502 });
+  }
 }
 
 // ------------------------------------------------------------ /p/<id>
@@ -85,15 +126,6 @@ interface FichaPublica {
   tipo: string | null;
   imagen_url: string | null;
   presentaciones: { ml: number; precio: number | string }[] | null;
-}
-
-/** URL absoluta de la foto para la vista previa (por nuestro dominio). */
-export function fotoAbsoluta(origen: string, imagen: string | null): string | null {
-  if (!imagen) return null;
-  const m = /\/storage\/v1\/object\/public\/[^/]+\/([^/?#]+)$/.exec(imagen);
-  if (m) return `${origen}/fotos/${m[1]}`;
-  if (/^https?:\/\//.test(imagen)) return imagen;
-  return `${origen}/${imagen.replace(/^\/+/, "")}`;
 }
 
 /** Cambia título, descripción, imagen y URL de la página por los del perfume. */
