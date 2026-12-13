@@ -1,0 +1,39 @@
+/* Lo que ya te pagaron + reporte por día (vistas/cobrado.ts) */
+.cb-panel h2, .cb-dias-panel h2 { margin: 0 0 6px; }
+.cb-subtitulo { margin: 16px 0 8px; font-family: var(--util); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta-suave); }
+.cb-barra { position: relative; height: 12px; border-radius: 999px; overflow: hidden; border: 1px solid var(--linea);
+  background: repeating-linear-gradient(135deg, var(--justo-fondo) 0 6px, var(--crema) 6px 12px); }
+.cb-barra-cobrado { display: block; height: 100%; background: var(--sano); border-radius: 999px 0 0 999px; transition: width 0.4s ease; }
+.cb-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.cb-cifra { padding: 12px 14px; border-radius: var(--radio-chico); background: var(--crema); border: 1px solid var(--linea); min-width: 0; }
+.cb-cifra .tarjeta-titulo { margin: 0; }
+.cb-valor { margin: 2px 0; font-family: var(--display); font-size: 28px; font-weight: 500; line-height: 1.1; font-variant-numeric: lining-nums; overflow-wrap: anywhere; }
+.cb-cifra .tarjeta-nota { margin: 0; }
+.cb-cifra.cobrada { background: var(--sano-fondo); border-color: transparent; }
+.cb-cifra.cobrada .cb-valor { color: var(--sano); }
+.cb-cifra.pendiente { background: var(--justo-fondo); border-color: transparent; }
+.cb-cifra.pendiente .cb-valor { color: var(--justo); }
+.cb-cifra.perdida { background: var(--bajo-fondo); border-color: transparent; }
+.cb-cifra.perdida .cb-valor { color: var(--bajo); }
+.cb-nota { margin: 10px 0 0; }
+
+/* tabla por día */
+.cb-dias-caja { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla-reporte.cb-dias th[scope="row"] { font-size: 13.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--tinta); text-align: left; padding: 9px 8px 9px 0; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+.cb-dias .cb-col-cobro { background: color-mix(in srgb, var(--sano-fondo) 55%, transparent); }
+.cb-dias .cb-debe { color: var(--justo); font-weight: 500; }
+.tabla-reporte.cb-dias tfoot tr td, .tabla-reporte.cb-dias tfoot tr th { font-weight: 600; border-top: 2px solid var(--linea-fuerte); border-bottom: 0; }
+
+/* teléfono: cada día es una tarjetita con sus números */
+@media (max-width: 640px) {
+  .cb-dias, .cb-dias tbody, .cb-dias tfoot, .cb-dias tr { display: block; width: 100%; }
+  .tabla-reporte.cb-dias thead { display: none; }
+  .tabla-reporte.cb-dias tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+  .tabla-reporte.cb-dias tr th[scope="row"] { grid-column: 1 / -1; border: 0; padding: 0 0 4px; font-size: 15px; }
+  .tabla-reporte.cb-dias tr td { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; border: 0; background: none; font-size: 13.5px; }
+  .tabla-reporte.cb-dias tr td::before { content: attr(data-col); color: var(--tinta-tenue); font-size: 12px; }
+  .tabla-reporte.cb-dias .cb-col-cobro { background: none; color: var(--sano); }
+  .tabla-reporte.cb-dias tfoot tr { border-top: 2px solid var(--linea-fuerte); border-bottom: 0; margin-top: 4px; }
+  .tabla-reporte.cb-dias tfoot tr td, .tabla-reporte.cb-dias tfoot tr th { border: 0; }
+  .cb-valor { font-size: 24px; }
+}
