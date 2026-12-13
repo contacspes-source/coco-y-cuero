@@ -39,6 +39,7 @@ export interface FilaInventario {
   /** null = sobre pedido (no llevas inventario) */
   piezas: number | null;
   costo: number | null;
+  precio: number;
   frasco: FrascoEnInventario | null;
   /** botellas vendidas en el periodo */
   botellas: number;
@@ -60,7 +61,8 @@ export interface ResumenInventario {
   porSurtir: number;
 }
 
-export function armarInventario(perfumes: Perfume[], frascos: FrascoDecant[], pedidos: PedidoAdmin[], desde: Date): FilaInventario[] {
+/** `todos`: incluye también los que nunca has tenido ni vendido (para buscar en todo el catálogo). */
+export function armarInventario(perfumes: Perfume[], frascos: FrascoDecant[], pedidos: PedidoAdmin[], desde: Date, todos = false): FilaInventario[] {
   const desdeMs = desde.getTime();
   const ventas = new Map<number, { botellas: number; decants: number; mlDecants: number; ultima: string | null }>();
   for (const p of pedidos) {
@@ -84,7 +86,7 @@ export function armarInventario(perfumes: Perfume[], frascos: FrascoDecant[], pe
       const f = abiertos.get(pr.id) ?? null;
       const v = ventas.get(pr.id);
       // solo lo que tienes, lo abierto o lo que se vendió alguna vez
-      if (!(piezas !== null && piezas > 0) && !f && !v) continue;
+      if (!todos && !(piezas !== null && piezas > 0) && !f && !v) continue;
       const frasco: FrascoEnInventario | null = f
         ? { mlRestante: f.mlRestante, capacidad: capacidadFrasco(f, pr.ml), sinMedir: f.sinMedir, mlVendido: f.mlVendido }
         : null;
@@ -100,6 +102,7 @@ export function armarInventario(perfumes: Perfume[], frascos: FrascoDecant[], pe
         imagenUrl: p.imagenUrl,
         piezas,
         costo: pr.costo,
+        precio: pr.precioVenta,
         frasco,
         botellas,
         decants: v?.decants ?? 0,
@@ -149,7 +152,7 @@ export function resumirInventario(filas: FilaInventario[]): ResumenInventario {
   };
 }
 
-export type VistaInventario = "surtir" | "tengo" | "abiertos" | "vendido";
+export type VistaInventario = "surtir" | "tengo" | "abiertos" | "vendido" | "todos";
 
 export function filtrarInventario(filas: FilaInventario[], vista: VistaInventario, texto = ""): FilaInventario[] {
   const q = texto.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

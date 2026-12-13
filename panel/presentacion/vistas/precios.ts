@@ -123,7 +123,7 @@ export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, enlaceVolver("#/precios"), h("h1", null, "Ajuste masivo de precios")),
+      h("div", null, enlaceVolver("#/inventario/precios"), h("h1", null, "Ajuste masivo de precios")),
     ),
     h(
       "div",
@@ -185,7 +185,7 @@ export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
     ),
     resumen,
     tabla,
-    h("div", { clase: "barra-guardar" }, botonCancelar("#/precios"), aplicar),
+    h("div", { clase: "barra-guardar" }, botonCancelar("#/inventario/precios"), aplicar),
   );
 
   recalcular();

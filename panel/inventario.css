@@ -1,0 +1,106 @@
+/* ===========================================================
+   Precios e inventario: pestañas Consulta · Alta · Baja · Cambio · Precios
+   (presentacion/vistas/inventario.ts e inventario-mover.ts)
+   =========================================================== */
+
+.inv-pestanas a.pestana { text-decoration: none; }
+.inv-pestanas { margin-bottom: 18px; }
+.vista-inventario .pestanas-chicas { margin: 0 0 14px; }
+
+/* ---------- consulta */
+.renglon-inventario { cursor: pointer; }
+.renglon-inventario .renglon-foto { display: block; }
+.inv-abrir { border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.inv-abrir:hover { color: var(--cuero); }
+.inv-flecha { color: var(--tinta-tenue); font-size: 12px; }
+.renglon-inventario .renglon-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 0; }
+.renglon-inventario .renglon-cifras dd { margin: 0; }
+.inv-ganas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.inv-con-ficha { border-color: var(--caramelo); box-shadow: 0 6px 20px rgba(46, 31, 22, 0.08); }
+.renglon.renglon-inventario.inv-con-ficha { grid-template-areas: none; }
+.inv-ficha { grid-column: 1 / -1; border-top: 1px solid var(--linea); margin-top: 4px; padding-top: 12px; cursor: default; }
+.inv-ficha-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.inv-ficha-acciones .boton { text-decoration: none; }
+.inv-ficha-titulo { margin: 0 0 6px; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-suave); }
+.inv-vacio-chico { margin: 0; font-size: 13.5px; color: var(--tinta-tenue); }
+.inv-mas { display: block; margin: 14px auto 0; }
+
+/* ---------- movimientos (historial y corregir) */
+.inv-movs { display: flex; flex-direction: column; gap: 8px; }
+.inv-mov {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  padding: 10px 14px; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio-chico);
+}
+.inv-ficha .inv-mov { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 12px; background: var(--crema); }
+.inv-mov-foto { width: 44px; height: 44px; border-radius: 8px; object-fit: contain; background: #fff; }
+.inv-mov-texto p { margin: 0; }
+.inv-mov-perfume { font-weight: 500; }
+.inv-mov-detalle { font-size: 13px; color: var(--tinta-suave); }
+.inv-mov-nota { font-size: 13px; color: var(--tinta-tenue); font-style: italic; }
+.inv-mov-corregido { font-size: 12.5px; color: var(--cuero); font-weight: 500; }
+.inv-mov-cambio { font-family: var(--display); font-size: 24px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; min-width: 48px; text-align: right; color: var(--tinta-suave); }
+.inv-mov-cambio.sube { color: #3f6e2c; }
+.inv-mov-cambio.baja { color: var(--bajo); }
+.inv-mov.abierto { border-color: var(--caramelo); }
+.inv-corregir { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--linea-fuerte); }
+.inv-corregir label { font-size: 13px; color: var(--tinta-suave); }
+.inv-corregir-fila { display: flex; gap: 8px; flex-wrap: wrap; }
+.inv-corregir-fila input[type="text"]:not(.inv-cantidad-entrada) { flex: 1; min-width: 180px; }
+.inv-corregir-acciones { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---------- alta, baja y cambio */
+.inv-formulario { max-width: 760px; }
+.inv-enlace { color: var(--cuero); font-weight: 500; white-space: nowrap; }
+.inv-paso { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 16px 18px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.inv-paso-titulo { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--display); font-size: 22px; font-weight: 500; }
+.inv-paso-numero { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--arena); color: var(--cuero); font-family: "Jost", system-ui, sans-serif; font-size: 14px; font-weight: 600; }
+.inv-ahora { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; padding: 10px 14px; border-radius: var(--radio-chico); background: var(--crema); }
+.inv-ahora[hidden] { display: none; }
+.inv-ahora-texto { font-size: 13px; color: var(--tinta-suave); }
+.inv-ahora-valor { font-family: var(--display); font-size: 24px; font-weight: 500; font-variant-numeric: lining-nums; }
+.inv-ahora-valor.tenue { font-family: inherit; font-size: 14px; color: var(--tinta-tenue); }
+.inv-cantidad { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inv-cantidad > button, .inv-cantidad > input { flex: none; }
+.inv-cantidad-boton { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--linea-fuerte); background: var(--papel); font-size: 24px; line-height: 1; cursor: pointer; color: var(--cuero); }
+.inv-cantidad-boton:hover { border-color: var(--caramelo); }
+.inv-cantidad-entrada { width: 84px !important; max-width: 84px; min-height: 48px; text-align: center; font-size: 22px !important; font-variant-numeric: tabular-nums; }
+.inv-cantidad-sola { width: 120px !important; max-width: 120px; }
+.inv-atajos { margin: 0 0 0 8px; }
+.inv-razones .chip-forma { min-height: 44px; }
+.inv-casilla { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--tinta-suave); cursor: pointer; }
+.inv-casilla input { width: 20px; height: 20px; }
+.inv-pie { display: flex; align-items: center; gap: 14px; justify-content: space-between; flex-wrap: wrap; margin: 6px 0 12px; }
+.inv-previa { margin: 0; flex: 1; min-width: 220px; font-size: 15px; color: var(--tinta); }
+.inv-previa.mal { color: var(--bajo); font-weight: 500; }
+.inv-guardar { min-height: 48px; padding-inline: 24px; font-size: 15px; }
+.inv-listo-caja:not(:empty) { margin-bottom: 12px; }
+.inv-listo { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--radio-chico); background: #e7efdf; color: #2f4a22; }
+.inv-listo p { margin: 0; font-weight: 500; }
+
+/* ---------- precios como pestaña */
+.pc-ayuda-fila { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; }
+.pc-ayuda-fila .panel-ayuda { margin-top: 0; }
+.pc-ayuda-fila .boton { flex: none; text-decoration: none; }
+
+@media (max-width: 680px) {
+  .inv-pestanas { width: 100%; }
+  .inv-pestanas .pestana { flex: 1 1 0; min-width: 0; padding: 8px 4px; text-align: center; font-size: 13px; white-space: nowrap; }
+  .vista-inventario .vista-cabecera .vista-acciones { display: none; }
+  .vista-inventario .tarjetas-resumen { gap: 8px; margin-bottom: 14px; }
+  .vista-inventario .tarjeta-resumen { padding: 10px 12px; }
+  .vista-inventario .tarjeta-valor { font-size: 26px; }
+  .vista-inventario .tarjeta-nota { display: none; }
+  .vista-inventario .chips-pago { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .vista-inventario .chips-pago .chip-pago { flex: none; padding: 6px 12px; min-height: 36px; }
+  .renglon.renglon-inventario.inv-con-ficha { grid-template-areas: "foto nombre" "etiquetas etiquetas" "cifras cifras" "ficha ficha"; }
+  .inv-ficha { grid-area: ficha; }
+  .inv-paso { padding: 14px; }
+  .inv-paso-titulo { font-size: 20px; }
+  .inv-atajos { margin-left: 0; width: 100%; }
+  .inv-pie { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 5; background: rgba(248, 241, 232, 0.97); margin: 0 -14px 12px; padding: 10px 14px; border-top: 1px solid var(--linea); }
+  .inv-guardar { width: 100%; min-height: 44px; }
+  .inv-previa { font-size: 13.5px; min-width: 0; }
+  .inv-mov { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .inv-mov-boton { grid-column: 1 / -1; justify-self: end; }
+  .pc-ayuda-fila { flex-direction: column; gap: 4px; margin-bottom: 10px; }
+}

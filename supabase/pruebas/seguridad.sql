@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 221 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 237 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1492,6 +1492,97 @@ begin
   set local role authenticated;
   select count(*)::text into r from public.cliente where id in (luis, marta);
   reset role; insert into _p values (224,'otra cuenta ve clientes enlazados','0',r);
+end $$;
+
+-- ===== 032 · ALTA, BAJA, CAMBIO Y CORRECCIÓN DEL INVENTARIO =====
+do $$
+declare r text; pres bigint; a bigint; b bigint; c bigint;
+begin
+  select pr.id into pres from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado order by pr.id desc limit 1;
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+
+  -- alta en un perfume sobre pedido: empieza a llevar inventario
+  set local role authenticated;
+  perform public.mover_existencia(pres, 'ajuste', null);
+  a := public.mover_existencia(pres, 'alta', 5, 'llego', '  caja nueva ');
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (225,'alta suma piezas (y empieza a llevar inventario)','5',r);
+  select cambio || ' ' || queda || ' ' || motivo || ' ' || razon || ' ' || nota into r from public.existencia_movimiento where id = a;
+  insert into _p values (226,'la alta queda en el historial con motivo y nota','5 5 alta llego caja nueva',r);
+
+  -- baja con motivo; no más de lo que hay
+  set local role authenticated;
+  b := public.mover_existencia(pres, 'baja', 2, 'danado');
+  reset role;
+  select (select piezas from public.existencia where presentacion_id = pres) || ' ' || cambio || ' ' || razon into r
+    from public.existencia_movimiento where id = b;
+  insert into _p values (227,'baja resta piezas y guarda el motivo','3 -2 danado',r);
+  set local role authenticated;
+  begin perform public.mover_existencia(pres, 'baja', 4, 'danado'); r := 'BAJO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (228,'baja de más piezas de las que hay','bloqueado',r);
+  set local role authenticated;
+  begin perform public.mover_existencia(pres, 'baja', 1, 'llego'); r := 'BAJO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (229,'baja con un motivo de alta','bloqueado',r);
+
+  -- corregir: la alta de 5 en realidad fue de 4 → quedan 2; el original no se borra
+  set local role authenticated;
+  c := public.corregir_movimiento(a, 4, 'eran 4');
+  reset role;
+  select (select piezas from public.existencia where presentacion_id = pres) || ' ' || cambio || ' ' || motivo || ' ' || (corrige_id = a)
+    || ' ' || (select cambio from public.existencia_movimiento where id = a) into r
+    from public.existencia_movimiento where id = c;
+  insert into _p values (230,'corregir una alta deja un movimiento de diferencia','2 -1 correccion true 5',r);
+  -- otra vez: ahora cuenta lo ya corregido (de 4 a 3)
+  set local role authenticated;
+  perform public.corregir_movimiento(a, 3);
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (231,'segunda corrección cuenta la primera','1',r);
+  -- deshacer la baja (debió ser 0) → regresan 2
+  set local role authenticated;
+  perform public.corregir_movimiento(b, 0);
+  reset role;
+  select piezas::text into r from public.existencia where presentacion_id = pres;
+  insert into _p values (232,'corregir una baja a 0 regresa las piezas','3',r);
+  -- una venta no se corrige aquí
+  set local role authenticated;
+  begin perform public.corregir_movimiento((select id from public.existencia_movimiento where motivo = 'venta' limit 1), 0); r := 'CORRIGIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (233,'corregir una venta desde inventario','bloqueado',r);
+
+  -- ajuste: número exacto; null = sobre pedido, y queda en el historial
+  set local role authenticated;
+  perform public.mover_existencia(pres, 'ajuste', 7, null, 'conteo del domingo');
+  reset role;
+  select (select piezas from public.existencia where presentacion_id = pres) || ' ' || cambio || ' ' || razon into r
+    from public.existencia_movimiento where presentacion_id = pres order by id desc limit 1;
+  insert into _p values (234,'ajuste fija el número exacto','7 4 conteo',r);
+  set local role authenticated;
+  perform public.mover_existencia(pres, 'ajuste', null);
+  reset role;
+  select (select count(*) from public.existencia where presentacion_id = pres) || ' ' || cambio || ' ' || razon into r
+    from public.existencia_movimiento where presentacion_id = pres order by id desc limit 1;
+  insert into _p values (235,'pasar a sobre pedido queda en el historial','0 -7 sobre_pedido',r);
+
+  -- un cliente y un visitante no mueven ni corrigen nada
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.mover_existencia(pres, 'alta', 1, 'llego'); r := 'MOVIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (236,'cliente da de alta inventario','bloqueado',r);
+  set local role authenticated;
+  begin perform public.corregir_movimiento(a, 0); r := 'CORRIGIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (237,'cliente corrige un movimiento','bloqueado',r);
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.mover_existencia(pres, 'alta', 1, 'llego'); r := 'MOVIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (238,'anon da de alta inventario','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

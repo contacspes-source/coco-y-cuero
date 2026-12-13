@@ -19,6 +19,7 @@ import { crearServicioDecants } from "./decants";
 import { crearServicioEtiquetas } from "./etiquetas";
 import { crearServicioRifas } from "./rifas";
 import { crearServicioPreventa } from "./preventa";
+import { crearServicioInventario } from "./inventario-movimientos";
 
 export class ServicioCatalogo {
   constructor(
@@ -195,6 +196,7 @@ export function crearServicios() {
     ventas,
     reportes: crearServicioReportes(),
     gastos: crearServicioGastos(),
+    inventario: crearServicioInventario(),
     decants: crearServicioDecants(ventas),
     etiquetas: crearServicioEtiquetas(),
     rifas: crearServicioRifas(),
