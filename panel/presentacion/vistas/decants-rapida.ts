@@ -99,10 +99,11 @@ export function seccionVentaRapida(op: {
         "article",
         { clase: `rapida-tarjeta${enTicket ? " en-venta" : ""}` },
         enTicket ? h("span", { clase: "rapida-cuenta", "aria-label": `${enTicket} en esta venta` }, `×${enTicket}`) : null,
+        // el frasco en grande para reconocerlo de un vistazo (sin fondo blanco)
+        h("div", { clase: "rapida-frasco", "aria-hidden": "true" }, miniatura(p.imagenUrl, "", "rapida-foto")),
         h(
           "div",
           { clase: "rapida-cabeza" },
-          miniatura(p.imagenUrl, "", "rapida-foto"),
           h(
             "div",
             { clase: "rapida-nombre" },
@@ -239,6 +240,7 @@ export function seccionVentaRapida(op: {
             return h(
               "li",
               null,
+              miniatura(r.p.imagenUrl, "", "rapida-linea-foto"),
               h("span", { clase: "rapida-linea-nombre" }, h("strong", null, nombreDeEtiqueta(r.p.perfumeId, r.p.nombre)), ` ${fmtMl(r.linea.ml)}`),
               precio,
               h("button", { type: "button", clase: "rapida-quitar", "aria-label": `Quitar ${r.p.nombre}`, al: { click: () => { ticket.splice(i, 1); pintarRejilla(); pintarTicket(); } } }, "×"),
