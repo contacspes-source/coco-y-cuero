@@ -13,6 +13,7 @@
  * perfume y cuánto cuesta. Si un bloqueador quita GTM o el píxel, no
  * pasa nada: la tienda funciona igual.
  */
+import { idCatalogoMeta } from "../../compartido/texto";
 import type { PerfumePublico } from "../../compartido/tipos";
 
 type Ventana = Window & { dataLayer?: unknown[]; fbq?: (...args: unknown[]) => void };
@@ -42,10 +43,13 @@ const articulo = (p: PerfumePublico, precio: number | null, ml?: number) => ({
 
 /** Alguien abrió el detalle de un perfume. */
 export function medirVerPerfume(p: PerfumePublico) {
-  const precio = p.presentaciones[0]?.precio ?? null;
+  const primera = p.presentaciones[0];
+  const precio = primera?.precio ?? null;
+  // mismo id que en el catálogo de Meta (/catalogo-whatsapp.csv)
+  const ids = primera ? [idCatalogoMeta(p.id, primera.ml)] : [String(p.id)];
   enviar(
     { event: "view_item", ecommerce: { currency: "MXN", value: precio ?? 0, items: [articulo(p, precio)] } },
-    { evento: "ViewContent", datos: { content_ids: [String(p.id)], content_name: `${p.marca} ${p.nombre}`, content_type: "product", currency: "MXN", value: precio ?? 0 } },
+    { evento: "ViewContent", datos: { content_ids: ids, content_name: `${p.marca} ${p.nombre}`, content_type: "product", currency: "MXN", value: precio ?? 0 } },
   );
 }
 
@@ -53,7 +57,7 @@ export function medirVerPerfume(p: PerfumePublico) {
 export function medirApartado(p: PerfumePublico, ml: number, precio: number, pedido: number) {
   enviar(
     { event: "generate_lead", pedido, ecommerce: { currency: "MXN", value: precio, items: [articulo(p, precio, ml)] } },
-    { evento: "Lead", datos: { content_ids: [String(p.id)], content_name: `${p.marca} ${p.nombre}`, currency: "MXN", value: precio } },
+    { evento: "Lead", datos: { content_ids: [idCatalogoMeta(p.id, ml)], content_type: "product", content_name: `${p.marca} ${p.nombre}`, currency: "MXN", value: precio } },
   );
 }
 
