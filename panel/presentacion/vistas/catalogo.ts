@@ -3,7 +3,9 @@ import type { Perfume } from "../../../compartido/tipos";
 import { filtrarPerfumes, FILTROS_INICIALES, resumir, semaforoDe, type FiltrosCatalogo } from "../../negocio/catalogo";
 import { esDeSesion, mensajeDe } from "../../negocio/errores";
 import { margen, semaforo, type Semaforo } from "../../negocio/precios";
+import { guardarModo, leerModo, type ModoCatalogo } from "../../negocio/modo-catalogo";
 import { estado, nombreDe, recargar, servicios } from "../estado";
+import { interruptorModo, vistaEnsenar } from "./catalogo-ensenar";
 import { prepararFoto } from "../foto";
 import { nombresDeEnlace, rutaDePerfume } from "../../../compartido/texto";
 import { avisar, confirmar, fmtPesos, fmtPorcentaje, h, iconoWhatsApp, selector, urlDeFoto, vaciar } from "../ui";
@@ -23,9 +25,8 @@ export function enlaceDeTienda(p: Pick<Perfume, "id">): string {
 }
 
 /** Copiar enlace y mandarlo por WhatsApp (eliges el chat en WhatsApp). */
-export function botonesCompartir(p: Perfume): HTMLElement[] {
+export function botonesCompartir(p: Pick<Perfume, "id" | "nombre" | "marca">, desde: number | null): HTMLElement[] {
   const url = enlaceDeTienda(p);
-  const desde = p.presentaciones.length ? Math.min(...p.presentaciones.map((x) => x.precioVenta)) : null;
   const texto = `${p.nombre} de ${p.marca}${desde ? ` desde ${fmtPesos(desde)}` : ""}. Míralo aquí: ${url}`;
   const copiar = h(
     "button",
@@ -87,7 +88,33 @@ export function miniatura(url: string | null, alt: string, clase = "mini"): HTML
     : h("div", { clase: `${clase} mini-vacia`, title: "Sin foto" }, "Sin foto");
 }
 
+const precioMinimo = (p: Perfume) =>
+  p.presentaciones.length ? Math.min(...p.presentaciones.map((x) => x.precioVenta)) : null;
+
+/**
+ * Catálogo con dos modos: "para enseñar" (por omisión, sin costos) y
+ * "con costos" (el de siempre, para editar). Ver negocio/modo-catalogo.ts.
+ */
 export function vistaCatalogo(alSesionVencida: () => void): HTMLElement {
+  const modo = leerModo(almacenDeSesion());
+  const cambiar = (m: ModoCatalogo) => {
+    guardarModo(almacenDeSesion(), m);
+    vista.replaceWith(vistaCatalogo(alSesionVencida));
+    window.scrollTo({ top: 0 });
+  };
+  const vista = modo === "ensenar" ? vistaEnsenar(interruptorModo(modo, cambiar)) : vistaConCostos(alSesionVencida, interruptorModo(modo, cambiar));
+  return vista;
+}
+
+function almacenDeSesion(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function vistaConCostos(alSesionVencida: () => void, interruptor: HTMLElement): HTMLElement {
   const catalogos = estado.catalogos!;
   const lista = h("div", { clase: "lista", role: "list" });
   const contador = h("p", { clase: "contador" });
@@ -243,7 +270,7 @@ export function vistaCatalogo(alSesionVencida: () => void): HTMLElement {
           h("span", { clase: "interruptor-texto" }, p.publicado ? "En venta" : "De baja"),
         ),
         // solo lo publicado tiene página en la tienda
-        ...(p.publicado ? botonesCompartir(p) : []),
+        ...(p.publicado ? botonesCompartir(p, precioMinimo(p)) : []),
         h("a", { clase: "boton boton-fantasma boton-chico", href: `#/perfume/${p.id}` }, "Editar"),
         // borrar solo se ofrece cuando ya está de baja: dos pasos, cero accidentes
         p.publicado
@@ -379,6 +406,7 @@ export function vistaCatalogo(alSesionVencida: () => void): HTMLElement {
       h(
         "div",
         { clase: "vista-acciones" },
+        interruptor,
         botonFotos,
         h("a", { clase: "boton boton-fantasma", href: "#/inventario/precios" }, "Precios y costos"),
         h("a", { clase: "boton boton-primario", href: "#/perfume/nuevo" }, "+ Nuevo perfume"),
