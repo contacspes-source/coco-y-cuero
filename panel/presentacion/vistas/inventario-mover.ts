@@ -1,32 +1,31 @@
 /**
- * Pestañas Alta, Baja y Cambio de Precios e inventario. Un paso a la
- * vez: 1) qué perfume, 2) cuántas, 3) por qué. Abajo siempre se ve con
- * cuántas piezas vas a quedar antes de guardar.
+ * Pestaña "Alta · Baja · Cambio" de Precios e inventario: un solo
+ * formulario con tres botones arriba para elegir qué haces.
+ *   Alta: entran piezas · Baja: salen piezas · Cambio: contaste y no cuadra.
+ * Un paso a la vez: 1) qué perfume, 2) cuántas, 3) por qué. Abajo siempre
+ * se ve con cuántas piezas vas a quedar antes de guardar. El perfume
+ * elegido se conserva al cambiar entre Alta, Baja y Cambio.
  *
- * Cambio tiene dos partes: "Fijar cantidad" (contaste y pones el número
- * exacto) y "Corregir un movimiento" (una alta o baja mal capturada).
+ * También vive aquí el editor para corregir una alta o baja, que se abre
+ * desde el Historial.
  */
 import type { MovimientoExistencia, NuevoMovimientoExistencia } from "../../../compartido/tipos";
+import type { ModoMovimiento } from "../../negocio/navegacion";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { esDeSesion, mensajeDe, ErrorDeValidacion } from "../../negocio/errores";
 import {
   RAZONES_ALTA,
   RAZONES_BAJA,
-  conPerfume,
-  correccionesDe,
   fmtCambio,
   piezasDespues,
   piezasEfectivas,
-  sePuedeCorregir,
-  tituloMovimiento,
   type MovimientoConPerfume,
 } from "../../negocio/inventario-movimientos";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, servicios } from "../estado";
-import { avisar, cargando, conBotonOcupado, h, marcarErrores, vaciar } from "../ui";
+import { avisar, conBotonOcupado, h, marcarErrores, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
 
-const fechaHora = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const piezasTxt = (n: number) => `${n} ${n === 1 ? "pieza" : "piezas"}`;
 const tengoTxt = (n: number | null) => (n === null ? "Sobre pedido (no llevas inventario)" : piezasTxt(n));
 
@@ -158,7 +157,7 @@ function resultado(caja: HTMLElement, texto: string, deshacer: (() => Promise<vo
 }
 
 // ------------------------------------------------------------ Alta y Baja
-export function formularioAltaBaja(tipo: "alta" | "baja", inicial: number | null, alSesionVencida: () => void): HTMLElement {
+function formularioAltaBaja(tipo: "alta" | "baja", inicial: number | null, alSesionVencida: () => void, alElegir: (id: number | null) => void): HTMLElement {
   const alta = tipo === "alta";
   let elegido: PresentacionElegible | null = null;
   const listo = h("div", { clase: "inv-listo-caja" });
@@ -174,6 +173,7 @@ export function formularioAltaBaja(tipo: "alta" | "baja", inicial: number | null
     inicial,
     alCambiar: (p) => {
       elegido = p;
+      alElegir(p?.presentacionId ?? null);
       cantidad.ponerTope(!alta && p ? Math.max(1, p.existencia ?? 1) : null);
       actualizar();
     },
@@ -271,35 +271,45 @@ export function formularioAltaBaja(tipo: "alta" | "baja", inicial: number | null
   return form;
 }
 
-// ------------------------------------------------------------ Cambio
-type ParteCambio = "fijar" | "corregir";
-let parteCambio: ParteCambio = "fijar";
+// ------------------------------------------------------------ un solo formulario
+/** el último perfume elegido, para no volver a buscarlo al cambiar de Alta a Baja o Cambio */
+let ultimoPerfume: number | null = null;
 
-export function seccionCambio(inicial: number | null, alSesionVencida: () => void): HTMLElement {
-  if (inicial !== null) parteCambio = "fijar";
-  const partes = h("div", { clase: "pestanas pestanas-chicas", role: "tablist" });
-  const cuerpo = h("div");
-  function pintar() {
-    vaciar(
-      partes,
-      ...([
-        ["fijar", "Fijar cantidad exacta"],
-        ["corregir", "Corregir un movimiento"],
-      ] as [ParteCambio, string][]).map(([p, t]) =>
-        h(
-          "button",
-          { type: "button", role: "tab", clase: `pestana${parteCambio === p ? " activa" : ""}`, "aria-selected": String(parteCambio === p), al: { click: () => { parteCambio = p; pintar(); } } },
-          t,
-        ),
+const MODOS: [ModoMovimiento, string, string, string][] = [
+  ["alta", "＋", "Alta", "Entran piezas"],
+  ["baja", "−", "Baja", "Salen piezas"],
+  ["cambio", "=", "Cambio", "Contaste y no cuadra"],
+];
+
+export function seccionMover(modo: ModoMovimiento, inicial: number | null, alSesionVencida: () => void): HTMLElement {
+  const desde = inicial ?? ultimoPerfume;
+  const selector = h(
+    "div",
+    { clase: "inv-modos", role: "tablist", "aria-label": "Qué quieres hacer" },
+    ...MODOS.map(([m, signo, titulo, ayuda]) =>
+      h(
+        "a",
+        {
+          href: `#/inventario/${m}${desde ? `/${desde}` : ""}`,
+          role: "tab",
+          clase: `inv-modo inv-modo-${m}${modo === m ? " activo" : ""}`,
+          "aria-selected": String(modo === m),
+        },
+        h("span", { clase: "inv-modo-signo", "aria-hidden": "true" }, signo),
+        h("span", { clase: "inv-modo-texto" }, h("strong", null, titulo), h("small", null, ayuda)),
       ),
-    );
-    vaciar(cuerpo, parteCambio === "fijar" ? formularioFijar(inicial, alSesionVencida) : corregirMovimientos(alSesionVencida));
-  }
-  pintar();
-  return h("div", null, partes, cuerpo);
+    ),
+  );
+  // los enlaces llevan el perfume elegido en ese momento
+  const alElegir = (id: number | null) => {
+    ultimoPerfume = id;
+    selector.querySelectorAll<HTMLAnchorElement>("a.inv-modo").forEach((a, i) => (a.href = `#/inventario/${MODOS[i]![0]}${id ? `/${id}` : ""}`));
+  };
+  const formulario = modo === "cambio" ? formularioFijar(desde, alSesionVencida, alElegir) : formularioAltaBaja(modo, desde, alSesionVencida, alElegir);
+  return h("div", { clase: "inv-mover" }, selector, formulario);
 }
 
-function formularioFijar(inicial: number | null, alSesionVencida: () => void): HTMLElement {
+function formularioFijar(inicial: number | null, alSesionVencida: () => void, alElegir: (id: number | null) => void): HTMLElement {
   let elegido: PresentacionElegible | null = null;
   const listo = h("div", { clase: "inv-listo-caja" });
   const vistaPrevia = h("p", { clase: "inv-previa" });
@@ -312,6 +322,7 @@ function formularioFijar(inicial: number | null, alSesionVencida: () => void): H
     inicial,
     alCambiar: (p) => {
       elegido = p;
+      alElegir(p?.presentacionId ?? null);
       if (p) {
         entrada.value = p.existencia === null ? "" : String(p.existencia);
         sobrePedido.checked = false;
@@ -402,131 +413,52 @@ function formularioFijar(inicial: number | null, alSesionVencida: () => void): H
   return form;
 }
 
-let textoCorregir = "";
-
-function corregirMovimientos(alSesionVencida: () => void): HTMLElement {
-  const lista = h("div", { clase: "inv-movs", role: "list" });
-  let todos: MovimientoExistencia[] = [];
-  let abierto: number | null = null;
-  const buscador = h("input", {
-    type: "search",
-    clase: "buscador",
-    placeholder: "Buscar perfume…",
-    "aria-label": "Buscar",
-    value: textoCorregir,
-    al: { input: () => { textoCorregir = buscador.value; pintar(); } },
-  });
-
-  function editor(m: MovimientoConPerfume): HTMLElement {
-    const actuales = piezasEfectivas(m, todos);
-    const entrada = h("input", { type: "text", inputmode: "numeric", value: String(actuales), clase: "inv-cantidad-entrada inv-cantidad-sola", "aria-label": "Cuántas eran en realidad" });
-    const nota = h("input", { type: "text", maxlength: 300, placeholder: "¿Qué pasó? (opcional)", "aria-label": "Nota" });
-    const guardar = h("button", { type: "submit", clase: "boton boton-primario boton-chico" }, "Guardar corrección");
-    const error = h("p", { clase: "campo-error" });
-    const form: HTMLFormElement = h(
-      "form",
-      {
-        clase: "inv-corregir",
-        novalidate: true,
-        al: {
-          submit: (e) => {
-            e.preventDefault();
-            const v = entrada.value.trim();
-            if (!/^\d+$/.test(v)) {
-              error.textContent = "Escribe un número (0 si no debió registrarse).";
-              return;
+/**
+ * Corregir una alta o baja: ¿cuántas eran en realidad? (0 = no debió
+ * registrarse). Queda un movimiento de corrección; el original se queda.
+ */
+export function editorCorreccion(m: MovimientoConPerfume, todos: MovimientoExistencia[], alTerminar: (guardado: boolean) => void, alSesionVencida: () => void): HTMLElement {
+  const actuales = piezasEfectivas(m, todos);
+  const entrada = h("input", { type: "text", inputmode: "numeric", value: String(actuales), clase: "inv-cantidad-entrada inv-cantidad-sola", "aria-label": "Cuántas eran en realidad" });
+  const nota = h("input", { type: "text", maxlength: 300, placeholder: "¿Qué pasó? (opcional)", "aria-label": "Nota" });
+  const guardar = h("button", { type: "submit", clase: "boton boton-primario boton-chico" }, "Guardar corrección");
+  const error = h("p", { clase: "campo-error" });
+  const form: HTMLFormElement = h(
+    "form",
+    {
+      clase: "inv-corregir",
+      novalidate: true,
+      al: {
+        submit: (e) => {
+          e.preventDefault();
+          const v = entrada.value.trim();
+          if (!/^\d+$/.test(v)) {
+            error.textContent = "Escribe un número (0 si no debió registrarse).";
+            return;
+          }
+          void conBotonOcupado(guardar, "Guardando…", async () => {
+            try {
+              await servicios.inventario.corregir(m.id, Number(v), nota.value);
+              await recargar();
+              avisar("Corregido. El movimiento de antes se queda en el historial.", "exito");
+              alTerminar(true);
+            } catch (e) {
+              errorDe(e, alSesionVencida);
             }
-            void conBotonOcupado(guardar, "Guardando…", async () => {
-              try {
-                await servicios.inventario.corregir(m.id, Number(v), nota.value);
-                await recargar();
-                avisar("Corregido. El movimiento de antes se queda en el historial.", "exito");
-                abierto = null;
-                await cargar();
-              } catch (e) {
-                errorDe(e, alSesionVencida);
-              }
-            });
-          },
+          });
         },
       },
-      h("label", null, `¿Cuántas piezas ${m.motivo === "alta" ? "entraron" : "salieron"} en realidad? (0 = no debió registrarse)`),
-      h("div", { clase: "inv-corregir-fila" }, entrada, nota),
-      error,
-      h(
-        "div",
-        { clase: "inv-corregir-acciones" },
-        h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { abierto = null; pintar(); } } }, "Cancelar"),
-        guardar,
-      ),
-    );
-    setTimeout(() => entrada.focus(), 0);
-    return form;
-  }
-
-  function renglon(m: MovimientoConPerfume): HTMLElement {
-    const correcciones = correccionesDe(m, todos);
-    const ahora = piezasEfectivas(m, todos);
-    const signo = m.motivo === "alta" ? 1 : -1;
-    return h(
-      "article",
-      { clase: `inv-mov${abierto === m.id ? " abierto" : ""}`, role: "listitem" },
-      miniatura(m.imagenUrl, "", "mini inv-mov-foto"),
-      h(
-        "div",
-        { clase: "inv-mov-texto" },
-        h("p", { clase: "inv-mov-perfume" }, `${m.marca} ${m.nombre}${m.ml ? ` · ${m.ml} ml` : ""}`),
-        h("p", { clase: "inv-mov-detalle" }, `${tituloMovimiento(m)} · ${fechaHora.format(new Date(m.creadoEn))}`),
-        m.nota ? h("p", { clase: "inv-mov-nota" }, `“${m.nota}”`) : null,
-        correcciones.length ? h("p", { clase: "inv-mov-corregido" }, `Corregido: era ${fmtCambio(m.cambio)}, ahora cuenta ${fmtCambio(signo * ahora)}`) : null,
-      ),
-      h("span", { clase: `inv-mov-cambio ${signo * ahora > 0 ? "sube" : signo * ahora < 0 ? "baja" : ""}` }, fmtCambio(signo * ahora)),
-      abierto === m.id
-        ? editor(m)
-        : h("button", { type: "button", clase: "boton boton-fantasma boton-chico inv-mov-boton", al: { click: () => { abierto = m.id; pintar(); } } }, "Corregir"),
-    );
-  }
-
-  function pintar() {
-    const q = textoCorregir.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-    const corregibles = conPerfume(todos.filter(sePuedeCorregir), estado.perfumes).filter(
-      (m) => !q || `${m.marca} ${m.nombre} ${m.ml ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q),
-    );
-    vaciar(
-      lista,
-      ...(corregibles.length
-        ? corregibles.map(renglon)
-        : [
-            h(
-              "div",
-              { clase: "vacio" },
-              h("p", null, q ? "Ningún movimiento coincide." : "Aquí salen las altas y bajas que hagas en las pestañas Alta y Baja, para corregirlas si te equivocaste."),
-            ),
-          ]),
-    );
-  }
-
-  async function cargar() {
-    vaciar(lista, cargando());
-    try {
-      todos = await servicios.inventario.movimientos(null, 300);
-      pintar();
-    } catch (e) {
-      vaciar(lista, h("p", { clase: "campo-error" }, mensajeDe(e)));
-      if (esDeSesion(e)) alSesionVencida();
-    }
-  }
-  void cargar();
-
-  return h(
-    "div",
-    { clase: "inv-formulario" },
+    },
+    h("label", null, `¿Cuántas piezas ${m.motivo === "alta" ? "entraron" : "salieron"} en realidad? Pon 0 si no debió registrarse.`),
+    h("div", { clase: "inv-corregir-fila" }, entrada, nota),
+    error,
     h(
-      "p",
-      { clase: "panel-ayuda" },
-      "¿Diste de alta o de baja de más o de menos? Corrígelo aquí. No se borra nada: queda un movimiento de corrección. Las ventas, compras y decants se corrigen en su propia pantalla.",
+      "div",
+      { clase: "inv-corregir-acciones" },
+      h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => alTerminar(false) } }, "Cancelar"),
+      guardar,
     ),
-    h("div", { clase: "barra barra-sola" }, buscador),
-    lista,
   );
+  setTimeout(() => entrada.focus(), 0);
+  return form;
 }

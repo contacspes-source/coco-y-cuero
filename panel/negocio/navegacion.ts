@@ -73,6 +73,7 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/compras/gastos") return "Gastos";
   if (r === "#/precios" || r === "#/inventario/precios") return "Precios";
   if (r === "#/precios/masivo") return "Ajuste masivo";
+  if (r === "#/inventario/historial") return "Historial de inventario";
   if (r.startsWith("#/inventario/alta")) return "Alta de inventario";
   if (r.startsWith("#/inventario/baja")) return "Baja de inventario";
   if (r.startsWith("#/inventario/cambio")) return "Cambio de inventario";
@@ -106,11 +107,19 @@ export function tituloDeRuta(ruta: string): string {
 // ------------------------------------------------------------------
 // Precios e inventario
 // ------------------------------------------------------------------
-export type PestanaInventario = "consulta" | "alta" | "baja" | "cambio" | "precios";
+export type PestanaInventario = "consulta" | "mover" | "historial" | "precios";
+/** Alta, baja y cambio comparten un solo formulario (pestaña "mover"). */
+export type ModoMovimiento = "alta" | "baja" | "cambio";
 
-/** "#/inventario/baja/12" → { pestana: "baja", presentacionId: 12 }; null si no es de aquí. */
-export function rutaDeInventario(ruta: string): { pestana: PestanaInventario; presentacionId: number | null } | null {
-  const m = /^#\/inventario(?:\/(alta|baja|cambio|precios)(?:\/(\d+))?)?$/.exec(ruta);
+/**
+ * "#/inventario/baja/12" → { pestana: "mover", modo: "baja", presentacionId: 12 };
+ * null si la ruta no es de Precios e inventario.
+ */
+export function rutaDeInventario(ruta: string): { pestana: PestanaInventario; modo: ModoMovimiento; presentacionId: number | null } | null {
+  const m = /^#\/inventario(?:\/(alta|baja|cambio|historial|precios)(?:\/(\d+))?)?$/.exec(ruta);
   if (!m) return null;
-  return { pestana: (m[1] as PestanaInventario | undefined) ?? "consulta", presentacionId: m[2] ? Number(m[2]) : null };
+  const parte = m[1];
+  const modo: ModoMovimiento = parte === "baja" || parte === "cambio" ? parte : "alta";
+  const pestana: PestanaInventario = !parte ? "consulta" : parte === "historial" || parte === "precios" ? parte : "mover";
+  return { pestana, modo, presentacionId: m[2] ? Number(m[2]) : null };
 }
