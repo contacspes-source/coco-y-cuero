@@ -80,6 +80,37 @@ export interface CambioDeExistencia {
   piezas: number | null;
 }
 
+/** Por qué cambió el inventario (columna motivo de existencia_movimiento). */
+export type MotivoMovimiento = "ajuste" | "venta" | "decant" | "compra" | "alta" | "baja" | "correccion";
+
+/** Una entrada o salida del inventario (migraciones 020, 022 y 032). */
+export interface MovimientoExistencia {
+  id: number;
+  presentacionId: number;
+  /** +3 entraron, −1 salió */
+  cambio: number;
+  /** piezas que quedaron después */
+  queda: number;
+  motivo: MotivoMovimiento;
+  /** detalle de altas, bajas y ajustes a mano (migración 032) */
+  razon: string | null;
+  nota: string | null;
+  /** si es corrección: el movimiento que corrige */
+  corrigeId: number | null;
+  pedidoId: number | null;
+  compraId: number | null;
+  creadoEn: string;
+}
+
+/** Alta y baja: cuántas piezas entran o salen. Ajuste: el número exacto (null = sobre pedido). */
+export interface NuevoMovimientoExistencia {
+  presentacionId: number;
+  tipo: "alta" | "baja" | "ajuste";
+  piezas: number | null;
+  razon: string | null;
+  nota: string | null;
+}
+
 export interface CambioDePrecio {
   presentacionId: number;
   precioVenta: number;

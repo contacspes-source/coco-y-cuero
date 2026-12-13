@@ -11,7 +11,6 @@ import { vistaLogin, vistaNuevaContrasena } from "./vistas/acceso";
 import { vistaCatalogo } from "./vistas/catalogo";
 import { vistaFormulario } from "./vistas/formulario";
 import { vistaPrecios } from "./vistas/precios";
-import { vistaPreciosCostos } from "./vistas/precios-costos";
 import { vistaCliente, vistaClientes } from "./vistas/clientes";
 import { vistaPedido, vistaPedidos } from "./vistas/pedidos";
 import { vistaVenta } from "./vistas/venta";
@@ -19,6 +18,7 @@ import { vistaDeudores } from "./vistas/deudores";
 import { vistaReportes } from "./vistas/reportes";
 import { vistaCompras } from "./vistas/compras";
 import { vistaInventario } from "./vistas/inventario";
+import { rutaDeInventario } from "../negocio/navegacion";
 import { vistaDecants } from "./vistas/decants";
 import { vistaRifas } from "./vistas/rifas";
 import { vistaVitrina } from "./vistas/vitrina";
@@ -104,7 +104,7 @@ function pintarMarco() {
         enlace("#/vitrina", "Tianguis", "vitrina"),
         h("p", { clase: "nav-grupo" }, "Negocio"),
         enlace("#/", "Catálogo", "catalogo"),
-        enlace("#/precios", "Precios", "precios"),
+        // Precios e inventario van juntos (Precios es una pestaña de Inventario)
         enlace("#/inventario", "Inventario", "inventario"),
         enlace("#/compras", "Compras", "compras"),
         enlace("#/reportes", "Reportes", "reportes"),
@@ -177,6 +177,8 @@ conectar(() => enrutar(true));
 
 function enrutar(forzar = false) {
   if (!estado.correo) return;
+  // Precios se unió con Inventario: el enlace viejo lleva a su pestaña
+  if (location.hash === "#/precios") history.replaceState(history.state, "", "#/inventario/precios");
   const ruta = location.hash || "#/";
   if (ruta === rutaActual && !forzar) return;
   // al salir de una pantalla se guarda hasta dónde bajaste, para volver ahí
@@ -216,18 +218,17 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   const cliente = ruta.match(/^#\/clientes\/(nuevo|\d+)$/);
   const rifa = ruta.match(/^#\/rifas(?:\/(nueva|\d+))?$/);
   const preventa = pantallaDePreventa(ruta);
+  const inventario = rutaDeInventario(ruta);
   if (perfume) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);
   } else if (ruta === "#/compras" || ruta === "#/compras/mercancia" || ruta === "#/compras/gastos") {
     vista = vistaCompras(ruta === "#/compras" ? "resumen" : ruta === "#/compras/mercancia" ? "mercancia" : "gastos", sesionVencida);
-  } else if (ruta === "#/precios") {
-    vista = vistaPreciosCostos(sesionVencida);
   } else if (ruta === "#/precios/masivo") {
     vista = vistaPrecios(sesionVencida);
-  } else if (ruta === "#/inventario") {
-    vista = vistaInventario(sesionVencida);
+  } else if (inventario) {
+    vista = vistaInventario(inventario.pestana, inventario.presentacionId, sesionVencida);
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
   } else if (preventa) {

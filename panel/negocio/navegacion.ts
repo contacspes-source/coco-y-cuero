@@ -56,7 +56,9 @@ export function rutaAnterior(h: Historial): string | null {
 
 /** La sección a la que pertenece una ruta (la que se marca en el menú). */
 export function seccionDe(ruta: string): string {
-  return /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
+  const s = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
+  // Precios ya no tiene botón propio: es parte de Precios e inventario
+  return s === "#/precios" ? "#/inventario" : s;
 }
 
 /** Nombre corto de una pantalla, para el título y para "← …". */
@@ -69,9 +71,12 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/compras") return "Resumen";
   if (r === "#/compras/mercancia") return "Compras";
   if (r === "#/compras/gastos") return "Gastos";
-  if (r === "#/precios") return "Precios y costos";
+  if (r === "#/precios" || r === "#/inventario/precios") return "Precios";
   if (r === "#/precios/masivo") return "Ajuste masivo";
-  if (r === "#/inventario") return "Inventario";
+  if (r.startsWith("#/inventario/alta")) return "Alta de inventario";
+  if (r.startsWith("#/inventario/baja")) return "Baja de inventario";
+  if (r.startsWith("#/inventario/cambio")) return "Cambio de inventario";
+  if (r.startsWith("#/inventario")) return "Inventario";
   if (r === "#/decants") return "Decants";
   if (r === "#/vitrina/qr") return "Código QR";
   if (r === "#/vitrina/precios") return "Precios de decants";
@@ -96,4 +101,16 @@ export function tituloDeRuta(ruta: string): string {
   if (/^#\/clientes\/\d+$/.test(r)) return "Cliente";
   if (r.startsWith("#/clientes")) return "Clientes";
   return "Catálogo";
+}
+
+// ------------------------------------------------------------------
+// Precios e inventario
+// ------------------------------------------------------------------
+export type PestanaInventario = "consulta" | "alta" | "baja" | "cambio" | "precios";
+
+/** "#/inventario/baja/12" → { pestana: "baja", presentacionId: 12 }; null si no es de aquí. */
+export function rutaDeInventario(ruta: string): { pestana: PestanaInventario; presentacionId: number | null } | null {
+  const m = /^#\/inventario(?:\/(alta|baja|cambio|precios)(?:\/(\d+))?)?$/.exec(ruta);
+  if (!m) return null;
+  return { pestana: (m[1] as PestanaInventario | undefined) ?? "consulta", presentacionId: m[2] ? Number(m[2]) : null };
 }

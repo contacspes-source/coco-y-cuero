@@ -31,6 +31,8 @@ import type {
   TamanoDecant,
   Usuario,
   BoletoDeVenta,
+  MovimientoExistencia,
+  NuevoMovimientoExistencia,
 } from "../../compartido/tipos";
 import type { CambioDeEstado, Cotizacion, CotizacionEditable, FormaPagoPreventa } from "../../compartido/preventa";
 
@@ -48,6 +50,15 @@ export interface RepositorioCatalogo {
   actualizarPrecios(cambios: CambioDePrecio[]): Promise<number>;
   /** Fija las piezas en existencia. Devuelve cuántas cambiaron. */
   ajustarExistencias(cambios: CambioDeExistencia[]): Promise<number>;
+}
+
+export interface RepositorioInventario {
+  /** Los más nuevos primero. presentacionId null = de todos los perfumes. */
+  listarMovimientos(presentacionId: number | null, limite: number): Promise<MovimientoExistencia[]>;
+  /** Alta, baja o ajuste con motivo (migración 032). Devuelve el id del movimiento, o null si no cambió nada. */
+  moverExistencia(m: NuevoMovimientoExistencia): Promise<number | null>;
+  /** piezas = cuántas eran en realidad (migración 032). */
+  corregirMovimiento(movimientoId: number, piezas: number, nota: string | null): Promise<number | null>;
 }
 
 export interface RepositorioFotos {

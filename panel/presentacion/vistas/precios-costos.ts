@@ -30,7 +30,8 @@ let texto = "";
 let filtro: FiltroPrecio = "todos";
 let mostrar = POR_PAGINA;
 
-export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
+/** `dentro`: va como pestaña de Precios e inventario (sin su propia cabecera). */
+export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false): HTMLElement {
   let ediciones: Ediciones = new Map();
   /** errores que regresó la base al guardar, por perfume */
   const erroresBase = new Map<number, string>();
@@ -207,19 +208,29 @@ export function vistaPreciosCostos(alSesionVencida: () => void): HTMLElement {
     }
   }
 
+  const masivo = h("a", { clase: "boton boton-fantasma", href: "#/precios/masivo" }, "Ajuste masivo (%)");
   const vista = h(
-    "section",
-    { clase: "vista vista-precios-costos" },
+    dentro ? "div" : "section",
+    { clase: dentro ? "vista-precios-costos pc-dentro" : "vista vista-precios-costos" },
+    dentro
+      ? null
+      : h(
+          "header",
+          { clase: "vista-cabecera" },
+          h("div", null, h("p", { clase: "rotulo" }, "Inventario"), h("h1", null, "Precios y costos")),
+          h("div", { clase: "vista-acciones" }, masivo),
+        ),
     h(
-      "header",
-      { clase: "vista-cabecera" },
-      h("div", null, h("p", { clase: "rotulo" }, "Inventario"), h("h1", null, "Precios y costos")),
-      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-fantasma", href: "#/precios/masivo" }, "Ajuste masivo (%)")),
-    ),
-    h(
-      "p",
-      { clase: "panel-ayuda" },
-      "Escribe lo que te cuesta, en cuánto lo vendes y cuántas piezas tienes; la ganancia se calcula sola. Verde: 35 % o más · amarillo: 20 a 35 % · rojo: menos de 20 %. Piezas vacías = sobre pedido; cada venta entregada descuenta una. Nada se guarda hasta que tocas Guardar.",
+      "div",
+      { clase: dentro ? "pc-ayuda-fila" : "" },
+      h(
+        "p",
+        { clase: "panel-ayuda" },
+        dentro
+          ? "Escribe lo que te cuesta y en cuánto lo vendes; la ganancia se calcula sola. Verde: 35 % o más · amarillo: 20 a 35 % · rojo: menos de 20 %. Aquí también puedes corregir piezas de varios a la vez (vacío = sobre pedido). Nada se guarda hasta que tocas Guardar."
+          : "Escribe lo que te cuesta, en cuánto lo vendes y cuántas piezas tienes; la ganancia se calcula sola. Verde: 35 % o más · amarillo: 20 a 35 % · rojo: menos de 20 %. Piezas vacías = sobre pedido; cada venta entregada descuenta una. Nada se guarda hasta que tocas Guardar.",
+      ),
+      dentro ? masivo : null,
     ),
     filtros,
     h("div", { clase: "barra barra-sola" }, buscador),
