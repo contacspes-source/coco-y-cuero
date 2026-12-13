@@ -23,6 +23,8 @@ import {
   mismaCantidad,
   preciosParaEtiqueta,
   ML_PRECIOS,
+  ML_BOTELLA,
+  precioDeBotella,
   trabajoNiimbot,
   nombreEnEtiqueta,
   cambiarNombreEtiqueta,
@@ -281,5 +283,24 @@ describe("etiqueta de precios", () => {
   test("en la lista va aparte de las de decant del mismo perfume", () => {
     const l = agregarAlLote(agregarAlLote([], { presentacionId: 7, ml: 5, cantidad: 1 }), { presentacionId: 7, ml: ML_PRECIOS, cantidad: 1 });
     expect(l).toHaveLength(2);
+  });
+});
+
+describe("etiqueta de botella sellada", () => {
+  test("una columna con ml, concentración y el precio del frasco", () => {
+    expect(precioDeBotella(100, 950, "EDP")).toEqual([{ titulo: "100 ml · EDP", precio: 950 }]);
+    expect(precioDeBotella(50, 600, null)).toEqual([{ titulo: "50 ml", precio: 600 }]);
+  });
+
+  test("sin precio no hay columna", () => {
+    expect(precioDeBotella(100, 0)).toEqual([]);
+  });
+
+  test("en la lista va aparte de la de precios y de las de decant", () => {
+    let l = agregarAlLote([], { presentacionId: 7, ml: ML_PRECIOS, cantidad: 1 });
+    l = agregarAlLote(l, { presentacionId: 7, ml: ML_BOTELLA, cantidad: 3 });
+    l = agregarAlLote(l, { presentacionId: 7, ml: 5, cantidad: 1 });
+    expect(l).toHaveLength(3);
+    expect(totalLote(l)).toBe(5);
   });
 });
