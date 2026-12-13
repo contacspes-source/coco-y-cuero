@@ -66,13 +66,13 @@ export function tituloMovimiento(m: Pick<MovimientoExistencia, "motivo" | "razon
     case "correccion":
       return "Corrección";
     case "ajuste":
-      return m.razon === "sobre_pedido" ? "Pasó a sobre pedido" : razon ? `Cambio · ${razon}` : "Cambio de cantidad";
+      return m.razon === "sobre_pedido" ? "Pasó a sobre pedido" : razon ? `Ajuste · ${razon}` : "Ajuste de existencia";
     case "venta":
       return "Venta";
     case "decant":
       return "Abriste un frasco para decants";
     case "compra":
-      return "Compra de mercancía";
+      return "Recepción de mercancía";
     default:
       return String(m.motivo);
   }
@@ -159,7 +159,7 @@ export const FILTROS_MOVIMIENTO: Record<FiltroMovimiento, string> = {
   todos: "Todos",
   entradas: "Entradas",
   salidas: "Salidas",
-  "a-mano": "Altas y bajas a mano",
+  "a-mano": "Ajustes a mano",
 };
 
 export function filtrarMovimientos(movs: MovimientoConPerfume[], filtro: FiltroMovimiento, texto = ""): MovimientoConPerfume[] {

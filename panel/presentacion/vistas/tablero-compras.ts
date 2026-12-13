@@ -482,7 +482,7 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
           fmtPesos(g.compras.total),
           g.compras.compras ? `${plural(g.compras.piezas, "pieza", "piezas")} en ${plural(g.compras.compras, "compra", "compras")}` : "Sin compras en el periodo",
           null,
-          "#/compras/mercancia",
+          "#/inventario/ajustes/recepcion",
         ),
         tile("Gastos operativos", fmtPesos(g.total), g.porCategoria.length ? `${plural(g.porCategoria.reduce((n, c) => n + c.gastos, 0), "gasto", "gastos")}` : "Sin gastos registrados", cambio(g.total, gAnt?.total ?? null, true), "#/compras/gastos"),
         tile("Frascos", fmtPesos(pt?.frascos.ingresos ?? 0), pt ? `${plural(pt.frascos.ventas, "vendido", "vendidos")} · ganaste ${fmtPesos(pt.frascos.margen)}` : null),
