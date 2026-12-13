@@ -59,6 +59,10 @@ export interface ResumenInventario {
   perfumesConPiezas: number;
   frascosAbiertos: number;
   porSurtir: number;
+  /** botellas + decants vendidos en el periodo */
+  vendidos: number;
+  /** renglones (presentaciones) en la lista */
+  perfumes: number;
 }
 
 /** `todos`: incluye también los que nunca has tenido ni vendido (para buscar en todo el catálogo). */
@@ -149,6 +153,8 @@ export function resumirInventario(filas: FilaInventario[]): ResumenInventario {
     perfumesConPiezas,
     frascosAbiertos: filas.filter((f) => f.frasco).length,
     porSurtir: filas.filter((f) => f.surtir).length,
+    vendidos: filas.reduce((s, f) => s + f.botellas + f.decants, 0),
+    perfumes: filas.length,
   };
 }
 

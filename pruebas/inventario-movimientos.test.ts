@@ -173,9 +173,11 @@ describe("datos y rutas", () => {
   });
 
   test("rutas de las pestañas", () => {
-    expect(rutaDeInventario("#/inventario")).toEqual({ pestana: "consulta", presentacionId: null });
-    expect(rutaDeInventario("#/inventario/baja/12")).toEqual({ pestana: "baja", presentacionId: 12 });
-    expect(rutaDeInventario("#/inventario/precios")).toEqual({ pestana: "precios", presentacionId: null });
+    expect(rutaDeInventario("#/inventario")).toEqual({ pestana: "consulta", modo: "alta", presentacionId: null });
+    expect(rutaDeInventario("#/inventario/baja/12")).toEqual({ pestana: "mover", modo: "baja", presentacionId: 12 });
+    expect(rutaDeInventario("#/inventario/cambio")).toEqual({ pestana: "mover", modo: "cambio", presentacionId: null });
+    expect(rutaDeInventario("#/inventario/historial")).toEqual({ pestana: "historial", modo: "alta", presentacionId: null });
+    expect(rutaDeInventario("#/inventario/precios")).toEqual({ pestana: "precios", modo: "alta", presentacionId: null });
     expect(rutaDeInventario("#/inventario/otra")).toBe(null);
   });
 

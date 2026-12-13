@@ -228,7 +228,7 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   } else if (ruta === "#/precios/masivo") {
     vista = vistaPrecios(sesionVencida);
   } else if (inventario) {
-    vista = vistaInventario(inventario.pestana, inventario.presentacionId, sesionVencida);
+    vista = vistaInventario(inventario.pestana, inventario.modo, inventario.presentacionId, sesionVencida);
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
   } else if (preventa) {
