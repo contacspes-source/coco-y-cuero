@@ -69,14 +69,12 @@ export function tituloDeRuta(ruta: string): string {
   if (/^#\/perfume\//.test(r)) return "Perfume";
   if (r === "#/reportes") return "Reportes";
   if (r === "#/compras") return "Resumen";
-  if (r === "#/compras/mercancia") return "Compras";
   if (r === "#/compras/gastos") return "Gastos";
   if (r === "#/precios" || r === "#/inventario/precios") return "Precios";
   if (r === "#/precios/masivo") return "Ajuste masivo";
   if (r === "#/inventario/historial") return "Historial de inventario";
-  if (r.startsWith("#/inventario/alta")) return "Alta de inventario";
-  if (r.startsWith("#/inventario/baja")) return "Baja de inventario";
-  if (r.startsWith("#/inventario/cambio")) return "Cambio de inventario";
+  if (r.startsWith("#/inventario/ajustes/existencia") || r.startsWith("#/inventario/baja") || r.startsWith("#/inventario/cambio")) return "Ajustar existencia";
+  if (r.startsWith("#/inventario/ajustes") || r.startsWith("#/inventario/alta") || r === "#/compras/mercancia") return "Recepción de productos";
   if (r.startsWith("#/inventario")) return "Inventario";
   if (r === "#/decants") return "Decants";
   if (r === "#/vitrina/qr") return "Código QR";
@@ -107,19 +105,31 @@ export function tituloDeRuta(ruta: string): string {
 // ------------------------------------------------------------------
 // Precios e inventario
 // ------------------------------------------------------------------
-export type PestanaInventario = "consulta" | "mover" | "historial" | "precios";
-/** Alta, baja y cambio comparten un solo formulario (pestaña "mover"). */
-export type ModoMovimiento = "alta" | "baja" | "cambio";
+export type PestanaInventario = "consulta" | "ajustes" | "historial" | "precios";
+/**
+ * Ajustes = dos formularios (como en SPES):
+ *   recepcion: llegó mercancía (se suma, con costo y precio de venta)
+ *   existencia: contaste y no cuadra (escribes cuántas hay de verdad)
+ */
+export type ModoAjuste = "recepcion" | "existencia";
 
 /**
- * "#/inventario/baja/12" → { pestana: "mover", modo: "baja", presentacionId: 12 };
- * null si la ruta no es de Precios e inventario.
+ * "#/inventario/ajustes/existencia/12" → { pestana: "ajustes", modo: "existencia", presentacionId: 12 };
+ * las rutas viejas (#/inventario/alta, /baja, /cambio y #/compras/mercancia)
+ * siguen sirviendo. null si la ruta no es de Precios e inventario.
  */
-export function rutaDeInventario(ruta: string): { pestana: PestanaInventario; modo: ModoMovimiento; presentacionId: number | null } | null {
-  const m = /^#\/inventario(?:\/(alta|baja|cambio|historial|precios)(?:\/(\d+))?)?$/.exec(ruta);
+export function rutaDeInventario(ruta: string): { pestana: PestanaInventario; modo: ModoAjuste; presentacionId: number | null } | null {
+  if (ruta === "#/compras/mercancia") return { pestana: "ajustes", modo: "recepcion", presentacionId: null };
+  const m = /^#\/inventario(?:\/(ajustes(?:\/(?:recepcion|existencia))?|alta|baja|cambio|historial|precios)(?:\/(\d+))?)?$/.exec(ruta);
   if (!m) return null;
   const parte = m[1];
-  const modo: ModoMovimiento = parte === "baja" || parte === "cambio" ? parte : "alta";
-  const pestana: PestanaInventario = !parte ? "consulta" : parte === "historial" || parte === "precios" ? parte : "mover";
-  return { pestana, modo, presentacionId: m[2] ? Number(m[2]) : null };
+  const presentacionId = m[2] ? Number(m[2]) : null;
+  if (!parte) return { pestana: "consulta", modo: "recepcion", presentacionId };
+  if (parte === "historial" || parte === "precios") return { pestana: parte, modo: "recepcion", presentacionId };
+  const modo: ModoAjuste = parte === "baja" || parte === "cambio" || parte === "ajustes/existencia" ? "existencia" : "recepcion";
+  return { pestana: "ajustes", modo, presentacionId };
 }
+
+/** Ruta canónica de un ajuste (para los enlaces). */
+export const rutaAjuste = (modo: ModoAjuste, presentacionId: number | null = null) =>
+  `#/inventario/ajustes/${modo}${presentacionId ? `/${presentacionId}` : ""}`;

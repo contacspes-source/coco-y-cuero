@@ -1,13 +1,13 @@
 /**
  * Precios e inventario, en una sola sección con cuatro pestañas:
  *
- *   Consulta · Alta · Baja · Cambio (una sola) · Historial · Precios
+ *   Consulta · Ajustes (Recepción · Ajustar existencia) · Historial · Precios
  *
  * - Consulta: una fila de tarjetas que son a la vez el resumen y el
  *   filtro (Lo que tengo, Para surtir, Abiertos, Lo que se vende, Todo),
  *   un buscador y la lista. Tocar un perfume abre su ficha: atajos y sus
  *   últimos movimientos.
- * - Alta · Baja · Cambio: un solo formulario (inventario-mover.ts).
+ * - Ajustes: Recepción de productos y Ajustar existencia (inventario-mover.ts).
  * - Historial: todos los movimientos; las altas y bajas se corrigen ahí
  *   mismo con "Corregir".
  * - Precios: la tabla de precios y costos (precios-costos.ts).
@@ -36,28 +36,28 @@ import {
   type MovimientoConPerfume,
 } from "../../negocio/inventario-movimientos";
 import { ganancia } from "../../negocio/precios";
-import type { ModoMovimiento, PestanaInventario } from "../../negocio/navegacion";
+import { rutaAjuste, type ModoAjuste, type PestanaInventario } from "../../negocio/navegacion";
 import type { MovimientoExistencia } from "../../../compartido/tipos";
 import { estado, recargarDecants, servicios } from "../estado";
 import { avisar, cargando, fmtPesos, h, vaciar } from "../ui";
 import { chipMargen, miniatura } from "./catalogo";
-import { editorCorreccion, seccionMover } from "./inventario-mover";
+import { editorCorreccion, seccionAjustes } from "./inventario-mover";
 import { vistaPreciosCostos } from "./precios-costos";
 import "../../inventario.css";
 
 const PESTANAS: [PestanaInventario, string, string, string][] = [
   ["consulta", "#/inventario", "Consulta", "Consulta"],
-  ["mover", "#/inventario/alta", "Alta · Baja · Cambio", "Alta/Baja"],
+  ["ajustes", "#/inventario/ajustes/recepcion", "Ajustes", "Ajustes"],
   ["historial", "#/inventario/historial", "Historial", "Historial"],
   ["precios", "#/inventario/precios", "Precios", "Precios"],
 ];
 
-export function vistaInventario(pestana: PestanaInventario, modo: ModoMovimiento, presentacionId: number | null, alSesionVencida: () => void): HTMLElement {
+export function vistaInventario(pestana: PestanaInventario, modo: ModoAjuste, presentacionId: number | null, alSesionVencida: () => void): HTMLElement {
   const cuerpo =
     pestana === "consulta"
       ? consulta(alSesionVencida)
-      : pestana === "mover"
-      ? seccionMover(modo, presentacionId, alSesionVencida)
+      : pestana === "ajustes"
+      ? seccionAjustes(modo, presentacionId, alSesionVencida)
       : pestana === "historial"
       ? historial(alSesionVencida)
       : vistaPreciosCostos(alSesionVencida, true);
@@ -172,9 +172,8 @@ function consulta(alSesionVencida: () => void): HTMLElement {
       h(
         "div",
         { clase: "inv-ficha-acciones" },
-        atajo(`#/inventario/alta/${f.presentacionId}`, "＋ Alta"),
-        f.piezas && f.piezas > 0 ? atajo(`#/inventario/baja/${f.presentacionId}`, "− Baja") : null,
-        atajo(`#/inventario/cambio/${f.presentacionId}`, "= Cambiar cantidad"),
+        atajo(rutaAjuste("recepcion", f.presentacionId), "＋ Recibir mercancía"),
+        atajo(rutaAjuste("existencia", f.presentacionId), "= Ajustar existencia"),
         atajo(`#/perfume/${f.perfumeId}`, "Editar perfume y precio"),
       ),
       h(
@@ -251,7 +250,7 @@ function consulta(alSesionVencida: () => void): HTMLElement {
     contador.textContent = plural(visibles.length, "perfume", "perfumes");
     const vacio: Record<VistaInventario, string> = {
       surtir: "Nada urgente por surtir. Aquí salen los que se acabaron, los que se están acabando y los frascos de decants casi vacíos.",
-      tengo: "No hay perfumes con piezas. Dales de alta en «Alta · Baja · Cambio» o registra tu mercancía en Compras.",
+      tengo: "No hay perfumes con piezas. Registra lo que te llegó en «Ajustes → Recepción de productos».",
       abiertos: "No tienes frascos abiertos para decants.",
       vendido: `No hay ventas en los últimos ${dias} días.`,
       todos: "No hay perfumes en el catálogo.",
@@ -377,7 +376,7 @@ function historial(alSesionVencida: () => void): HTMLElement {
 
   function pintar() {
     const visibles = filtrarMovimientos(conPerfume(todos, estado.perfumes), filtroMovs, textoHistorial);
-    contador.textContent = `${plural(visibles.length, "movimiento", "movimientos")} · las altas y bajas que hiciste a mano se pueden corregir`;
+    contador.textContent = `${plural(visibles.length, "movimiento", "movimientos")} · las altas y bajas viejas se corrigen aquí; una recepción mal capturada se borra en Ajustes → Recepción`;
     const pagina = visibles.slice(0, mostrar);
     vaciar(
       lista,
@@ -393,7 +392,7 @@ function historial(alSesionVencida: () => void): HTMLElement {
                   : null,
             }),
           )
-        : [h("div", { clase: "vacio" }, h("p", null, textoHistorial ? "Ningún movimiento coincide." : "Todavía no hay movimientos. Cada venta, compra, alta o baja aparece aquí."))]),
+        : [h("div", { clase: "vacio" }, h("p", null, textoHistorial ? "Ningún movimiento coincide." : "Todavía no hay movimientos. Cada venta, recepción o ajuste aparece aquí."))]),
       ...(visibles.length > mostrar
         ? [h("button", { type: "button", clase: "boton boton-fantasma inv-mas", al: { click: () => { mostrar += POR_PAGINA; pintar(); } } }, `Ver ${Math.min(POR_PAGINA, visibles.length - mostrar)} más`)]
         : []),

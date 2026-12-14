@@ -18,7 +18,7 @@ import { vistaDeudores } from "./vistas/deudores";
 import { vistaReportes } from "./vistas/reportes";
 import { vistaCompras } from "./vistas/compras";
 import { vistaInventario } from "./vistas/inventario";
-import { rutaDeInventario } from "../negocio/navegacion";
+import { rutaAjuste, rutaDeInventario } from "../negocio/navegacion";
 import { vistaDecants } from "./vistas/decants";
 import { vistaRifas } from "./vistas/rifas";
 import { vistaVitrina } from "./vistas/vitrina";
@@ -179,6 +179,11 @@ function enrutar(forzar = false) {
   if (!estado.correo) return;
   // Precios se unió con Inventario: el enlace viejo lleva a su pestaña
   if (location.hash === "#/precios") history.replaceState(history.state, "", "#/inventario/precios");
+  // Mercancía (Compras) y Alta/Baja/Cambio ahora son Ajustes de inventario
+  if (/^#\/(compras\/mercancia|inventario\/(alta|baja|cambio|ajustes)(\/\d+)?)$/.test(location.hash)) {
+    const r = rutaDeInventario(location.hash);
+    if (r) history.replaceState(history.state, "", rutaAjuste(r.modo, r.presentacionId));
+  }
   const ruta = location.hash || "#/";
   if (ruta === rutaActual && !forzar) return;
   // al salir de una pantalla se guarda hasta dónde bajaste, para volver ahí
@@ -223,8 +228,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);
-  } else if (ruta === "#/compras" || ruta === "#/compras/mercancia" || ruta === "#/compras/gastos") {
-    vista = vistaCompras(ruta === "#/compras" ? "resumen" : ruta === "#/compras/mercancia" ? "mercancia" : "gastos", sesionVencida);
+  } else if (ruta === "#/compras" || ruta === "#/compras/gastos") {
+    vista = vistaCompras(ruta === "#/compras" ? "resumen" : "gastos", sesionVencida);
   } else if (ruta === "#/precios/masivo") {
     vista = vistaPrecios(sesionVencida);
   } else if (inventario) {

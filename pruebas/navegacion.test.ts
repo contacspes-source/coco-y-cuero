@@ -62,7 +62,7 @@ describe("nombres de pantalla", () => {
     ["#/rifas/3", "Rifa"],
     ["#/rifas", "Rifas"],
     ["#/compras/gastos", "Gastos"],
-    ["#/compras/mercancia", "Compras"],
+    ["#/compras/mercancia", "Recepción de productos"],
     ["#/compras", "Resumen"],
     ["#/deudores", "Me deben"],
     ["#/clientes/7", "Cliente"],

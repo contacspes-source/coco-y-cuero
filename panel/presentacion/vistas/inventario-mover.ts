@@ -1,23 +1,19 @@
 /**
- * Pestaña "Alta · Baja · Cambio" de Precios e inventario: un solo
- * formulario con tres botones arriba para elegir qué haces.
- *   Alta: entran piezas · Baja: salen piezas · Cambio: contaste y no cuadra.
- * Un paso a la vez: 1) qué perfume, 2) cuántas, 3) por qué. Abajo siempre
- * se ve con cuántas piezas vas a quedar antes de guardar. El perfume
- * elegido se conserva al cambiar entre Alta, Baja y Cambio.
+ * Pestaña "Ajustes" de Precios e inventario (como en SPES), dos botones:
+ *   Recepción de productos: llegó mercancía (inventario-recepcion.ts).
+ *   Ajustar existencia: contaste y no cuadra; escribes cuántas hay de
+ *   verdad y la diferencia queda en el historial. Ya no hay "Baja": eso
+ *   también se hace aquí.
  *
- * También vive aquí el editor para corregir una alta o baja, que se abre
- * desde el Historial.
+ * También vive aquí el editor para corregir una alta o baja vieja, que se
+ * abre desde el Historial.
  */
-import type { MovimientoExistencia, NuevoMovimientoExistencia } from "../../../compartido/tipos";
-import type { ModoMovimiento } from "../../negocio/navegacion";
+import type { MovimientoExistencia } from "../../../compartido/tipos";
+import { rutaAjuste, type ModoAjuste } from "../../negocio/navegacion";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { esDeSesion, mensajeDe, ErrorDeValidacion } from "../../negocio/errores";
 import {
-  RAZONES_ALTA,
-  RAZONES_BAJA,
   fmtCambio,
-  piezasDespues,
   piezasEfectivas,
   type MovimientoConPerfume,
 } from "../../negocio/inventario-movimientos";
@@ -25,6 +21,7 @@ import { crearBuscador } from "../buscador";
 import { estado, recargar, servicios } from "../estado";
 import { avisar, conBotonOcupado, h, marcarErrores, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
+import { seccionRecepcion } from "./inventario-recepcion";
 
 const piezasTxt = (n: number) => `${n} ${n === 1 ? "pieza" : "piezas"}`;
 const tengoTxt = (n: number | null) => (n === null ? "Sobre pedido (no llevas inventario)" : piezasTxt(n));
@@ -86,60 +83,6 @@ function elegirPerfume(opciones: {
 }
 
 /** − [ 1 ] + y atajos 1 · 2 · 3 · 5 · 10. */
-function selectorCantidad(alCambiar: () => void) {
-  let tope: number | null = null;
-  const entrada = h("input", { type: "text", inputmode: "numeric", value: "1", clase: "inv-cantidad-entrada", "aria-label": "Cuántas piezas" });
-  const leer = () => {
-    const v = entrada.value.trim();
-    return /^\d+$/.test(v) ? Number(v) : null;
-  };
-  const poner = (n: number) => {
-    const max = tope ?? 10_000;
-    entrada.value = String(Math.max(1, Math.min(max, n)));
-    alCambiar();
-  };
-  entrada.addEventListener("input", alCambiar);
-  entrada.addEventListener("focus", () => entrada.select());
-  const elemento = h(
-    "div",
-    { clase: "campo", dataset: { campo: "piezas" } },
-    h(
-      "div",
-      { clase: "inv-cantidad" },
-      h("button", { type: "button", clase: "inv-cantidad-boton", "aria-label": "Una menos", al: { click: () => poner((leer() ?? 1) - 1) } }, "−"),
-      entrada,
-      h("button", { type: "button", clase: "inv-cantidad-boton", "aria-label": "Una más", al: { click: () => poner((leer() ?? 0) + 1) } }, "+"),
-      h("div", { clase: "chips-pago inv-atajos" }, ...[1, 2, 3, 5, 10].map((n) => h("button", { type: "button", clase: "chip-pago", al: { click: () => poner(n) } }, String(n)))),
-    ),
-    h("p", { clase: "campo-error" }),
-  );
-  return { elemento, leer, poner, ponerTope: (t: number | null) => (tope = t) };
-}
-
-function selectorRazon(razones: { clave: string; texto: string }[], alCambiar: () => void) {
-  let elegida: string | null = null;
-  const chips = h("div", { clase: "chips-forma inv-razones", role: "radiogroup" });
-  const pintar = () =>
-    vaciar(
-      chips,
-      ...razones.map((r) =>
-        h(
-          "button",
-          {
-            type: "button",
-            role: "radio",
-            "aria-checked": String(elegida === r.clave),
-            clase: `chip-forma${elegida === r.clave ? " elegida" : ""}`,
-            al: { click: () => { elegida = r.clave; pintar(); alCambiar(); } },
-          },
-          r.texto,
-        ),
-      ),
-    );
-  pintar();
-  return { elemento: h("div", { clase: "campo", dataset: { campo: "razon" } }, chips, h("p", { clase: "campo-error" })), valor: () => elegida };
-}
-
 function campoNota(placeholder: string) {
   const entrada = h("input", { type: "text", maxlength: 300, placeholder, "aria-label": "Nota (opcional)" });
   return { elemento: h("div", { clase: "campo", dataset: { campo: "nota" } }, h("label", null, "Nota (opcional)"), entrada, h("p", { clase: "campo-error" })), entrada };
@@ -157,140 +100,24 @@ function resultado(caja: HTMLElement, texto: string, deshacer: (() => Promise<vo
 }
 
 // ------------------------------------------------------------ Alta y Baja
-function formularioAltaBaja(tipo: "alta" | "baja", inicial: number | null, alSesionVencida: () => void, alElegir: (id: number | null) => void): HTMLElement {
-  const alta = tipo === "alta";
-  let elegido: PresentacionElegible | null = null;
-  const listo = h("div", { clase: "inv-listo-caja" });
-  const vistaPrevia = h("p", { clase: "inv-previa" });
-  const guardar = h("button", { type: "submit", clase: `boton ${alta ? "boton-primario" : "boton-peligro"} inv-guardar` });
-
-  const cantidad = selectorCantidad(() => actualizar());
-  const razon = selectorRazon(alta ? RAZONES_ALTA : RAZONES_BAJA, () => actualizar());
-  const nota = campoNota(alta ? "Ej.: me lo cambió un cliente por otro" : "Ej.: se cayó en el tianguis");
-  const perfume = elegirPerfume({
-    placeholder: alta ? "¿Qué perfume entra? khamrah, asad, 9pm…" : "¿Qué perfume sale? Solo salen los que tienes",
-    soloConPiezas: !alta,
-    inicial,
-    alCambiar: (p) => {
-      elegido = p;
-      alElegir(p?.presentacionId ?? null);
-      cantidad.ponerTope(!alta && p ? Math.max(1, p.existencia ?? 1) : null);
-      actualizar();
-    },
-  });
-
-  function actualizar() {
-    const n = cantidad.leer();
-    guardar.textContent = n ? `${alta ? "Dar de alta" : "Dar de baja"} ${piezasTxt(n)}` : alta ? "Dar de alta" : "Dar de baja";
-    if (!elegido) {
-      vistaPrevia.textContent = "Elige un perfume para ver con cuántas piezas quedas.";
-      vistaPrevia.className = "inv-previa";
-      return;
-    }
-    const queda = piezasDespues(elegido.existencia, tipo, n);
-    const mal = queda !== null && queda < 0;
-    vistaPrevia.className = `inv-previa${mal ? " mal" : ""}`;
-    vistaPrevia.textContent = mal
-      ? `Solo tienes ${piezasTxt(elegido.existencia ?? 0)}.`
-      : `${elegido.marca} ${elegido.nombre} ${elegido.ml} ml: ${tengoTxt(elegido.existencia)} → quedas con ${piezasTxt(queda ?? 0)}`;
-  }
-
-  const form: HTMLFormElement = h(
-    "form",
-    {
-      clase: "inv-formulario",
-      novalidate: true,
-      al: {
-        submit: (e) => {
-          e.preventDefault();
-          void enviar();
-        },
-      },
-    },
-    h(
-      "p",
-      { clase: "panel-ayuda" },
-      alta
-        ? "Para sumar piezas que entran sin ser una compra. ¿Lo compraste? Mejor regístralo en Compras, así se guarda lo que te costó."
-        : "Para restar piezas que salen sin venderse. Las ventas ya se descuentan solas: no las des de baja aquí.",
-      alta ? h("a", { href: "#/compras/mercancia", clase: "inv-enlace" }, " Ir a Compras →") : null,
-    ),
-    listo,
-    paso(1, alta ? "¿Qué perfume entra?" : "¿Qué perfume sale?", perfume.elemento),
-    paso(2, "¿Cuántas piezas?", cantidad.elemento),
-    paso(3, alta ? "¿Por qué entra?" : "¿Por qué sale?", razon.elemento, nota.elemento),
-    h("div", { clase: "inv-pie" }, vistaPrevia, guardar),
-  );
-
-  async function enviar() {
-    marcarErrores(form, []);
-    const m: NuevoMovimientoExistencia = {
-      presentacionId: elegido?.presentacionId ?? 0,
-      tipo,
-      piezas: cantidad.leer(),
-      razon: razon.valor(),
-      nota: nota.entrada.value,
-    };
-    const antes = elegido;
-    try {
-      const r = await conBotonOcupado(guardar, "Guardando…", async () => {
-        const r = await servicios.inventario.mover(m, antes?.existencia ?? null);
-        await recargar();
-        return r;
-      });
-      const nombre = `${antes!.marca} ${antes!.nombre} ${antes!.ml} ml`;
-      avisar(r.conMotivo ? "Guardado." : "Guardado. El motivo se guardará cuando pegues la actualización 032 en Supabase.", "exito");
-      resultado(
-        listo,
-        `${alta ? "Alta" : "Baja"} de ${piezasTxt(m.piezas!)}: ${nombre} ahora tiene ${piezasTxt(r.queda ?? 0)}.`,
-        r.id !== null
-          ? async () => {
-              try {
-                await servicios.inventario.corregir(r.id!, 0, "Deshecho al momento");
-                await recargar();
-                avisar("Deshecho. Queda en el historial como corrección.", "exito");
-                perfume.refrescar();
-              } catch (e) {
-                errorDe(e, alSesionVencida);
-                throw e;
-              }
-            }
-          : null,
-      );
-      // listo para el siguiente
-      perfume.elegirId(null);
-      nota.entrada.value = "";
-      cantidad.poner(1);
-      perfume.enfocar();
-    } catch (e) {
-      errorDe(e, alSesionVencida, form);
-    }
-  }
-
-  actualizar();
-  return form;
-}
-
-// ------------------------------------------------------------ un solo formulario
-/** el último perfume elegido, para no volver a buscarlo al cambiar de Alta a Baja o Cambio */
 let ultimoPerfume: number | null = null;
 
-const MODOS: [ModoMovimiento, string, string, string][] = [
-  ["alta", "＋", "Alta", "Entran piezas"],
-  ["baja", "−", "Baja", "Salen piezas"],
-  ["cambio", "=", "Cambio", "Contaste y no cuadra"],
+const MODOS: [ModoAjuste, string, string, string][] = [
+  ["recepcion", "＋", "Recepción de productos", "Llegó mercancía: se suma, con costo y precio"],
+  ["existencia", "=", "Ajustar existencia", "Contaste y no cuadra: escribe cuántas hay"],
 ];
 
-export function seccionMover(modo: ModoMovimiento, inicial: number | null, alSesionVencida: () => void): HTMLElement {
+/** Ajustes de inventario (como en SPES): Recepción o Ajustar existencia. */
+export function seccionAjustes(modo: ModoAjuste, inicial: number | null, alSesionVencida: () => void): HTMLElement {
   const desde = inicial ?? ultimoPerfume;
   const selector = h(
     "div",
-    { clase: "inv-modos", role: "tablist", "aria-label": "Qué quieres hacer" },
+    { clase: "inv-modos inv-modos-2", role: "tablist", "aria-label": "Qué quieres hacer" },
     ...MODOS.map(([m, signo, titulo, ayuda]) =>
       h(
         "a",
         {
-          href: `#/inventario/${m}${desde ? `/${desde}` : ""}`,
+          href: rutaAjuste(m, m === "existencia" ? desde : null),
           role: "tab",
           clase: `inv-modo inv-modo-${m}${modo === m ? " activo" : ""}`,
           "aria-selected": String(modo === m),
@@ -300,12 +127,13 @@ export function seccionMover(modo: ModoMovimiento, inicial: number | null, alSes
       ),
     ),
   );
-  // los enlaces llevan el perfume elegido en ese momento
+  // "Ajustar existencia" conserva el perfume elegido
   const alElegir = (id: number | null) => {
     ultimoPerfume = id;
-    selector.querySelectorAll<HTMLAnchorElement>("a.inv-modo").forEach((a, i) => (a.href = `#/inventario/${MODOS[i]![0]}${id ? `/${id}` : ""}`));
+    const a = selector.querySelector<HTMLAnchorElement>("a.inv-modo-existencia");
+    if (a) a.href = rutaAjuste("existencia", id);
   };
-  const formulario = modo === "cambio" ? formularioFijar(desde, alSesionVencida, alElegir) : formularioAltaBaja(modo, desde, alSesionVencida, alElegir);
+  const formulario = modo === "existencia" ? formularioFijar(desde, alSesionVencida, alElegir) : seccionRecepcion(inicial, alSesionVencida);
   return h("div", { clase: "inv-mover" }, selector, formulario);
 }
 

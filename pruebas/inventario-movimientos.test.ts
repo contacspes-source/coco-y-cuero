@@ -15,7 +15,7 @@ import {
   validarMovimiento,
 } from "../panel/negocio/inventario-movimientos";
 import { aMovimiento } from "../panel/datos/repositorio-inventario";
-import { rutaDeInventario, seccionDe, tituloDeRuta } from "../panel/negocio/navegacion";
+import { rutaAjuste, rutaDeInventario, seccionDe, tituloDeRuta } from "../panel/negocio/navegacion";
 
 const mov = (id: number, cambio: number, motivo: MovimientoExistencia["motivo"], extra: Partial<MovimientoExistencia> = {}): MovimientoExistencia => ({
   id,
@@ -38,10 +38,10 @@ describe("textos del historial", () => {
     expect(tituloMovimiento(mov(1, 3, "alta", { razon: "llego" }))).toBe("Alta · Me llegó mercancía");
     expect(tituloMovimiento(mov(1, -1, "baja", { razon: "danado" }))).toBe("Baja · Se rompió o dañó");
     expect(tituloMovimiento(mov(1, -1, "venta"))).toBe("Venta");
-    expect(tituloMovimiento(mov(1, 2, "ajuste"))).toBe("Cambio de cantidad");
-    expect(tituloMovimiento(mov(1, 2, "ajuste", { razon: "conteo" }))).toBe("Cambio · Conté y corregí");
+    expect(tituloMovimiento(mov(1, 2, "ajuste"))).toBe("Ajuste de existencia");
+    expect(tituloMovimiento(mov(1, 2, "ajuste", { razon: "conteo" }))).toBe("Ajuste · Conté y corregí");
     expect(tituloMovimiento(mov(1, -3, "ajuste", { razon: "sobre_pedido" }))).toBe("Pasó a sobre pedido");
-    expect(tituloMovimiento(mov(1, 5, "compra"))).toBe("Compra de mercancía");
+    expect(tituloMovimiento(mov(1, 5, "compra"))).toBe("Recepción de mercancía");
   });
   test("cambio con signo", () => {
     expect(fmtCambio(3)).toBe("+3");
@@ -173,18 +173,30 @@ describe("datos y rutas", () => {
   });
 
   test("rutas de las pestañas", () => {
-    expect(rutaDeInventario("#/inventario")).toEqual({ pestana: "consulta", modo: "alta", presentacionId: null });
-    expect(rutaDeInventario("#/inventario/baja/12")).toEqual({ pestana: "mover", modo: "baja", presentacionId: 12 });
-    expect(rutaDeInventario("#/inventario/cambio")).toEqual({ pestana: "mover", modo: "cambio", presentacionId: null });
-    expect(rutaDeInventario("#/inventario/historial")).toEqual({ pestana: "historial", modo: "alta", presentacionId: null });
-    expect(rutaDeInventario("#/inventario/precios")).toEqual({ pestana: "precios", modo: "alta", presentacionId: null });
+    expect(rutaDeInventario("#/inventario")).toEqual({ pestana: "consulta", modo: "recepcion", presentacionId: null });
+    expect(rutaDeInventario("#/inventario/ajustes")).toEqual({ pestana: "ajustes", modo: "recepcion", presentacionId: null });
+    expect(rutaDeInventario("#/inventario/ajustes/recepcion/4")).toEqual({ pestana: "ajustes", modo: "recepcion", presentacionId: 4 });
+    expect(rutaDeInventario("#/inventario/ajustes/existencia/12")).toEqual({ pestana: "ajustes", modo: "existencia", presentacionId: 12 });
+    expect(rutaDeInventario("#/inventario/historial")).toEqual({ pestana: "historial", modo: "recepcion", presentacionId: null });
+    expect(rutaDeInventario("#/inventario/precios")).toEqual({ pestana: "precios", modo: "recepcion", presentacionId: null });
     expect(rutaDeInventario("#/inventario/otra")).toBe(null);
+    expect(rutaDeInventario("#/inventario/ajustes/otra")).toBe(null);
+  });
+
+  test("las rutas viejas llevan a Ajustes (Baja ya no existe: es Ajustar existencia)", () => {
+    expect(rutaDeInventario("#/inventario/alta/3")).toEqual({ pestana: "ajustes", modo: "recepcion", presentacionId: 3 });
+    expect(rutaDeInventario("#/inventario/baja/12")).toEqual({ pestana: "ajustes", modo: "existencia", presentacionId: 12 });
+    expect(rutaDeInventario("#/inventario/cambio")).toEqual({ pestana: "ajustes", modo: "existencia", presentacionId: null });
+    expect(rutaDeInventario("#/compras/mercancia")).toEqual({ pestana: "ajustes", modo: "recepcion", presentacionId: null });
+    expect(rutaAjuste("existencia", 12)).toBe("#/inventario/ajustes/existencia/12");
+    expect(rutaAjuste("recepcion")).toBe("#/inventario/ajustes/recepcion");
   });
 
   test("Precios se marca en el menú como Inventario", () => {
     expect(seccionDe("#/precios/masivo")).toBe("#/inventario");
-    expect(seccionDe("#/inventario/alta")).toBe("#/inventario");
+    expect(seccionDe("#/inventario/ajustes/recepcion")).toBe("#/inventario");
     expect(tituloDeRuta("#/inventario/precios")).toBe("Precios");
-    expect(tituloDeRuta("#/inventario/baja/3")).toBe("Baja de inventario");
+    expect(tituloDeRuta("#/inventario/ajustes/existencia/3")).toBe("Ajustar existencia");
+    expect(tituloDeRuta("#/inventario/ajustes/recepcion")).toBe("Recepción de productos");
   });
 });

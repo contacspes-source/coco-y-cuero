@@ -1,11 +1,10 @@
 /**
- * Compras y gastos, en tres pestañas:
+ * Compras y gastos, en dos pestañas:
  *
  *   #/compras         Resumen: tablero del negocio (ver tablero-compras.ts):
  *                     cuánto te quedó, punto de equilibrio, gastos, fiados.
- *   #/compras/mercancia Mercancía: registrar lo que surtiste (perfumes,
- *                     piezas y costo por pieza). Las piezas se suman al
- *                     inventario y el sitio las muestra en un minuto.
+ *   (Mercancía se movió a Precios e inventario → Ajustes → Recepción:
+ *    #/compras/mercancia lleva ahí.)
  *   #/compras/gastos  Gastos operativos: Uber, jeringas, atomizadores,
  *                     empaque, publicidad, mano de obra…
  *
@@ -14,28 +13,17 @@
  * arriba, junto al buscador; un perfume que no está en el catálogo se da
  * de alta ahí mismo ("＋ Dar de alta…" en el buscador).
  */
-import type { CategoriaGasto, Compra, FormaPago, Gasto, NuevaCompra } from "../../../compartido/tipos";
-import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
+import type { CategoriaGasto, FormaPago, Gasto } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
-import {
-  CATEGORIAS_GASTO,
-  detalleCompra,
-  nombreCategoria,
-  totalCompra,
-  totalesPorCategoria,
-  valorInventario,
-} from "../../negocio/gastos";
-import { leerNumero, preciosNuevos, validarPrecioCosto } from "../../negocio/precios-costos";
-import { etiquetaRango, rangoDe, type Rango } from "../../negocio/reportes";
+import { CATEGORIAS_GASTO, nombreCategoria, totalesPorCategoria } from "../../negocio/gastos";
+import { leerNumero } from "../../negocio/precios-costos";
+import { etiquetaRango, rangoDe } from "../../negocio/reportes";
 import { FORMAS_PAGO } from "../../negocio/ventas";
-import { crearBuscador } from "../buscador";
-import { estado, recargar, servicios } from "../estado";
+import { servicios } from "../estado";
 import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
-import { formularioAltaPerfume } from "../alta-perfume";
-import { miniatura } from "./catalogo";
 import { seccionResumenCompras } from "./tablero-compras";
 
-export type PestanaCompras = "resumen" | "mercancia" | "gastos";
+export type PestanaCompras = "resumen" | "gastos";
 
 type PeriodoLista = "mes" | "mes-pasado" | "anio";
 const PERIODOS_LISTA: { clave: PeriodoLista; nombre: string }[] = [
@@ -45,17 +33,12 @@ const PERIODOS_LISTA: { clave: PeriodoLista; nombre: string }[] = [
 ];
 // se recuerdan mientras el panel esté abierto
 let periodoGastos: PeriodoLista = "mes";
-let periodoCompras: PeriodoLista = "mes";
-
-/** Proveedores sugeridos aunque aún no estén en la base. */
-const PROVEEDORES_SUGERIDOS = ["Sublime", "Cazanova", "Magna Perfumes"];
 
 const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 const deISO = (s: string) => {
   const [a, m, d] = s.split("-").map(Number);
   return new Date(a!, m! - 1, d!);
 };
-const enteros = new Intl.NumberFormat("es-MX");
 
 function selectorPeriodo(actual: PeriodoLista, alElegir: (p: PeriodoLista) => void): HTMLElement {
   return h(
@@ -87,7 +70,8 @@ export function vistaCompras(pestana: PestanaCompras, alSesionVencida: () => voi
     "div",
     { clase: "pestanas", role: "tablist" },
     pestana_("#/compras", "resumen", "Resumen"),
-    pestana_("#/compras/mercancia", "mercancia", "Mercancía"),
+    // la mercancía se registra en Precios e inventario → Ajustes → Recepción
+    h("a", { href: "#/inventario/ajustes/recepcion", clase: "pestana pestana-salto" }, "Recibir mercancía →"),
     pestana_("#/compras/gastos", "gastos", "Gastos operativos"),
   );
   return h(
@@ -99,377 +83,8 @@ export function vistaCompras(pestana: PestanaCompras, alSesionVencida: () => voi
       h("div", null, h("p", { clase: "rotulo" }, "Negocio"), h("h1", null, pestana === "resumen" ? "Cómo va el negocio" : "Compras y gastos")),
     ),
     pestanas,
-    pestana === "resumen" ? seccionResumenCompras(alSesionVencida) : pestana === "mercancia" ? mercancia(alSesionVencida) : gastos(alSesionVencida),
+    pestana === "resumen" ? seccionResumenCompras(alSesionVencida) : gastos(alSesionVencida),
   );
-}
-
-// =================================================================
-// Mercancía
-// =================================================================
-
-interface RenglonEnCaptura {
-  p: PresentacionElegible;
-  piezas: HTMLInputElement;
-  costo: HTMLInputElement;
-  /** precio de venta: si lo cambias, se guarda en el catálogo */
-  precio: HTMLInputElement;
-  ganancia: HTMLElement;
-  subtotal: HTMLElement;
-  /** recién agregado: se resalta un momento */
-  nuevo?: boolean;
-}
-
-function mercancia(alSesionVencida: () => void): HTMLElement {
-  const renglones: RenglonEnCaptura[] = [];
-  const hoy = servicios.gastos.hoyISO();
-
-  // ---------------------------------------------------- inventario en mano
-  const resumen = h("div", { clase: "tarjetas-resumen tarjetas-3" });
-  function pintarResumen() {
-    const v = valorInventario(estado.perfumes);
-    vaciar(
-      resumen,
-      tarjeta("En existencia", `${enteros.format(v.piezas)} ${v.piezas === 1 ? "pieza" : "piezas"}`, `${v.perfumes} ${v.perfumes === 1 ? "perfume" : "perfumes"} en mano`),
-      tarjeta("Te costaron", fmtPesos(v.costo), v.sinCosto ? `${v.sinCosto} ${v.sinCosto === 1 ? "pieza" : "piezas"} sin costo registrado` : "Con el costo del catálogo"),
-      tarjeta("Valen a precio de venta", fmtPesos(v.venta), v.venta > v.costo && v.costo > 0 ? `Ganarías ${fmtPesos(v.venta - v.costo)} si vendes todo` : "Lo que entra si vendes todo"),
-    );
-  }
-
-  // ---------------------------------------------------- captura
-  const lista = h("div", { clase: "compra-renglones", dataset: { campo: "renglones" } });
-  const errorRenglones = h("p", { clase: "campo-error", role: "alert" });
-  const vacioRenglones = h("p", { clase: "compra-vacia" }, "Busca arriba cada perfume que compraste. Si compraste varias piezas del mismo, cambia el número.");
-
-  const proveedor = h("input", { maxlength: 80, list: "proveedores-compra", placeholder: "Sublime, Cazanova, Magna…", autocomplete: "off", autocapitalize: "words" });
-  const datalist = h("datalist", { id: "proveedores-compra" }, PROVEEDORES_SUGERIDOS.map((x) => h("option", { value: x })));
-  void servicios.gastos
-    .proveedores()
-    .then((lista) => {
-      const todos = [...new Set([...PROVEEDORES_SUGERIDOS, ...lista])].sort((a, b) => a.localeCompare(b));
-      vaciar(datalist, ...todos.map((x) => h("option", { value: x })));
-    })
-    .catch(() => {});
-  const fecha = h("input", { type: "date", value: hoy, max: hoy });
-  const notas = h("input", { maxlength: 500, placeholder: "Opcional: folio, envío, acuerdos…" });
-  const actualizarCosto = h("input", { type: "checkbox", checked: true });
-
-  const totalBarra = h("span", { clase: "venta-barra-total" }, "$0");
-  const detalleBarra = h("span", { clase: "barra-guardar-estado" });
-  const guardar = h("button", { type: "submit", clase: "boton boton-primario" }, "Guardar compra");
-  const barra = h("div", { clase: "barra-guardar", hidden: true }, detalleBarra, totalBarra, guardar);
-
-  function refrescar() {
-    const datos = renglones.map((r) => ({ piezas: Number(r.piezas.value), costo: leerNumero(r.costo.value) ?? Number.NaN }));
-    renglones.forEach((r, i) => {
-      const d = datos[i]!;
-      r.subtotal.textContent = Number.isFinite(d.piezas * d.costo) ? fmtPesos(d.piezas * d.costo) : "—";
-      const precio = leerNumero(r.precio.value);
-      const cambio = precio !== null && precio !== r.p.precio;
-      r.ganancia.textContent =
-        precio === null || !Number.isFinite(d.costo)
-          ? cambio ? "Se guarda en el catálogo" : ""
-          : `Ganas ${fmtPesos(precio - d.costo)} por pieza${cambio ? " · se guarda en el catálogo" : ""}`;
-      r.ganancia.classList.toggle("perdida", precio !== null && Number.isFinite(d.costo) && precio < d.costo);
-    });
-    const t = totalCompra(datos);
-    totalBarra.textContent = fmtPesos(t.total);
-    detalleBarra.textContent = `${renglones.length} ${renglones.length === 1 ? "perfume" : "perfumes"} · ${t.piezas} ${t.piezas === 1 ? "pieza" : "piezas"}`;
-    barra.hidden = renglones.length === 0;
-    vacioRenglones.hidden = renglones.length > 0;
-  }
-
-  function quitar(r: RenglonEnCaptura) {
-    renglones.splice(renglones.indexOf(r), 1);
-    pintarRenglones();
-  }
-
-  function pintarRenglones() {
-    vaciar(
-      lista,
-      ...renglones.map((r, i) => {
-        const ayudaCosto =
-          r.p.costo === null ? "Sin costo en el catálogo" : `Catálogo: ${fmtPesos(r.p.costo)}`;
-        const fila = h(
-          "div",
-          { clase: `compra-renglon${r.nuevo ? " recien" : ""}` },
-          miniatura(r.p.imagenUrl, "", "ac-foto"),
-          h(
-            "div",
-            { clase: "compra-perfume" },
-            h("strong", null, `${r.p.marca} ${r.p.nombre}`),
-            h("span", { clase: "ac-detalle" }, `${r.p.ml} ml · tienes ${r.p.existencia ?? 0}`),
-          ),
-          h(
-            "label",
-            { clase: "campo compra-piezas", dataset: { campo: `renglon.${i}.piezas` } },
-            h("span", null, "Piezas"),
-            h(
-              "span",
-              { clase: "contador-piezas" },
-              h("button", { type: "button", clase: "boton boton-fantasma boton-chico", "aria-label": "Una pieza menos", al: { click: () => { r.piezas.value = String(Math.max(1, Number(r.piezas.value || 1) - 1)); refrescar(); } } }, "−"),
-              r.piezas,
-              h("button", { type: "button", clase: "boton boton-fantasma boton-chico", "aria-label": "Una pieza más", al: { click: () => { r.piezas.value = String(Number(r.piezas.value || 0) + 1); refrescar(); } } }, "＋"),
-            ),
-            h("span", { clase: "campo-error", role: "alert" }),
-          ),
-          h(
-            "label",
-            { clase: "campo compra-costo", dataset: { campo: `renglon.${i}.costo` } },
-            h("span", null, "Costo por pieza"),
-            r.costo,
-            h("span", { clase: "campo-ayuda" }, ayudaCosto),
-            h("span", { clase: "campo-error", role: "alert" }),
-          ),
-          h(
-            "label",
-            { clase: "campo compra-precio", dataset: { campo: `renglon.${i}.precio` } },
-            h("span", null, "Precio de venta"),
-            r.precio,
-            h("span", { clase: "campo-ayuda" }, r.ganancia),
-            h("span", { clase: "campo-error", role: "alert" }),
-          ),
-          h("div", { clase: "compra-subtotal" }, h("span", null, "Subtotal"), r.subtotal),
-          h("button", { type: "button", clase: "boton-quitar", "aria-label": `Quitar ${r.p.nombre}`, title: "Quitar", al: { click: () => quitar(r) } }, "×"),
-        );
-        r.nuevo = false;
-        return fila;
-      }),
-    );
-    refrescar();
-  }
-
-  /** lo último agregado va arriba, pegado al buscador: no hay que bajar y subir */
-  function alFrente(r: RenglonEnCaptura, enfocar: HTMLInputElement) {
-    renglones.splice(renglones.indexOf(r), 1);
-    renglones.unshift(r);
-    r.nuevo = true;
-    pintarRenglones();
-    setTimeout(() => {
-      enfocar.focus({ preventScroll: true });
-      enfocar.select?.();
-      lista.firstElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 0);
-  }
-
-  function agregar(p: PresentacionElegible) {
-    const ya = renglones.find((r) => r.p.presentacionId === p.presentacionId);
-    if (ya) {
-      ya.piezas.value = String(Number(ya.piezas.value || 0) + 1);
-      alFrente(ya, ya.piezas);
-      avisar(`${p.nombre}: ya estaba, ahora van ${ya.piezas.value} piezas.`, "exito");
-      return;
-    }
-    const piezas = h("input", { type: "number", min: 1, max: 10000, step: 1, inputmode: "numeric", value: 1, al: { input: () => refrescar() } });
-    const costo = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: p.costo === null ? "" : String(p.costo), placeholder: "$", al: { input: () => refrescar() } });
-    const precio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", value: String(p.precio), placeholder: "$", al: { input: () => refrescar() } });
-    const r: RenglonEnCaptura = { p, piezas, costo, precio, ganancia: h("span"), subtotal: h("strong", null, "—") };
-    renglones.push(r);
-    alFrente(r, p.costo === null ? costo : piezas);
-  }
-
-  // ---------------------------------------------------- alta rápida: perfume que no está en el catálogo
-  const alta = h("div", { clase: "compra-alta", hidden: true });
-  function cerrarAlta() {
-    alta.hidden = true;
-    vaciar(alta);
-  }
-  function abrirAlta(texto: string) {
-    vaciar(
-      alta,
-      formularioAltaPerfume(texto, {
-        ayuda: "Se guarda en el catálogo y se agrega a esta compra. Las notas y otros tamaños se los pones después en Catálogo.",
-        boton: "Dar de alta y agregar",
-        alGuardar: (o) => { cerrarAlta(); agregar(o); },
-        alCancelar: cerrarAlta,
-        alSesionVencida,
-      }),
-    );
-    alta.hidden = false;
-    busca.entrada.value = "";
-    setTimeout(() => alta.scrollIntoView({ block: "nearest", behavior: "smooth" }), 0);
-  }
-
-  const busca = crearBuscador<PresentacionElegible>({
-    placeholder: "Agrega un perfume: khamrah, asad, 9pm…",
-    fuente: () => opcionesDePerfume(estado.perfumes),
-    foto: (d) => miniatura(d.imagenUrl, "", "ac-foto"),
-    sinResultados: "No está en el catálogo.",
-    extra: (texto) =>
-      texto.trim().length >= 2
-        ? { titulo: `Dar de alta «${texto.trim()}»`, detalle: "¿No está en el catálogo? Agrégalo aquí mismo", al: () => abrirAlta(texto) }
-        : null,
-    alElegir: (o) => {
-      if (!o) return;
-      agregar(o.dato);
-      // el buscador queda listo para el siguiente perfume
-      setTimeout(() => {
-        busca.elegir(null);
-        busca.entrada.value = "";
-        busca.enfocar();
-      }, 0);
-    },
-  });
-
-  const form: HTMLFormElement = h(
-    "form",
-    {
-      clase: "panel compra-form",
-      novalidate: true,
-      al: {
-        submit: async (e) => {
-          e.preventDefault();
-          marcarErrores(form, []);
-          errorRenglones.textContent = "";
-          const compra: NuevaCompra = {
-            fecha: fecha.value,
-            proveedor: proveedor.value,
-            notas: notas.value,
-            actualizarCosto: actualizarCosto.checked,
-            renglones: renglones.map((r) => ({
-              presentacionId: r.p.presentacionId,
-              piezas: Number(r.piezas.value),
-              costo: leerNumero(r.costo.value) ?? Number.NaN,
-            })),
-          };
-          // precios de venta: se revisan antes de guardar nada
-          const precios = renglones.map((r) => ({ presentacionId: r.p.presentacionId, precio: leerNumero(r.precio.value) ?? Number.NaN }));
-          const malos = precios.flatMap((x, i) =>
-            validarPrecioCosto(Number.isFinite(x.precio) ? x.precio : null, null).map((p) => ({ campo: `renglon.${i}.precio`, mensaje: p.mensaje })),
-          );
-          if (malos.length) {
-            marcarErrores(form, malos);
-            return;
-          }
-          try {
-            const piezas = totalCompra(compra.renglones).piezas;
-            let preciosCambiados = 0;
-            let errorPrecios: unknown = null;
-            await conBotonOcupado(guardar, "Guardando…", async () => {
-              await servicios.gastos.registrarCompra(compra);
-              await recargar().catch(() => {});
-              // ya con el costo nuevo en el catálogo, se guardan los precios que cambiaste
-              const editados = preciosNuevos(estado.perfumes, precios);
-              if (editados.length) {
-                const r = await servicios.catalogo.guardarPreciosYCostos(editados);
-                preciosCambiados = r.guardados;
-                errorPrecios = r.fallidos[0]?.error ?? null;
-                if (r.guardados) await recargar().catch(() => {});
-              }
-            });
-            avisar(
-              `Compra guardada: ${piezas} ${piezas === 1 ? "pieza sumada" : "piezas sumadas"} al inventario${preciosCambiados ? ` y ${preciosCambiados === 1 ? "1 precio nuevo" : `${preciosCambiados} precios nuevos`}` : ""}. El sitio lo muestra en un minuto.`,
-              "exito",
-            );
-            if (errorPrecios) avisar(`La compra sí se guardó, pero un precio no: ${mensajeDe(errorPrecios)}`, "error");
-            renglones.length = 0;
-            notas.value = "";
-            pintarRenglones();
-            pintarResumen();
-            void cargarLista();
-          } catch (err) {
-            if (err instanceof ErrorDeValidacion) {
-              marcarErrores(form, err.problemas);
-              errorRenglones.textContent = err.problemas.find((p) => p.campo === "renglones")?.mensaje ?? "";
-            } else avisar(mensajeDe(err), "error");
-            if (esDeSesion(err)) alSesionVencida();
-          }
-        },
-      },
-    },
-    h("h2", null, "Registrar compra"),
-    h("p", { clase: "panel-ayuda" }, "Lo que surtiste hoy (o cualquier día). Las piezas se suman a tu existencia y los clientes ven en la página lo que hay disponible."),
-    h("div", { clase: "campo" }, busca.elemento),
-    alta,
-    lista,
-    vacioRenglones,
-    errorRenglones,
-    h(
-      "div",
-      { clase: "campos-3" },
-      h("div", { clase: "campo", dataset: { campo: "proveedor" } }, h("label", { for: "compra-proveedor" }, "Proveedor"), Object.assign(proveedor, { id: "compra-proveedor" }), datalist, h("p", { clase: "campo-error", role: "alert" })),
-      h("div", { clase: "campo", dataset: { campo: "fecha" } }, h("label", { for: "compra-fecha" }, "Fecha"), Object.assign(fecha, { id: "compra-fecha" }), h("p", { clase: "campo-error", role: "alert" })),
-      h("div", { clase: "campo", dataset: { campo: "notas" } }, h("label", { for: "compra-notas" }, "Notas"), Object.assign(notas, { id: "compra-notas" }), h("p", { clase: "campo-error", role: "alert" })),
-    ),
-    h("label", { clase: "opcion compra-opcion" }, actualizarCosto, h("span", null, "Guardar estos costos en el catálogo ", h("small", null, "(así la ganancia de cada venta sale con lo que de verdad pagaste)"))),
-    barra,
-  );
-
-  // ---------------------------------------------------- compras del periodo
-  const cajaLista = h("div");
-  const cabeceraLista = h("div", { clase: "panel-cabecera" });
-
-  async function borrar(c: Compra) {
-    const ok = await confirmar({
-      titulo: "¿Borrar esta compra?",
-      texto: `Se quitan sus ${c.piezas} ${c.piezas === 1 ? "pieza" : "piezas"} de tu existencia (sin bajar de 0). Úsalo solo si la capturaste mal.`,
-      aceptar: "Borrar compra",
-      peligro: true,
-    });
-    if (!ok) return;
-    try {
-      await servicios.gastos.borrarCompra(c.id);
-      await recargar().catch(() => {});
-      avisar("Compra borrada y existencia corregida.", "exito");
-      pintarResumen();
-      void cargarLista();
-    } catch (e) {
-      avisar(mensajeDe(e), "error");
-      if (esDeSesion(e)) alSesionVencida();
-    }
-  }
-
-  function renglonCompra(c: Compra): HTMLElement {
-    return h(
-      "details",
-      { clase: "compra-hecha" },
-      h(
-        "summary",
-        null,
-        h("span", { clase: "compra-fecha" }, fechaCorta.format(deISO(c.fecha))),
-        h("span", { clase: "compra-quien" }, h("strong", null, c.proveedor ?? "Sin proveedor"), h("span", { clase: "ac-detalle" }, detalleCompra(c))),
-        h("strong", { clase: "compra-total" }, fmtPesos(c.total)),
-      ),
-      h(
-        "ul",
-        { clase: "compra-detalle" },
-        c.renglones.map((r) =>
-          h("li", null, h("span", null, `${r.perfume}${r.ml ? ` ${r.ml} ml` : ""}`), h("span", null, `${r.piezas} × ${fmtPesos(r.costo)} = ${fmtPesos(r.piezas * r.costo)}`)),
-        ),
-      ),
-      c.notas ? h("p", { clase: "panel-ayuda" }, c.notas) : null,
-      h("div", { clase: "compra-acciones" }, h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => void borrar(c) } }, "Borrar compra")),
-    );
-  }
-
-  let turno = 0;
-  async function cargarLista() {
-    const mio = ++turno;
-    const r: Rango = rangoDe(periodoCompras, new Date());
-    vaciar(cabeceraLista, h("h2", null, "Compras"), selectorPeriodo(periodoCompras, (p) => { periodoCompras = p; void cargarLista(); }));
-    vaciar(cajaLista, cargando());
-    try {
-      const compras = await servicios.gastos.listarCompras(r.desde, r.hasta);
-      if (mio !== turno) return;
-      const total = compras.reduce((s, c) => s + c.total, 0);
-      const piezas = compras.reduce((s, c) => s + c.piezas, 0);
-      vaciar(
-        cajaLista,
-        h("p", { clase: "panel-ayuda" }, `${etiquetaRango(r)} · ${compras.length} ${compras.length === 1 ? "compra" : "compras"} · ${piezas} piezas · ${fmtPesos(total)} invertidos`),
-        compras.length
-          ? h("div", { clase: "lista" }, compras.map(renglonCompra))
-          : h("p", { clase: "reporte-vacio" }, "Sin compras en este periodo."),
-      );
-    } catch (e) {
-      if (mio !== turno) return;
-      errorCargando(cajaLista, e, () => void cargarLista(), alSesionVencida);
-    }
-  }
-
-  pintarResumen();
-  pintarRenglones();
-  void cargarLista();
-  if (estado.perfumes.length === 0) void recargar().then(pintarResumen);
-  return h("div", null, resumen, form, h("section", { clase: "panel" }, cabeceraLista, cajaLista));
 }
 
 // =================================================================
