@@ -20,6 +20,7 @@ import { vistaCompras } from "./vistas/compras";
 import { vistaInventario } from "./vistas/inventario";
 import { rutaAjuste, rutaDeInventario } from "../negocio/navegacion";
 import { vistaDecants } from "./vistas/decants";
+import { pestanaDeEtiquetas, vistaEtiquetas } from "./vistas/etiquetas";
 import { vistaRifas } from "./vistas/rifas";
 import { vistaVitrina } from "./vistas/vitrina";
 import { pantallaDePreventa, vistaPreventa } from "./vistas/preventa";
@@ -96,6 +97,7 @@ function pintarMarco() {
         h("p", { clase: "nav-grupo" }, "Vender"),
         enlace("#/pedidos", "Pedidos", "pedidos"),
         enlace("#/decants", "Decants", "decants"),
+        enlace("#/etiquetas", "Etiquetas", "etiquetas"),
         enlace("#/deudores", "Me deben", "deudores"),
         enlace("#/preventa", "Cotizaciones", "cotizaciones"),
         enlace("#/rifas", "Rifas", "rifas"),
@@ -116,6 +118,7 @@ function pintarMarco() {
         // en el teléfono el menú de abajo ya no tiene lugar: la vitrina va arriba
         h("a", { href: "#/preventa", clase: "atajo-vitrina atajo-arriba", dataset: { ruta: "#/preventa" } }, icono("cotizaciones"), "Cotizar"),
         h("a", { href: "#/vitrina", clase: "atajo-vitrina", dataset: { ruta: "#/vitrina" } }, icono("vitrina"), "Tianguis"),
+        h("a", { href: "#/etiquetas", clase: "atajo-vitrina", dataset: { ruta: "#/etiquetas" } }, icono("etiquetas"), "Etiquetas"),
         h("span", { clase: "usuario-correo", title: estado.correo ?? "" }, estado.correo ?? ""),
         h(
           "button",
@@ -224,6 +227,7 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   const rifa = ruta.match(/^#\/rifas(?:\/(nueva|\d+))?$/);
   const preventa = pantallaDePreventa(ruta);
   const inventario = rutaDeInventario(ruta);
+  const etiquetas = pestanaDeEtiquetas(ruta);
   if (perfume) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
@@ -236,6 +240,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaInventario(inventario.pestana, inventario.modo, inventario.presentacionId, sesionVencida);
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
+  } else if (etiquetas) {
+    vista = vistaEtiquetas(etiquetas, sesionVencida);
   } else if (preventa) {
     vista = vistaPreventa(preventa, navegar, sesionVencida);
   } else if (rifa) {

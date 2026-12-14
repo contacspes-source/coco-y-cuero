@@ -73,3 +73,19 @@ describe("nombres de pantalla", () => {
     expect(seccionDe("#/perfume/3")).toBe("#/");
   });
 });
+
+describe("módulo Etiquetas (separado de Decants)", () => {
+  test("Etiquetas y sus ajustes marcan su propio botón del menú", () => {
+    expect(seccionDe("#/etiquetas")).toBe("#/etiquetas");
+    expect(seccionDe("#/etiquetas/ajustes")).toBe("#/etiquetas");
+    expect(seccionDe("#/decants")).toBe("#/decants");
+  });
+  test("títulos y «← …»", () => {
+    expect(tituloDeRuta("#/etiquetas")).toBe("Etiquetas");
+    expect(tituloDeRuta("#/etiquetas/ajustes")).toBe("Ajustes de impresora");
+  });
+  test("de Decants a Etiquetas: atrás regresa a Decants", () => {
+    expect(rutaAnterior(visitar("#/decants", "#/etiquetas"))).toBe("#/decants");
+    expect(rutaAnterior(visitar("#/decants", "#/etiquetas", "#/etiquetas/ajustes"))).toBe("#/etiquetas");
+  });
+});

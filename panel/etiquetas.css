@@ -142,3 +142,20 @@
 .etq-tam-precios .rapida-tam-ml { font-size: 13px; white-space: nowrap; }
 /* con Precios y Botella: dos filas parejas (5 ml · 10 ml / Precios · Botella) */
 .etq-tams:has(.etq-tam-precios) { grid-template-columns: repeat(2, 1fr); }
+
+/* ---------------------------------------------------------- módulo Etiquetas (#/etiquetas) */
+.vista-etiquetas > .vista-cabecera { margin-bottom: 12px; }
+.vista-etiquetas .pestanas a.pestana { text-decoration: none; }
+.etq-nota-ajustes { max-width: 640px; margin-top: 4px; }
+.decant-ir-etiquetas { max-width: 640px; }
+@media (max-width: 1180px) {
+  .vista-etiquetas > .vista-cabecera .vista-sub { display: none; }
+  .vista-etiquetas > .vista-cabecera h1 { font-size: 30px; }
+  .pestanas-etiquetas { margin-bottom: 12px; }
+}
+@media (max-width: 680px) {
+  /* el menú de abajo ya está lleno: Etiquetas va arriba, junto a Tianguis */
+  .navegacion a[data-ruta="#/etiquetas"] { display: none; }
+  .vista-etiquetas > .vista-cabecera { display: none; }
+  .pestanas-etiquetas .pestana { flex: 1; text-align: center; }
+}

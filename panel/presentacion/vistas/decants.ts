@@ -4,7 +4,10 @@
  * Todo va en pestañas para no tener todo abierto a la vez:
  *   Venta rápida (tocar tamaño y cobrar; ver decants-rapida.ts) ·
  *   Ventas (resumen con gráficas, consultar y borrar; decants-resumen.ts) ·
- *   Mi colección · Frascos (abrir, corregir y cerrar) · Etiquetas · Ajustes
+ *   Mi colección · Frascos (abrir, corregir y cerrar) · Ajustes (tamaños y precios)
+ *
+ * Las etiquetas (imprimir por lote y la impresora) son un módulo aparte:
+ * #/etiquetas (vistas/etiquetas.ts). La etiqueta al cobrar sigue aquí.
  *
  * La pestaña "Con detalle" (venta paso a paso) se quitó: fiado con
  * anticipo, nota y precio a mano ya están en Venta rápida.
@@ -14,11 +17,10 @@ import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busq
 import { RECARGO_POR_OMISION, fmtMl, frascoAbierto, capacidadFrasco } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { crearBuscador } from "../buscador";
-import { ajustesImpresora, cargarLogosDeMarca, subirNombresDeEsteAparato } from "../etiqueta";
+import { cargarLogosDeMarca, subirNombresDeEsteAparato } from "../etiqueta";
 import { estado, recargar, recargarDecants, servicios } from "../estado";
 import { avisar, cargando, confirmar, conBotonOcupado, fmtPesos, h, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
-import { seccionEtiquetasLote } from "./etiquetas-lote";
 import { seccionColeccion } from "./coleccion";
 import { barraFrasco, formularioAbrirFrasco } from "../abrir-frasco";
 import { seccionVentaRapida } from "./decants-rapida";
@@ -26,13 +28,12 @@ import { seccionResumenDecants } from "./decants-resumen";
 
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
-type Pestana = "rapida" | "ventas" | "coleccion" | "frascos" | "etiquetas" | "ajustes";
+type Pestana = "rapida" | "ventas" | "coleccion" | "frascos" | "ajustes";
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: "rapida", nombre: "Venta rápida" },
   { clave: "ventas", nombre: "Ventas" },
   { clave: "coleccion", nombre: "Mi colección" },
   { clave: "frascos", nombre: "Frascos" },
-  { clave: "etiquetas", nombre: "Etiquetas" },
   { clave: "ajustes", nombre: "Ajustes" },
 ];
 // se recuerda mientras el panel esté abierto
@@ -89,7 +90,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   function mostrar() {
     pintarPestanas();
-    raiz.classList.toggle("decants-ancho", pestana === "rapida" || pestana === "ventas" || pestana === "etiquetas");
+    raiz.classList.toggle("decants-ancho", pestana === "rapida" || pestana === "ventas");
     switch (pestana) {
       case "rapida":
         zonaRapida ??= seccionVentaRapida({
@@ -109,18 +110,19 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
           seccionColeccion({
             alSesionVencida,
             alCambiarFrascos: frascosCambiaron,
-            irAEtiquetas: () => { pestana = "etiquetas"; mostrar(); window.scrollTo({ top: 0, behavior: "smooth" }); },
+            irAEtiquetas: () => { location.hash = "#/etiquetas"; },
           }),
         );
         break;
       case "frascos":
         vaciar(cuerpo, seccionFrascos());
         break;
-      case "etiquetas":
-        vaciar(cuerpo, seccionEtiquetasLote());
-        break;
       case "ajustes":
-        vaciar(cuerpo, seccionTamanos(), h("section", { clase: "panel panel-angosto" }, h("h2", null, "Impresora de etiquetas"), ajustesImpresora()));
+        vaciar(
+          cuerpo,
+          seccionTamanos(),
+          h("p", { clase: "campo-ayuda decant-ir-etiquetas" }, "La impresora de etiquetas ahora está en ", h("a", { href: "#/etiquetas/ajustes" }, "Etiquetas → Ajustes de impresora"), "."),
+        );
         break;
     }
   }
@@ -139,6 +141,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
         "header",
         { clase: "vista-cabecera" },
         h("div", null, h("h1", null, "Decants"), h("p", { clase: "vista-sub" }, "Vende por ml, descuenta del frasco e imprime la etiqueta.")),
+        h("div", { clase: "vista-acciones" }, h("a", { href: "#/etiquetas", clase: "boton boton-fantasma boton-chico decant-a-etiquetas" }, "🏷 Etiquetas")),
       ),
       pestanas,
       cuerpo,
