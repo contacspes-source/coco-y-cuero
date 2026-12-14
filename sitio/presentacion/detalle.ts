@@ -8,7 +8,9 @@ import {
   TIPO_LARGO,
   descripcionDe,
   familiaPrincipal,
+  mensajeWhatsAppDecant,
   mensajeWhatsAppTamano,
+  preciosDecant,
   notasPorFamilia,
   precioDesde,
   similares,
@@ -40,6 +42,36 @@ function lista(titulo: string, elementos: readonly { titulo: string; texto: stri
       numerada ? "ol" : "ul",
       { clase: numerada ? "det-pasos" : "det-lista" },
       elementos.map((e) => h("li", null, h("strong", null, e.titulo), h("span", null, e.texto))),
+    ),
+  );
+}
+
+/** "¿Lo quieres probar?": decants de 5 y 10 ml con su precio y su botón de WhatsApp. */
+function bloqueDecants(p: PerfumePublico): HTMLElement | null {
+  const decants = preciosDecant(p);
+  if (!decants.length) return null;
+  return h(
+    "section",
+    { clase: "det-decants", "aria-label": "Decants" },
+    h("div", { clase: "det-decants-texto" }, h("h3", null, "También en decant"), h("p", null, "El perfume original en atomizador, para probarlo o traerlo en la bolsa.")),
+    h(
+      "div",
+      { clase: "det-decants-opciones" },
+      decants.map((d) =>
+        h(
+          "a",
+          {
+            clase: "det-decant",
+            href: linkWhatsApp(mensajeWhatsAppDecant(p, d.ml)),
+            target: "_blank",
+            rel: "noopener",
+            "aria-label": `Pedir decant de ${d.ml} ml por WhatsApp, ${pesos.format(d.precio)}`,
+          },
+          h("strong", null, `${d.ml} ml`),
+          h("span", null, pesos.format(d.precio)),
+          h("small", null, iconoWhatsApp(), "Pedir"),
+        ),
+      ),
     ),
   );
 }
@@ -177,6 +209,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
       p.presentaciones.length > 1 ? tamanos : p.presentaciones[0] ? h("p", { clase: "det-un-tamano" }, `Presentación de ${p.presentaciones[0].ml} ml`) : null,
       h("div", { clase: "det-acciones" }, apartar, whatsapp),
       aviso,
+      bloqueDecants(p),
 
       h("section", { clase: "det-seccion" }, h("h3", null, "Descripción"), h("p", { clase: "det-descripcion" }, descripcionDe(p))),
 
