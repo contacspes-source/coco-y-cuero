@@ -1,0 +1,57 @@
+import { describe, expect, test } from "vitest";
+import type { PerfumePublico } from "../compartido/tipos";
+import { SIN_FILTROS, conteos, mensajeWhatsAppDecant, preciosDecant } from "../sitio/negocio/catalogo";
+
+function perfume(presentaciones: { ml: number; precio: number; piezas?: number | null }[], extra: Partial<PerfumePublico> = {}): PerfumePublico {
+  return {
+    id: 1,
+    marca: "Lattafa",
+    nombre: "Khamrah",
+    tipo: "EDP",
+    genero: "unisex",
+    categoria: "arabes",
+    imagenUrl: null,
+    descripcion: null,
+    presentaciones: presentaciones.map((x, i) => ({ id: i + 1, piezas: null, ...x })),
+    notas: [],
+    ...extra,
+  };
+}
+
+describe("precios de decants en el sitio", () => {
+  test("misma cuenta que el panel: frasco 100 ml a $900 → 5 ml $60 y 10 ml $110", () => {
+    expect(preciosDecant(perfume([{ ml: 100, precio: 900 }]))).toEqual([
+      { ml: 5, precio: 60 },
+      { ml: 10, precio: 110 },
+    ]);
+  });
+
+  test("se calcula con el frasco más grande", () => {
+    // 50 ml a $800 (16/ml) y 100 ml a $1,200 (12/ml): usa el de 100
+    expect(preciosDecant(perfume([{ ml: 50, precio: 800 }, { ml: 100, precio: 1200 }]))).toEqual([
+      { ml: 5, precio: 80 },
+      { ml: 10, precio: 140 },
+    ]);
+  });
+
+  test("body mist, estuches y frascos chicos no dan decant", () => {
+    expect(preciosDecant(perfume([{ ml: 250, precio: 500 }], { tipo: "Body mist" }))).toEqual([]);
+    expect(preciosDecant(perfume([{ ml: 100, precio: 1500 }], { nombre: "Estuche Khamrah" }))).toEqual([]);
+    expect(preciosDecant(perfume([{ ml: 10, precio: 300 }]))).toEqual([{ ml: 5, precio: 190 }]);
+    expect(preciosDecant(perfume([]))).toEqual([]);
+  });
+
+  test("mensaje de WhatsApp dice el tamaño", () => {
+    expect(mensajeWhatsAppDecant(perfume([{ ml: 100, precio: 900 }]), 5)).toContain("decant de 5 ml de Khamrah");
+  });
+});
+
+describe("filtro de existencia", () => {
+  test("cuenta todo el catálogo y lo que hay en mano", () => {
+    const lista = [perfume([{ ml: 100, precio: 900, piezas: 2 }]), { ...perfume([{ ml: 100, precio: 900 }]), id: 2 }];
+    const c = conteos(lista, SIN_FILTROS);
+    expect(c.todoElCatalogo).toBe(2);
+    expect(c.disponibles).toBe(1);
+    expect(conteos(lista, { ...SIN_FILTROS, disponible: true }).todoElCatalogo).toBe(2);
+  });
+});

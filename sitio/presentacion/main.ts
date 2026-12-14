@@ -28,6 +28,7 @@ import {
   leerFiltros,
   mensajeWhatsApp,
   precioDesde,
+  preciosDecant,
   textoNotas,
   conPerfume,
   leerPerfumeAbierto,
@@ -63,6 +64,7 @@ const conteo = $("conteo");
 const resumen = $("resumen");
 const generos = $("generos");
 const categorias = $("categorias");
+const fichasExistencia = $("existencia");
 const presentaciones = $("presentaciones");
 const precios = $("precios");
 const tipos = $("tipos");
@@ -169,6 +171,7 @@ function tarjeta(p: PerfumePublico): HTMLElement {
   const categoria = CATEGORIAS.find((c) => c.clave === p.categoria)?.singular ?? "Perfume";
   const detalle = [p.presentaciones.map((x) => `${x.ml} ml`).join(" · "), nombreGenero(p.genero)].filter(Boolean).join(" · ");
   const existencia = letreroExistencia(p);
+  const decant = preciosDecant(p)[0];
 
   const ficha = h(
     "article",
@@ -208,6 +211,7 @@ function tarjeta(p: PerfumePublico): HTMLElement {
       // en el celular la etiqueta de la foto se oculta (tapaba el frasco) y la categoría pasa aquí
       h("p", { clase: "ficha-detalle" }, detalle, h("span", { clase: "solo-movil" }, ` · ${categoria}`)),
       existencia ? h("p", { clase: "ficha-existencia" }, existencia) : null,
+      decant ? h("p", { clase: "ficha-decant" }, `Decant ${decant.ml} ml · ${pesos.format(decant.precio)}`) : null,
       notas ? h("p", { clase: "familia" }, iconoFamilia(familia), h("span", null, notas)) : null,
       h(
         "div",
@@ -258,7 +262,7 @@ function cambiar(parcial: Partial<Filtros>) {
 // ------------------------------------------------------------ panel de filtros
 // Una barra cerrada; cada botón abre solo su sección. Las de una sola
 // opción se cierran al elegir; Aroma se queda abierta porque se combinan.
-type Seccion = "generos" | "categorias" | "aromas" | "presentaciones" | "precios" | "tipos" | "marcas";
+type Seccion = "existencia" | "generos" | "categorias" | "aromas" | "presentaciones" | "precios" | "tipos" | "marcas";
 let seccionAbierta: Seccion | null = null;
 
 function abrirSeccion(sec: Seccion | null) {
@@ -563,6 +567,19 @@ marcasCinta.addEventListener("pointerdown", (e) => {
 function pintarControles() {
   const c = conteos(perfumes, filtros);
 
+  // existencia: todo el catálogo o solo lo que hay en mano
+  vaciar(
+    fichasExistencia,
+    fichaFiltro({ nombre: "Todo el catálogo", n: c.todoElCatalogo, activa: !filtros.disponible, alClic: () => elegirYCerrar({ disponible: false }) }),
+    fichaFiltro({
+      nombre: "Disponible ya",
+      n: c.disponibles,
+      activa: filtros.disponible,
+      desactivada: c.disponibles === 0 && !filtros.disponible,
+      alClic: () => elegirYCerrar({ disponible: !filtros.disponible }),
+    }),
+  );
+
   // tipo (para quién): "Todos" lisa, los demás con un frasco de referencia
   vaciar(
     generos,
@@ -659,6 +676,7 @@ function pintarControles() {
 
   // la barra muestra lo elegido en cada botón
   const valores: Record<Seccion, string> = {
+    existencia: filtros.disponible ? "Ya" : "",
     generos: filtros.genero ? nombreGenero(filtros.genero) : "",
     categorias: CATEGORIAS.find((x) => x.clave === filtros.categoria)?.singular ?? "",
     aromas: filtros.aromas.length ? `${FAMILIAS.find((f) => f.clave === filtros.aromas[0])?.corto ?? ""}${filtros.aromas.length > 1 ? ` +${filtros.aromas.length - 1}` : ""}` : "",
@@ -679,8 +697,10 @@ function pintarControles() {
   if (buscador.value !== filtros.texto && document.activeElement !== buscador) buscador.value = filtros.texto;
   orden.value = filtros.orden;
   limpiar.hidden = !hayFiltros(filtros);
-  // "Disponible ya": solo aparece cuando hay algo en existencia
-  soloDisponibles.hidden = c.disponibles === 0 && !filtros.disponible;
+  // "Disponible ya": atajo junto a los resultados (también está en Filtros → Existencia)
+  // (si ya está puesto, lo dice el chip "Disponible ya ×")
+  soloDisponibles.hidden = filtros.disponible;
+  soloDisponibles.disabled = c.disponibles === 0 && !filtros.disponible;
   soloDisponibles.textContent = `Disponible ya (${c.disponibles})`;
   soloDisponibles.setAttribute("aria-pressed", String(filtros.disponible));
   soloDisponibles.classList.toggle("activo", filtros.disponible);

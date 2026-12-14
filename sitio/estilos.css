@@ -778,6 +778,7 @@ a:focus-visible, button:focus-visible, input:focus-visible{
 .panel-boton.abierto svg{transform:rotate(180deg)}
 .panel-boton.lleno{background:var(--crema);border-color:var(--crema);color:var(--ebano)}
 .panel-boton:focus-visible{outline:2px solid var(--caramelo);outline-offset:2px}
+.panel-boton-existencia>span:first-child::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#7fb487;vertical-align:1px}
 .panel-valor{font-family:var(--display);font-size:16.5px;font-weight:500}
 .panel-valor:empty{display:none}
 .panel-botones{display:contents}
@@ -1266,6 +1267,33 @@ html.encabezado-oculto .barra-fija{top:0}
 .ver-mas[hidden]{display:none}
 .ver-mas small{font-size:13px;color:var(--tinta-suave)}
 
+/* ---------------------------------------------------------- decants (5 y 10 ml) */
+.ficha-decant{margin:4px 0 0;font-size:12px;letter-spacing:.03em;color:var(--cuero)}
+.det-decants{
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px 18px;margin-top:18px;padding:16px 18px;
+  border:1px dashed var(--caramelo);border-radius:var(--radio-chico);background:var(--crema);
+}
+.det-decants-texto h3{
+  margin:0 0 4px;font-family:var(--display);font-size:13px;font-weight:500;
+  letter-spacing:.24em;text-transform:uppercase;color:var(--cuero);
+}
+.det-decants-texto p{margin:0;font-size:13px;line-height:1.5;color:var(--tinta-suave)}
+.det-decants-opciones{display:flex;gap:8px}
+.det-decant{
+  display:flex;flex-direction:column;align-items:center;gap:1px;min-width:86px;padding:9px 12px;
+  border:1px solid var(--linea);border-radius:12px;background:var(--papel);color:var(--tinta);text-decoration:none;
+  transition:border-color .25s ease,transform .35s cubic-bezier(.34,1.56,.64,1);
+}
+.det-decant:hover{border-color:var(--cuero);transform:translateY(-2px)}
+.det-decant strong{font-weight:500;font-size:14px}
+.det-decant span{font-family:var(--display);font-size:20px;line-height:1.1}
+.det-decant small{display:inline-flex;align-items:center;gap:4px;margin-top:2px;font-size:11px;color:#3f6b45}
+.det-decant small svg{width:12px;height:12px;fill:currentColor}
+@media (max-width:620px){
+  .det-decants{grid-template-columns:1fr}
+  .det-decants-opciones{display:grid;grid-template-columns:1fr 1fr}
+}
+
 /* ---------------------------------------------------------- existencia (lo que hay en mano) */
 .ficha-existencia{
   display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;
@@ -1279,6 +1307,7 @@ html.encabezado-oculto .barra-fija{top:0}
 .solo-disponibles:hover{border-color:#4f8a57}
 .solo-disponibles.activo{background:#3f6b45;border-color:#3f6b45;color:#fff}
 .solo-disponibles[hidden]{display:none}
+.solo-disponibles:disabled{opacity:.5;cursor:default}
 .det-tamano-existencia{font-size:11px;font-weight:500;color:#3f6b45}
 .det-aviso-disponible{color:#3f6b45;font-weight:500}
 .det-aviso-disponible::before{content:"● ";color:#4f8a57}
@@ -1435,7 +1464,7 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
    =========================================================== */
 .panel-desplegar{display:none}
 .panel-barra{gap:8px;padding:16px 20px}
-.panel-boton{padding:9px 14px 9px 16px}
+.panel-boton{padding:9px 12px 9px 14px}
 @media (min-width:621px){
   .ff-foto img{aspect-ratio:1.1}
 }
@@ -1447,7 +1476,6 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .panel-boton{justify-content:space-between;padding:11px 14px 11px 16px;font-size:14px;min-width:0}
   .panel-boton > span:first-child{overflow:hidden;text-overflow:ellipsis}
   .panel-boton .panel-valor{margin-right:auto;overflow:hidden;text-overflow:ellipsis}
-  .panel-boton[data-sec="marcas"]{grid-column:span 2}
 }
 
 @media (max-width:620px){
@@ -1484,6 +1512,7 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .desplegado .panel-boton:nth-child(5){animation-delay:.12s}
   .desplegado .panel-boton:nth-child(6){animation-delay:.15s}
   .desplegado .panel-boton:nth-child(7){animation-delay:.18s}
+  .desplegado .panel-boton:nth-child(8){animation-delay:.21s}
   @keyframes renglon-entra{from{opacity:0;transform:translateY(-8px)}}
   .panel-boton svg{margin-left:auto;width:14px;height:14px}
   .panel-boton .panel-valor{font-size:16px;color:var(--caramelo)}

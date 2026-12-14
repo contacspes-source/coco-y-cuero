@@ -164,6 +164,44 @@ export function textoDisponibilidad(piezas: number | null | undefined): string {
   }
 }
 
+// ------------------------------------------------------------------
+// Decants: el perfume original en atomizador de 5 o 10 ml
+// ------------------------------------------------------------------
+
+/**
+ * Tamaños de decant y su % extra (regla de Jorge): precio del frasco ÷
+ * sus ml × ml del decant, +25 % en 5 ml y +20 % en 10 ml, redondeado a
+ * decenas. Es la misma cuenta que el panel (panel/negocio/decants.ts).
+ */
+export const DECANTS = [
+  { ml: 5, recargo: 25 },
+  { ml: 10, recargo: 20 },
+] as const;
+
+export interface PrecioDecant {
+  ml: number;
+  precio: number;
+}
+
+/**
+ * Precios de decant de un perfume, sacados del frasco más grande (el que
+ * sale más barato por ml). Body mist y estuches no se venden en decant.
+ */
+export function preciosDecant(p: PerfumePublico): PrecioDecant[] {
+  if (esBodyMist(p) || esEstuche(p)) return [];
+  const frascos = p.presentaciones.filter((x) => x.ml > 0 && x.precio > 0);
+  if (!frascos.length) return [];
+  const base = frascos.reduce((a, b) => (b.ml > a.ml || (b.ml === a.ml && b.precio < a.precio) ? b : a));
+  return DECANTS.filter((d) => base.ml > d.ml).map((d) => ({
+    ml: d.ml,
+    precio: Math.round(((base.precio / base.ml) * d.ml * (1 + d.recargo / 100)) / 10 + 1e-9) * 10,
+  }));
+}
+
+export function mensajeWhatsAppDecant(p: PerfumePublico, ml: number): string {
+  return `Hola, me interesa un decant de ${ml} ml de ${p.nombre} de ${p.marca}. ¿Lo tienen?`;
+}
+
 export function esEstuche(p: PerfumePublico): boolean {
   return /\bestuche\b/i.test(sinAcentos(p.nombre));
 }
@@ -293,6 +331,8 @@ export function conteos(perfumes: PerfumePublico[], f: Filtros) {
       marcasDe(perfumes).map((m) => [m.clave, contar("marca", (p) => claveDeMarca(p.marca) === m.clave)]),
     ) as Record<string, number>,
     disponibles: contar("disponible", hayExistencia),
+    /** con los demás filtros, haya o no existencia (para "Todo el catálogo") */
+    todoElCatalogo: contar("disponible", () => true),
   };
 }
 
