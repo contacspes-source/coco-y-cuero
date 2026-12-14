@@ -533,7 +533,7 @@ export async function imprimirVarias(textos: TextoEtiqueta[]): Promise<void> {
   try {
     if (t.tienda) return await imprimirLote(textos, t);
     if (!servicios.etiquetas.disponible()) {
-      avisar('Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Decants → Ajustes.', "error");
+      avisar('Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Etiquetas → Ajustes de impresora.', "error");
       return;
     }
     if (!servicios.etiquetas.conectada()) await servicios.etiquetas.conectar();

@@ -1,5 +1,5 @@
 /**
- * Decants → Etiquetas: buscar las que necesitas e imprimirlas juntas.
+ * Etiquetas → Imprimir (módulo #/etiquetas): buscar las que necesitas e imprimirlas juntas.
  *
  * Una sola pantalla, sin bajar:
  *   - Arriba buscas (marca o nombre). Sin escribir nada salen tus frascos
@@ -475,8 +475,8 @@ export function seccionEtiquetasLote(): HTMLElement {
     ayudaImprimir.textContent = t.tienda
       ? "Se abre la ventana de imprimir: elige la impresora de etiquetas y papel 2×1."
       : servicios.etiquetas.disponible()
-        ? `Se mandan por Bluetooth (${t.nombre}). Para la de la tienda elige "51 × 25 mm" en Ajustes.`
-        : 'Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Ajustes.';
+        ? `Se mandan por Bluetooth (${t.nombre}). Para la de la tienda elige "51 × 25 mm" en Ajustes de impresora.`
+        : 'Para imprimir aquí elige "51 × 25 mm · impresora de la tienda" en Ajustes de impresora.';
     vaciar(
       listaUl,
       ...(lote.length
@@ -569,7 +569,7 @@ export function seccionEtiquetasLote(): HTMLElement {
           return;
         }
         if (!servicios.etiquetas.disponible()) {
-          avisar('Elige "51 × 25 mm · impresora de la tienda" en Ajustes.', "error");
+          avisar('Elige "51 × 25 mm · impresora de la tienda" en Ajustes de impresora.', "error");
           return;
         }
         if (!servicios.etiquetas.conectada()) await servicios.etiquetas.conectar();

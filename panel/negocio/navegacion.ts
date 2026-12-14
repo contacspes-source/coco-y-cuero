@@ -56,7 +56,7 @@ export function rutaAnterior(h: Historial): string | null {
 
 /** La sección a la que pertenece una ruta (la que se marca en el menú). */
 export function seccionDe(ruta: string): string {
-  const s = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
+  const s = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|etiquetas|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
   // Precios ya no tiene botón propio: es parte de Precios e inventario
   return s === "#/precios" ? "#/inventario" : s;
 }
@@ -77,6 +77,8 @@ export function tituloDeRuta(ruta: string): string {
   if (r.startsWith("#/inventario/ajustes") || r.startsWith("#/inventario/alta") || r === "#/compras/mercancia") return "Recepción de productos";
   if (r.startsWith("#/inventario")) return "Inventario";
   if (r === "#/decants") return "Decants";
+  if (r === "#/etiquetas/ajustes") return "Ajustes de impresora";
+  if (r === "#/etiquetas") return "Etiquetas";
   if (r === "#/vitrina/qr") return "Código QR";
   if (r === "#/vitrina/precios") return "Precios de decants";
   if (r === "#/vitrina/conteo") return "Conteo de inventario";
