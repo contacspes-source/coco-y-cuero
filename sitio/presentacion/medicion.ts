@@ -80,7 +80,7 @@ export function medirClicsWhatsApp() {
     "click",
     (e) => {
       const a = (e.target as Element | null)?.closest?.('a[href*="wa.me/"]');
-      if (!a) return;
+      if (!a || esEnlaceSpes(a)) return;
       const origen = origenDeEnlace(a);
       enviar({ event: "clic_whatsapp", origen }, { evento: "Contact", datos: { content_name: origen } });
     },
@@ -116,6 +116,26 @@ export function medirClicsFacebook() {
       const a = (e.target as Element | null)?.closest?.('a[href*="facebook.com/"]');
       if (!a) return;
       enviar({ event: "clic_facebook", origen: origenDeEnlace(a) });
+    },
+    true,
+  );
+}
+
+/** El aviso de Spes Systems (pie) no es un cliente de la tienda. */
+export const esEnlaceSpes = (a: Element) => a.id === "spes-pie" || a.closest(".pie-spes") !== null;
+
+/**
+ * Clics al aviso "¿Te interesa una página como esta?" de Spes Systems.
+ * Solo a GTM como "clic_spes": no cuenta como "Contact" de la tienda en el
+ * píxel de Meta (ni como clic_whatsapp), para no ensuciar las métricas de venta.
+ */
+export function medirClicsSpes() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.("#spes-pie");
+      if (!a) return;
+      enviar({ event: "clic_spes", origen: "pie" });
     },
     true,
   );
