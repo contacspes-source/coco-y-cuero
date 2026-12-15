@@ -49,14 +49,14 @@ import {
   type Orden,
 } from "../negocio/catalogo";
 import { cargarCatalogo, conviene } from "../negocio/servicio";
-import { CONFIG, linkWhatsApp } from "./config";
+import { CONFIG, linkSpes, linkWhatsApp } from "./config";
 import { iconoFacebook, iconoFamilia, iconoInstagram, iconoWhatsApp } from "./iconos";
 import { LOGOS_MARCAS } from "./logos-marcas";
 import { abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./cuenta";
 import { vistaDetalle } from "./detalle";
 import { iniciarPortada } from "./portada";
 import { abrirHoja, cerrarHoja, hojaAbierta } from "./hoja";
-import { medirClicsFacebook, medirClicsInstagram, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
+import { medirClicsFacebook, medirClicsInstagram, medirClicsSpes, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -927,6 +927,11 @@ const fbFlotante = $<HTMLAnchorElement>("fb-flotante");
 fbFlotante.append(iconoFacebook());
 fbFlotante.href = CONFIG.facebook;
 medirClicsFacebook();
+// Spes Systems (pie): "¿Te interesa una página como esta?" → WhatsApp de Spes
+$<HTMLAnchorElement>("spes-pie").href = linkSpes();
+// y su botón flotante, encima del de Facebook
+$<HTMLAnchorElement>("spes-flotante").href = linkSpes();
+medirClicsSpes();
 
 for (const id of ["wa-portada", "wa-originales", "wa-pie", "wa-vacio"]) {
   const a = document.getElementById(id) as HTMLAnchorElement | null;
