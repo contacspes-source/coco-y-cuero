@@ -122,10 +122,11 @@ export function medirClicsFacebook() {
 }
 
 /** El aviso de Spes Systems (pie) no es un cliente de la tienda. */
-export const esEnlaceSpes = (a: Element) => a.id === "spes-pie" || a.closest(".pie-spes") !== null;
+export const esEnlaceSpes = (a: Element) => a.id === "spes-pie" || a.id === "spes-flotante" || a.closest(".pie-spes") !== null;
 
 /**
- * Clics al aviso "¿Te interesa una página como esta?" de Spes Systems.
+ * Clics al aviso "¿Te interesa una página como esta?" de Spes Systems
+ * (botón flotante y pie).
  * Solo a GTM como "clic_spes": no cuenta como "Contact" de la tienda en el
  * píxel de Meta (ni como clic_whatsapp), para no ensuciar las métricas de venta.
  */
@@ -133,9 +134,9 @@ export function medirClicsSpes() {
   document.addEventListener(
     "click",
     (e) => {
-      const a = (e.target as Element | null)?.closest?.("#spes-pie");
+      const a = (e.target as Element | null)?.closest?.("#spes-pie, #spes-flotante");
       if (!a) return;
-      enviar({ event: "clic_spes", origen: "pie" });
+      enviar({ event: "clic_spes", origen: a.id === "spes-flotante" ? "flotante" : "pie" });
     },
     true,
   );

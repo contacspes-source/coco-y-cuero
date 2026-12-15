@@ -1280,6 +1280,31 @@ html.encabezado-oculto .barra-fija{top:0}
   .fb-flotante svg{width:23px;height:23px}
 }
 
+/* Spes Systems flotante: redondo y negro, encima del de Facebook.
+   En computadora, al pasar el mouse sale "¿Te interesa una página como esta?" */
+.spes-flotante{
+  position:fixed;right:18px;bottom:calc(16px + 56px + 12px + 52px + 10px + 52px + 10px + env(safe-area-inset-bottom));z-index:28;
+  display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#1c1c1c;text-decoration:none;
+  box-shadow:0 10px 30px rgba(46,31,22,.28);transition:transform .18s ease,filter .18s ease;
+  animation:wa-entra .6s var(--salto) 1.35s backwards;
+}
+.spes-flotante img{width:100%;height:100%;border-radius:50%;display:block}
+.spes-flotante:hover{transform:translateY(-2px);filter:brightness(1.15)}
+.spes-flotante:active{transform:scale(.94)}
+.spes-flotante:focus-visible{outline:2px solid var(--caramelo);outline-offset:3px}
+.spes-flotante-texto{
+  position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);
+  white-space:nowrap;padding:8px 12px;border-radius:999px;background:#1c1c1c;color:#fff;
+  font-family:var(--util);font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;
+  box-shadow:0 8px 22px rgba(46,31,22,.22);
+}
+.spes-flotante:hover .spes-flotante-texto,.spes-flotante:focus-visible .spes-flotante-texto{opacity:1;transform:translateY(-50%)}
+.con-hoja .spes-flotante{display:none}
+@media (max-width:620px){
+  .spes-flotante{right:19px;width:44px;height:44px;bottom:calc(16px + 54px + 8px + 44px + 8px + 44px + 8px + env(safe-area-inset-bottom))}
+  .spes-flotante-texto{display:none}
+}
+
 /* --------------------------------------------- "ver más" del catálogo */
 .ver-mas{display:flex;flex-direction:column;align-items:center;gap:10px;margin:34px 0 10px}
 .ver-mas[hidden]{display:none}

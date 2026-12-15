@@ -929,6 +929,8 @@ fbFlotante.href = CONFIG.facebook;
 medirClicsFacebook();
 // Spes Systems (pie): "¿Te interesa una página como esta?" → WhatsApp de Spes
 $<HTMLAnchorElement>("spes-pie").href = linkSpes();
+// y su botón flotante, encima del de Facebook
+$<HTMLAnchorElement>("spes-flotante").href = linkSpes();
 medirClicsSpes();
 
 for (const id of ["wa-portada", "wa-originales", "wa-pie", "wa-vacio"]) {
