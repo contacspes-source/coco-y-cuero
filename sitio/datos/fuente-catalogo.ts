@@ -24,6 +24,9 @@ export interface FilaCatalogo {
   notas: { nota: string; familia: string | null }[] | null;
   /** ml de decant listos (migración 033); ausente en bases viejas */
   decants?: (number | string)[] | null;
+  /** migración 034: oculto que solo se vende en decant */
+  solo_decant?: boolean | null;
+  precios_decant?: { ml: number | string; precio: number | string }[] | null;
 }
 
 export type Origen = "en-vivo" | "respaldo";
@@ -48,6 +51,8 @@ const ESPERA_MAXIMA_MS = 8000;
 /** Convierte un renglón de la base al tipo del dominio (y descarta basura). */
 export function aPerfume(f: FilaCatalogo): PerfumePublico | null {
   if (!f || typeof f.id !== "number" || !f.nombre) return null;
+  // solo decant sin precio de decant no se puede vender en la página
+  if (f.solo_decant === true && !(Array.isArray(f.precios_decant) && f.precios_decant.length)) return null;
   return {
     id: f.id,
     marca: f.marca ?? "",
@@ -68,6 +73,13 @@ export function aPerfume(f: FilaCatalogo): PerfumePublico | null {
     notas: f.notas ?? [],
     decants: Array.isArray(f.decants)
       ? [...new Set(f.decants.map(Number).filter((ml) => Number.isInteger(ml) && ml > 0))].sort((a, b) => a - b)
+      : null,
+    soloDecant: f.solo_decant === true,
+    decantPrecios: Array.isArray(f.precios_decant)
+      ? f.precios_decant
+          .map((x) => ({ ml: Number(x.ml), precio: Number(x.precio) }))
+          .filter((x) => x.ml > 0 && x.precio > 0)
+          .sort((a, b) => a.ml - b.ml)
       : null,
   };
 }
@@ -98,7 +110,8 @@ export class FuenteCatalogo {
         if (perfumes.length === 0 && origen === "en-vivo") throw new Error("catálogo vacío");
         // el respaldo es una foto del día en que se publicó el sitio: sus
         // piezas pueden ser viejas, así que ahí todo se muestra "sobre pedido"
-        if (origen === "respaldo") return { perfumes: perfumes.map(sinExistencia), origen };
+        // (y los "solo decant" se quitan: dependen de un frasco abierto ese día)
+        if (origen === "respaldo") return { perfumes: perfumes.filter((p) => !p.soloDecant).map(sinExistencia), origen };
         return { perfumes, origen };
       } catch (e) {
         const motivo = e instanceof Error ? (e.name === "AbortError" ? "tardó demasiado" : e.message) : String(e);

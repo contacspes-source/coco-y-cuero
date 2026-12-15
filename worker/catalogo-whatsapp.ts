@@ -26,6 +26,8 @@ export interface FilaPublica {
   descripcion?: string | null;
   presentaciones: { id?: number; ml: number | string; precio: number | string; piezas?: number | null }[] | null;
   notas?: { nota: string; familia: string | null }[] | null;
+  /** migración 034: perfume de colección que solo se vende en decant (no va al catálogo de Meta) */
+  solo_decant?: boolean | null;
 }
 
 export const COLUMNAS = [
@@ -110,7 +112,7 @@ export function armarCsvWhatsApp(filas: FilaPublica[], origen: string): { csv: s
   const vistos = new Set<string>();
   for (const f of [...filas].sort((a, b) => a.id - b.id)) {
     const foto = fotoAbsoluta(origen, f.imagen_url);
-    if (!foto || !f.nombre) continue;
+    if (!foto || !f.nombre || f.solo_decant) continue;
     const enlace = `${origen}${rutaDePerfume(nombres.get(f.id)!)}`;
     for (const p of f.presentaciones ?? []) {
       const ml = Number(p.ml);

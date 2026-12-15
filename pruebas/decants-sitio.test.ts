@@ -10,6 +10,9 @@ import {
   filtrosActivos,
   hayDecantListo,
   leerFiltros,
+  precioDesde,
+  similares,
+  vitrina,
   mensajeWhatsAppDecant,
   preciosDecant,
   quitarFiltro,
@@ -111,5 +114,54 @@ describe("filtro de decants listos (frasco abierto)", () => {
     expect(p.decants).toEqual([5, 10]);
     expect(sinExistencia(p).decants).toBeNull();
     expect(aPerfume({ ...fila, decants: undefined })!.decants).toBeNull();
+  });
+});
+
+describe("perfumes de colección: solo decant", () => {
+  const coleccion: PerfumePublico = {
+    ...perfume([]),
+    id: 50,
+    nombre: "Light Blue",
+    marca: "Dolce & Gabbana",
+    decants: [5, 10],
+    soloDecant: true,
+    decantPrecios: [
+      { ml: 5, precio: 90 },
+      { ml: 10, precio: 170 },
+    ],
+  };
+  const normal = { ...perfume([{ ml: 100, precio: 900 }]), id: 51, decants: [5, 10] };
+
+  test("usa los precios de la base y su precio desde es el del decant", () => {
+    expect(preciosDecant(coleccion)).toEqual(coleccion.decantPrecios);
+    expect(precioDesde(coleccion)).toBe(90);
+    expect(hayDecantListo(coleccion)).toBe(true);
+  });
+
+  test("solo sale con «Decant listo», no en todo el catálogo", () => {
+    expect(filtrar([coleccion, normal], SIN_FILTROS).map((p) => p.id)).toEqual([51]);
+    expect(filtrar([coleccion, normal], { ...SIN_FILTROS, decants: true }).map((p) => p.id)).toEqual([50, 51]);
+    const c = conteos([coleccion, normal], SIN_FILTROS);
+    expect(c.todoElCatalogo).toBe(1);
+    expect(c.decantsListos).toBe(2);
+  });
+
+  test("no sale en la vitrina ni en «también te puede gustar»", () => {
+    const conFoto = { ...coleccion, imagenUrl: "x.webp" };
+    expect(vitrina([conFoto], 4, 1)).toEqual([]);
+    expect(similares({ ...normal, id: 99 }, [conFoto, normal]).map((p) => p.id)).not.toContain(50);
+  });
+
+  test("lee solo_decant de la base; sin precio de decant no se muestra; el respaldo los quita", async () => {
+    const fila = {
+      id: 50, marca: "Dolce & Gabbana", nombre: "Light Blue", tipo: "EDP", genero: "dama", categoria: "disenador",
+      imagen_url: null, presentaciones: [], notas: [], decants: [5, 10], solo_decant: true,
+      precios_decant: [{ ml: 10, precio: "170.00" }, { ml: 5, precio: 90 }],
+    } as FilaCatalogo;
+    const p = aPerfume(fila)!;
+    expect(p.soloDecant).toBe(true);
+    expect(p.decantPrecios).toEqual([{ ml: 5, precio: 90 }, { ml: 10, precio: 170 }]);
+    expect(aPerfume({ ...fila, precios_decant: [] })).toBeNull();
+    expect(aPerfume({ ...fila, solo_decant: undefined, precios_decant: undefined })!.soloDecant).toBe(false);
   });
 });

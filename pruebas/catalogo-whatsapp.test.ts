@@ -153,3 +153,10 @@ describe("píxel de Meta: mismos ids que el catálogo", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("perfumes de colección (solo decant)", () => {
+  test("no van al catálogo de WhatsApp, aunque trajeran presentaciones", () => {
+    const coleccion: FilaPublica = { ...asad, id: 342, nombre: "Light Blue", solo_decant: true };
+    expect(armarCsvWhatsApp([asad, coleccion], ORIGEN).productos).toBe(2);
+  });
+});

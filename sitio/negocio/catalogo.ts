@@ -191,6 +191,8 @@ export interface PrecioDecant {
  * sale más barato por ml). Body mist y estuches no se venden en decant.
  */
 export function preciosDecant(p: PerfumePublico): PrecioDecant[] {
+  // oculto (colección): la base manda el precio, no hay botella de donde sacarlo
+  if (p.soloDecant) return (p.decantPrecios ?? []).filter((d) => d.ml > 0 && d.precio > 0);
   if (esBodyMist(p) || esEstuche(p)) return [];
   const frascos = p.presentaciones.filter((x) => x.ml > 0 && x.precio > 0);
   if (!frascos.length) return [];
@@ -249,7 +251,8 @@ export function claveDeTipo(tipo: string): string {
 export function enRango(p: PerfumePublico, clave: string): boolean {
   const r = RANGOS_PRECIO.find((x) => x.clave === clave);
   if (!r) return true;
-  return p.presentaciones.some((x) => x.precio >= r.min && x.precio < r.max);
+  const precios = p.soloDecant ? preciosDecant(p) : p.presentaciones;
+  return precios.some((x) => x.precio >= r.min && x.precio < r.max);
 }
 
 /** Marcas del catálogo, de la A a la Z, con su clave para la URL. */
@@ -260,6 +263,10 @@ export function marcasDe(perfumes: PerfumePublico[]): { clave: string; nombre: s
 }
 
 export function precioDesde(p: PerfumePublico): number | null {
+  if (p.soloDecant) {
+    const d = preciosDecant(p);
+    return d.length ? Math.min(...d.map((x) => x.precio)) : null;
+  }
   return p.presentaciones.length ? Math.min(...p.presentaciones.map((x) => x.precio)) : null;
 }
 
@@ -301,6 +308,8 @@ function pasa(p: PerfumePublico, f: Filtros, ignorar: Grupo | null = null): bool
   if (ignorar !== "marca" && f.marca && claveDeMarca(p.marca) !== f.marca) return false;
   if (ignorar !== "disponible" && f.disponible && !hayExistencia(p)) return false;
   if (ignorar !== "disponible" && f.decants && !hayDecantListo(p)) return false;
+  // los de colección (solo decant) salen únicamente en "Decant listo"
+  if (ignorar !== "disponible" && p.soloDecant && !f.decants) return false;
   return coincideTexto(p, f.texto);
 }
 
@@ -357,7 +366,7 @@ export function conteos(perfumes: PerfumePublico[], f: Filtros) {
     /** con frasco abierto para decants */
     decantsListos: contar("disponible", hayDecantListo),
     /** con los demás filtros, haya o no existencia (para "Todo el catálogo") */
-    todoElCatalogo: contar("disponible", () => true),
+    todoElCatalogo: contar("disponible", (p) => !p.soloDecant),
   };
 }
 
@@ -476,7 +485,7 @@ export function similares(p: PerfumePublico, todos: PerfumePublico[], cuantos = 
   const propias = familiasDe(p);
   const precio = precioDesde(p) ?? 0;
   return todos
-    .filter((o) => o.id !== p.id && (o.genero === p.genero || o.genero === "unisex" || p.genero === "unisex"))
+    .filter((o) => o.id !== p.id && !o.soloDecant && (o.genero === p.genero || o.genero === "unisex" || p.genero === "unisex"))
     .map((o) => {
       const comunes = familiasDe(o).filter((f) => propias.includes(f)).length;
       const puntos =
@@ -546,7 +555,8 @@ export function semillaDelDia(fecha: Date): number {
   return fecha.getFullYear() * 1000 + Math.floor((fecha.getTime() - inicio.getTime()) / 86_400_000);
 }
 
-const conFoto = (p: PerfumePublico) => Boolean(p.imagenUrl);
+// los de colección (solo decant) no salen en la vitrina de la portada
+const conFoto = (p: PerfumePublico) => Boolean(p.imagenUrl) && !p.soloDecant;
 
 /**
  * Hasta `cuantos` perfumes con foto, alternando categoría y género para

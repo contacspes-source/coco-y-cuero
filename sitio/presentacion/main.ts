@@ -29,6 +29,7 @@ import {
   mensajeWhatsApp,
   precioDesde,
   preciosDecant,
+  mensajeWhatsAppDecant,
   hayDecantListo,
   sabeDecants,
   textoNotas,
@@ -172,7 +173,9 @@ function tarjeta(p: PerfumePublico): HTMLElement {
   const familia = familiaPrincipal(p);
   const notas = textoNotas(p);
   const categoria = CATEGORIAS.find((c) => c.clave === p.categoria)?.singular ?? "Perfume";
-  const detalle = [p.presentaciones.map((x) => `${x.ml} ml`).join(" · "), nombreGenero(p.genero)].filter(Boolean).join(" · ");
+  const detalle = [p.soloDecant ? "Solo en decant" : p.presentaciones.map((x) => `${x.ml} ml`).join(" · "), nombreGenero(p.genero)]
+    .filter(Boolean)
+    .join(" · ");
   const existencia = letreroExistencia(p);
   const decant = preciosDecant(p)[0];
 
@@ -226,12 +229,12 @@ function tarjeta(p: PerfumePublico): HTMLElement {
       h(
         "div",
         { clase: "ficha-pie" },
-        h("p", { clase: "precio" }, h("small", null, "Desde"), desde === null ? "Consultar" : pesos.format(desde)),
+        h("p", { clase: "precio" }, h("small", null, p.soloDecant ? "Decant desde" : "Desde"), desde === null ? "Consultar" : pesos.format(desde)),
         h(
           "a",
           {
             clase: "circulo",
-            href: linkWhatsApp(mensajeWhatsApp(p)),
+            href: linkWhatsApp(p.soloDecant && decant ? mensajeWhatsAppDecant(p, decant.ml) : mensajeWhatsApp(p)),
             target: "_blank",
             rel: "noopener",
             "aria-label": `Pedir ${p.nombre} por WhatsApp`,

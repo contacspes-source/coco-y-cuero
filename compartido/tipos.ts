@@ -150,6 +150,11 @@ export interface PerfumePublico {
    *  [] = sin frasco abierto; null/ausente = no se sabe (respaldo o
    *  base sin la migración 033). */
   decants?: number[] | null;
+  /** Perfume oculto (colección, probador) con frasco abierto: en la página
+   *  solo se vende en decant. No trae presentaciones (ni precio de botella). */
+  soloDecant?: boolean;
+  /** Precios de decant que manda la base (solo para soloDecant). */
+  decantPrecios?: { ml: number; precio: number }[] | null;
 }
 
 // ------------------------------------------------------------------
