@@ -62,12 +62,18 @@ function bloqueDecants(p: PerfumePublico): HTMLElement | null {
       : h("p", { clase: "det-decants-aviso" }, "Por ahora no hay frasco abierto. Pídelo y te avisamos cuando lo abramos.");
   return h(
     "section",
-    { clase: "det-decants", "aria-label": "Decants" },
+    { clase: `det-decants${p.soloDecant ? " solo" : ""}`, "aria-label": "Decants" },
     h(
       "div",
       { clase: "det-decants-texto" },
-      h("h3", null, "También en decant"),
-      h("p", null, "El perfume original en atomizador, para probarlo o traerlo en la bolsa."),
+      h("h3", null, p.soloDecant ? "Solo en decant" : "También en decant"),
+      h(
+        "p",
+        null,
+        p.soloDecant
+          ? "De nuestra colección: este no lo vendemos en botella, solo en atomizador para que lo pruebes o lo traigas en la bolsa."
+          : "El perfume original en atomizador, para probarlo o traerlo en la bolsa.",
+      ),
       aviso,
     ),
     h(
@@ -220,12 +226,21 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
       h("div", { clase: "det-encabezado" }, h("p", { clase: "ficha-marca" }, p.marca), h("div", { clase: "det-enlaces" }, copiar, compartir)),
       h("h2", { clase: "det-nombre" }, p.nombre),
       h("p", { clase: "det-ficha" }, [TIPO_LARGO[p.tipo] ?? p.tipo, genero, categoria?.nombre].filter(Boolean).join(" · ")),
-      precio,
-      bienvenida,
-      p.presentaciones.length > 1 ? tamanos : p.presentaciones[0] ? h("p", { clase: "det-un-tamano" }, `Presentación de ${p.presentaciones[0].ml} ml`) : null,
-      h("div", { clase: "det-acciones" }, apartar, whatsapp),
-      aviso,
-      bloqueDecants(p),
+      // solo decant (colección): sin botella, ni Apartar; el bloque de decants va arriba
+      ...(p.soloDecant
+        ? [bloqueDecants(p)]
+        : [
+            precio,
+            bienvenida,
+            p.presentaciones.length > 1
+              ? tamanos
+              : p.presentaciones[0]
+                ? h("p", { clase: "det-un-tamano" }, `Presentación de ${p.presentaciones[0].ml} ml`)
+                : null,
+            h("div", { clase: "det-acciones" }, apartar, whatsapp),
+            aviso,
+            bloqueDecants(p),
+          ]),
 
       h("section", { clase: "det-seccion" }, h("h3", null, "Descripción"), h("p", { clase: "det-descripcion" }, descripcionDe(p))),
 
