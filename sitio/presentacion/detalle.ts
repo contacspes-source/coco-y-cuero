@@ -9,6 +9,7 @@ import {
   descripcionDe,
   familiaPrincipal,
   mensajeWhatsAppDecant,
+  decantListo,
   mensajeWhatsAppTamano,
   preciosDecant,
   notasPorFamilia,
@@ -50,10 +51,25 @@ function lista(titulo: string, elementos: readonly { titulo: string; texto: stri
 function bloqueDecants(p: PerfumePublico): HTMLElement | null {
   const decants = preciosDecant(p);
   if (!decants.length) return null;
+  // null = no sabemos (respaldo); true/false según el frasco abierto del panel
+  const listo = (ml: number) => decantListo(p, ml);
+  const sabe = listo(decants[0]!.ml) !== null;
+  const hay = decants.some((d) => listo(d.ml));
+  const aviso = !sabe
+    ? null
+    : hay
+      ? h("p", { clase: "det-decants-aviso listo" }, "● Hay frasco abierto: te lo preparamos hoy.")
+      : h("p", { clase: "det-decants-aviso" }, "Por ahora no hay frasco abierto. Pídelo y te avisamos cuando lo abramos.");
   return h(
     "section",
     { clase: "det-decants", "aria-label": "Decants" },
-    h("div", { clase: "det-decants-texto" }, h("h3", null, "También en decant"), h("p", null, "El perfume original en atomizador, para probarlo o traerlo en la bolsa.")),
+    h(
+      "div",
+      { clase: "det-decants-texto" },
+      h("h3", null, "También en decant"),
+      h("p", null, "El perfume original en atomizador, para probarlo o traerlo en la bolsa."),
+      aviso,
+    ),
     h(
       "div",
       { clase: "det-decants-opciones" },
@@ -61,13 +77,13 @@ function bloqueDecants(p: PerfumePublico): HTMLElement | null {
         h(
           "a",
           {
-            clase: "det-decant",
+            clase: `det-decant${listo(d.ml) ? " listo" : ""}`,
             href: linkWhatsApp(mensajeWhatsAppDecant(p, d.ml)),
             target: "_blank",
             rel: "noopener",
             "aria-label": `Pedir decant de ${d.ml} ml por WhatsApp, ${pesos.format(d.precio)}`,
           },
-          h("strong", null, `${d.ml} ml`),
+          h("strong", null, `${d.ml} ml`, listo(d.ml) ? h("em", null, "Listo") : null),
           h("span", null, pesos.format(d.precio)),
           h("small", null, iconoWhatsApp(), "Pedir"),
         ),

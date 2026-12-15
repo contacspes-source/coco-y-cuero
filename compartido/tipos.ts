@@ -146,6 +146,10 @@ export interface PerfumePublico {
    *  piezas: en existencia; null = sobre pedido (no se lleva inventario). */
   presentaciones: { id: number | null; ml: number; precio: number; piezas?: number | null }[];
   notas: NotaPublica[];
+  /** Tamaños de decant (ml) listos hoy: hay frasco abierto con esos ml.
+   *  [] = sin frasco abierto; null/ausente = no se sabe (respaldo o
+   *  base sin la migración 033). */
+  decants?: number[] | null;
 }
 
 // ------------------------------------------------------------------

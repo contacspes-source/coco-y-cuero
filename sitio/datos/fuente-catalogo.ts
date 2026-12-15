@@ -22,6 +22,8 @@ export interface FilaCatalogo {
   descripcion?: string | null;
   presentaciones: { id?: number; ml: number; precio: number | string; piezas?: number | null }[] | null;
   notas: { nota: string; familia: string | null }[] | null;
+  /** ml de decant listos (migración 033); ausente en bases viejas */
+  decants?: (number | string)[] | null;
 }
 
 export type Origen = "en-vivo" | "respaldo";
@@ -64,11 +66,14 @@ export function aPerfume(f: FilaCatalogo): PerfumePublico | null {
       }))
       .filter((p) => p.ml > 0 && p.precio > 0),
     notas: f.notas ?? [],
+    decants: Array.isArray(f.decants)
+      ? [...new Set(f.decants.map(Number).filter((ml) => Number.isInteger(ml) && ml > 0))].sort((a, b) => a - b)
+      : null,
   };
 }
 
 export function sinExistencia(p: PerfumePublico): PerfumePublico {
-  return { ...p, presentaciones: p.presentaciones.map((x) => ({ ...x, piezas: null })) };
+  return { ...p, presentaciones: p.presentaciones.map((x) => ({ ...x, piezas: null })), decants: null };
 }
 
 type Pedir = (url: string, init?: RequestInit) => Promise<Response>;
