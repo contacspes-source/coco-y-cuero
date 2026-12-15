@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 237 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 243 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1583,6 +1583,62 @@ begin
   begin perform public.mover_existencia(pres, 'alta', 1, 'llego'); r := 'MOVIO';
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (238,'anon da de alta inventario','bloqueado',r);
+end $$;
+
+-- ===== 033 · DECANTS DISPONIBLES EN EL SITIO =====
+do $$
+declare r text; pres bigint; perf bigint; f bigint;
+begin
+  -- un perfume publicado sin frascos abiertos de ninguno de sus tamaños
+  select pr.id, pr.perfume_id into pres, perf from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado
+     and not exists (select 1 from public.decant_frasco f join public.presentacion x on x.id = f.presentacion_id
+                      where x.perfume_id = pe.id and f.cerrado_en is null)
+   order by pr.id limit 1;
+  set local role anon;
+  select decants::text into r from public.catalogo_publico where id = perf;
+  reset role; insert into _p values (239,'sin frasco abierto no hay decants','{}',r);
+
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  f := public.abrir_frasco_decant(pres, 50, 500, false);
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  select decants::text into r from public.catalogo_publico where id = perf;
+  reset role; insert into _p values (240,'anon ve los tamaños con frasco abierto','{5,10}',r);
+
+  -- quedan 7 ml: solo alcanza para 5 ml
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(f, 7);
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  select public.decants_publicos(perf)::text into r;
+  reset role; insert into _p values (241,'con 7 ml solo sale el de 5','{5}',r);
+
+  -- el sitio no recibe ml restantes ni costos del frasco
+  select string_agg(column_name, ',' order by column_name) into r from information_schema.columns
+   where table_schema = 'public' and table_name = 'catalogo_publico' and column_name ~ '(costo|restante|frasco)';
+  insert into _p values (242,'catálogo sin ml restantes ni costos','null',coalesce(r, 'null'));
+
+  -- despublicado: no enseña nada
+  update public.perfume set publicado = false where id = perf;
+  set local role anon;
+  select public.decants_publicos(perf)::text into r;
+  reset role; insert into _p values (243,'decants de un despublicado','{}',r);
+  update public.perfume set publicado = true where id = perf;
+
+  -- frasco cerrado ("se acabó"): ya no hay
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  perform public.ajustar_frasco_decant(f, null, true);
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  select decants::text into r from public.catalogo_publico where id = perf;
+  reset role; insert into _p values (244,'frasco cerrado ya no sale','{}',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

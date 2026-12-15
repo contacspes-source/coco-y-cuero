@@ -75,6 +75,8 @@ export interface Filtros {
   marca: string | null;
   /** solo lo que hay en existencia (entrega inmediata) */
   disponible: boolean;
+  /** solo perfumes con decant listo (frasco abierto) */
+  decants: boolean;
 }
 
 export const SIN_FILTROS: Filtros = {
@@ -88,6 +90,7 @@ export const SIN_FILTROS: Filtros = {
   tipos: [],
   marca: null,
   disponible: false,
+  decants: false,
 };
 
 /** Grupos que se pueden ignorar al contar (para mostrar "Estuches (12)"). */
@@ -198,6 +201,25 @@ export function preciosDecant(p: PerfumePublico): PrecioDecant[] {
   }));
 }
 
+/**
+ * ¿Hay decant listo? Sale del panel → Decants: un frasco abierto con
+ * ml suficientes. Sin dato (respaldo o base vieja) cuenta como que no.
+ */
+export function hayDecantListo(p: PerfumePublico): boolean {
+  return (p.decants?.length ?? 0) > 0 && preciosDecant(p).length > 0;
+}
+
+/** ¿El catálogo trae el dato de decants? (si no, el filtro no se muestra) */
+export function sabeDecants(perfumes: PerfumePublico[]): boolean {
+  return perfumes.some((p) => Array.isArray(p.decants));
+}
+
+/** ¿Ese tamaño de decant se puede servir hoy? null = no se sabe. */
+export function decantListo(p: PerfumePublico, ml: number): boolean | null {
+  if (!Array.isArray(p.decants)) return null;
+  return p.decants.includes(ml);
+}
+
 export function mensajeWhatsAppDecant(p: PerfumePublico, ml: number): string {
   return `Hola, me interesa un decant de ${ml} ml de ${p.nombre} de ${p.marca}. ¿Lo tienen?`;
 }
@@ -278,6 +300,7 @@ function pasa(p: PerfumePublico, f: Filtros, ignorar: Grupo | null = null): bool
   if (ignorar !== "tipos" && f.tipos.length && !f.tipos.includes(claveDeTipo(p.tipo))) return false;
   if (ignorar !== "marca" && f.marca && claveDeMarca(p.marca) !== f.marca) return false;
   if (ignorar !== "disponible" && f.disponible && !hayExistencia(p)) return false;
+  if (ignorar !== "disponible" && f.decants && !hayDecantListo(p)) return false;
   return coincideTexto(p, f.texto);
 }
 
@@ -331,6 +354,8 @@ export function conteos(perfumes: PerfumePublico[], f: Filtros) {
       marcasDe(perfumes).map((m) => [m.clave, contar("marca", (p) => claveDeMarca(p.marca) === m.clave)]),
     ) as Record<string, number>,
     disponibles: contar("disponible", hayExistencia),
+    /** con frasco abierto para decants */
+    decantsListos: contar("disponible", hayDecantListo),
     /** con los demás filtros, haya o no existencia (para "Todo el catálogo") */
     todoElCatalogo: contar("disponible", () => true),
   };
@@ -342,7 +367,7 @@ export function cuantosExtra(f: Filtros): number {
 }
 
 export function hayFiltros(f: Filtros): boolean {
-  return Boolean(f.genero || f.categoria || f.aromas.length || f.texto.trim() || cuantosExtra(f) || f.disponible);
+  return Boolean(f.genero || f.categoria || f.aromas.length || f.texto.trim() || cuantosExtra(f) || f.disponible || f.decants);
 }
 
 // ------------------------------------------------------------------
@@ -373,6 +398,7 @@ export function leerFiltros(busqueda: string): Filtros {
     // la marca se valida contra el catálogo al pintar; aquí solo la forma
     marca: marca && /^[a-z0-9-]{1,60}$/.test(marca) ? marca : null,
     disponible: q.get("disponible") === "1",
+    decants: q.get("decants") === "1",
   };
 }
 
@@ -387,6 +413,7 @@ export function escribirFiltros(f: Filtros): string {
   if (f.tipos.length) q.set("tipo", f.tipos.join(","));
   if (f.marca) q.set("marca", f.marca);
   if (f.disponible) q.set("disponible", "1");
+  if (f.decants) q.set("decants", "1");
   if (f.texto.trim()) q.set("q", f.texto.trim());
   if (f.orden !== "recomendados") q.set("orden", f.orden);
   const s = q.toString();
@@ -573,6 +600,7 @@ export type FiltroActivo =
   | { tipo: "aroma"; clave: string; etiqueta: string }
   | { tipo: "presentacion"; etiqueta: string }
   | { tipo: "disponible"; etiqueta: string }
+  | { tipo: "decants"; etiqueta: string }
   | { tipo: "precio"; etiqueta: string }
   | { tipo: "concentracion"; clave: string; etiqueta: string }
   | { tipo: "marca"; etiqueta: string }
@@ -594,6 +622,7 @@ export function filtrosActivos(f: Filtros, marcas: { clave: string; nombre: stri
     r.push({ tipo: "concentracion", clave: t, etiqueta: CONCENTRACIONES.find((x) => x.clave === t)?.corto ?? t });
   if (f.marca) r.push({ tipo: "marca", etiqueta: marcas.find((m) => m.clave === f.marca)?.nombre ?? f.marca });
   if (f.disponible) r.push({ tipo: "disponible", etiqueta: "Disponible ya" });
+  if (f.decants) r.push({ tipo: "decants", etiqueta: "Decant listo" });
   if (f.texto.trim()) r.push({ tipo: "texto", etiqueta: `“${f.texto.trim()}”` });
   return r;
 }
@@ -616,6 +645,8 @@ export function quitarFiltro(f: Filtros, chip: FiltroActivo): Filtros {
       return { ...f, marca: null };
     case "disponible":
       return { ...f, disponible: false };
+    case "decants":
+      return { ...f, decants: false };
     case "texto":
       return { ...f, texto: "" };
   }

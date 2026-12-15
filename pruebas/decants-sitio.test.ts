@@ -1,6 +1,20 @@
 import { describe, expect, test } from "vitest";
 import type { PerfumePublico } from "../compartido/tipos";
-import { SIN_FILTROS, conteos, mensajeWhatsAppDecant, preciosDecant } from "../sitio/negocio/catalogo";
+import { aPerfume, sinExistencia, type FilaCatalogo } from "../sitio/datos/fuente-catalogo";
+import {
+  SIN_FILTROS,
+  conteos,
+  decantListo,
+  escribirFiltros,
+  filtrar,
+  filtrosActivos,
+  hayDecantListo,
+  leerFiltros,
+  mensajeWhatsAppDecant,
+  preciosDecant,
+  quitarFiltro,
+  sabeDecants,
+} from "../sitio/negocio/catalogo";
 
 function perfume(presentaciones: { ml: number; precio: number; piezas?: number | null }[], extra: Partial<PerfumePublico> = {}): PerfumePublico {
   return {
@@ -53,5 +67,49 @@ describe("filtro de existencia", () => {
     expect(c.todoElCatalogo).toBe(2);
     expect(c.disponibles).toBe(1);
     expect(conteos(lista, { ...SIN_FILTROS, disponible: true }).todoElCatalogo).toBe(2);
+  });
+});
+
+describe("filtro de decants listos (frasco abierto)", () => {
+  const abierto = { ...perfume([{ ml: 100, precio: 900 }]), id: 1, decants: [5, 10] };
+  const casiVacio = { ...perfume([{ ml: 100, precio: 900 }]), id: 2, decants: [5] };
+  const cerrado = { ...perfume([{ ml: 100, precio: 900, piezas: 3 }]), id: 3, decants: [] };
+  const estuche = { ...perfume([{ ml: 100, precio: 900 }], { nombre: "Estuche Yara" }), id: 4, decants: [5] };
+  const lista = [abierto, casiVacio, cerrado, estuche];
+
+  test("solo cuentan los que tienen frasco abierto y precio de decant", () => {
+    expect(lista.map(hayDecantListo)).toEqual([true, true, false, false]);
+    expect(conteos(lista, SIN_FILTROS).decantsListos).toBe(2);
+    expect(filtrar(lista, { ...SIN_FILTROS, decants: true }).map((p) => p.id)).toEqual([1, 2]);
+  });
+
+  test("dice qué tamaño se puede servir; sin dato no se sabe", () => {
+    expect(decantListo(casiVacio, 5)).toBe(true);
+    expect(decantListo(casiVacio, 10)).toBe(false);
+    expect(decantListo(perfume([{ ml: 100, precio: 900 }]), 5)).toBeNull();
+  });
+
+  test("el filtro no aparece si la base aún no manda el dato (sin la 033)", () => {
+    expect(sabeDecants(lista)).toBe(true);
+    expect(sabeDecants([perfume([{ ml: 100, precio: 900 }])])).toBe(false);
+  });
+
+  test("va en la URL y como chip que se quita", () => {
+    expect(escribirFiltros({ ...SIN_FILTROS, decants: true })).toBe("?decants=1");
+    expect(leerFiltros("?decants=1").decants).toBe(true);
+    const chip = filtrosActivos({ ...SIN_FILTROS, decants: true })[0]!;
+    expect(chip.etiqueta).toBe("Decant listo");
+    expect(quitarFiltro({ ...SIN_FILTROS, decants: true }, chip).decants).toBe(false);
+  });
+
+  test("lee el dato de la base y el respaldo lo borra (puede ser viejo)", () => {
+    const fila = {
+      id: 9, marca: "Lattafa", nombre: "Khamrah", tipo: "EDP", genero: "unisex", categoria: "arabes",
+      imagen_url: null, presentaciones: [{ id: 1, ml: 100, precio: 900 }], notas: [], decants: [10, "5", 5, -1],
+    } as FilaCatalogo;
+    const p = aPerfume(fila)!;
+    expect(p.decants).toEqual([5, 10]);
+    expect(sinExistencia(p).decants).toBeNull();
+    expect(aPerfume({ ...fila, decants: undefined })!.decants).toBeNull();
   });
 });

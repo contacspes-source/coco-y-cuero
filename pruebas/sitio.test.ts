@@ -99,6 +99,7 @@ describe("filtros en la URL", () => {
       tipos: ["edp", "parfum"],
       marca: "paco-rabanne",
       disponible: true,
+      decants: true,
     };
     expect(leerFiltros(escribirFiltros(f))).toEqual(f);
   });

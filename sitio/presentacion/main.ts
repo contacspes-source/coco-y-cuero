@@ -29,6 +29,8 @@ import {
   mensajeWhatsApp,
   precioDesde,
   preciosDecant,
+  hayDecantListo,
+  sabeDecants,
   textoNotas,
   conPerfume,
   leerPerfumeAbierto,
@@ -85,6 +87,7 @@ const buscador = $<HTMLInputElement>("buscador");
 const orden = $<HTMLSelectElement>("orden");
 const limpiar = $<HTMLButtonElement>("limpiar");
 const soloDisponibles = $<HTMLButtonElement>("solo-disponibles");
+const soloDecants = $<HTMLButtonElement>("solo-decants");
 const collage = $("collage");
 const sugerencias = $("sugerencias");
 const activos = $("activos");
@@ -211,7 +214,14 @@ function tarjeta(p: PerfumePublico): HTMLElement {
       // en el celular la etiqueta de la foto se oculta (tapaba el frasco) y la categoría pasa aquí
       h("p", { clase: "ficha-detalle" }, detalle, h("span", { clase: "solo-movil" }, ` · ${categoria}`)),
       existencia ? h("p", { clase: "ficha-existencia" }, existencia) : null,
-      decant ? h("p", { clase: "ficha-decant" }, `Decant ${decant.ml} ml · ${pesos.format(decant.precio)}`) : null,
+      decant
+        ? h(
+            "p",
+            { clase: `ficha-decant${hayDecantListo(p) ? " listo" : ""}` },
+            `Decant ${decant.ml} ml · ${pesos.format(decant.precio)}`,
+            hayDecantListo(p) ? h("span", { clase: "ficha-decant-listo" }, " · listo") : null,
+          )
+        : null,
       notas ? h("p", { clase: "familia" }, iconoFamilia(familia), h("span", null, notas)) : null,
       h(
         "div",
@@ -570,14 +580,31 @@ function pintarControles() {
   // existencia: todo el catálogo o solo lo que hay en mano
   vaciar(
     fichasExistencia,
-    fichaFiltro({ nombre: "Todo el catálogo", n: c.todoElCatalogo, activa: !filtros.disponible, alClic: () => elegirYCerrar({ disponible: false }) }),
+    fichaFiltro({
+      nombre: "Todo el catálogo",
+      n: c.todoElCatalogo,
+      activa: !filtros.disponible && !filtros.decants,
+      alClic: () => elegirYCerrar({ disponible: false, decants: false }),
+    }),
     fichaFiltro({
       nombre: "Disponible ya",
       n: c.disponibles,
       activa: filtros.disponible,
       desactivada: c.disponibles === 0 && !filtros.disponible,
-      alClic: () => elegirYCerrar({ disponible: !filtros.disponible }),
+      alClic: () => elegirYCerrar({ disponible: !filtros.disponible, decants: false }),
     }),
+    // decants con frasco abierto (solo si la base ya manda el dato, migración 033)
+    ...(sabeDecants(perfumes) || filtros.decants
+      ? [
+          fichaFiltro({
+            nombre: "Decant listo",
+            n: c.decantsListos,
+            activa: filtros.decants,
+            desactivada: c.decantsListos === 0 && !filtros.decants,
+            alClic: () => elegirYCerrar({ decants: !filtros.decants, disponible: false }),
+          }),
+        ]
+      : []),
   );
 
   // tipo (para quién): "Todos" lisa, los demás con un frasco de referencia
@@ -676,7 +703,7 @@ function pintarControles() {
 
   // la barra muestra lo elegido en cada botón
   const valores: Record<Seccion, string> = {
-    existencia: filtros.disponible ? "Ya" : "",
+    existencia: [filtros.disponible ? "Ya" : "", filtros.decants ? "Decant" : ""].filter(Boolean).join(", "),
     generos: filtros.genero ? nombreGenero(filtros.genero) : "",
     categorias: CATEGORIAS.find((x) => x.clave === filtros.categoria)?.singular ?? "",
     aromas: filtros.aromas.length ? `${FAMILIAS.find((f) => f.clave === filtros.aromas[0])?.corto ?? ""}${filtros.aromas.length > 1 ? ` +${filtros.aromas.length - 1}` : ""}` : "",
@@ -704,6 +731,10 @@ function pintarControles() {
   soloDisponibles.textContent = `Disponible ya (${c.disponibles})`;
   soloDisponibles.setAttribute("aria-pressed", String(filtros.disponible));
   soloDisponibles.classList.toggle("activo", filtros.disponible);
+  // "Decant listo": mismo atajo, solo si hay frascos abiertos
+  soloDecants.hidden = filtros.decants || c.decantsListos === 0;
+  soloDecants.textContent = `Decant listo (${c.decantsListos})`;
+  soloDecants.setAttribute("aria-pressed", String(filtros.decants));
 
   // filtros activos como chips que se quitan con un toque
   const chips = () =>
@@ -870,6 +901,7 @@ buscador.addEventListener("keydown", (e) => {
 });
 orden.addEventListener("change", () => cambiar({ orden: orden.value as Orden }));
 soloDisponibles.addEventListener("click", () => cambiar({ disponible: !filtros.disponible }));
+soloDecants.addEventListener("click", () => cambiar({ decants: !filtros.decants }));
 limpiar.addEventListener("click", () => {
   buscador.value = "";
   cambiar({ ...SIN_FILTROS, orden: filtros.orden });
