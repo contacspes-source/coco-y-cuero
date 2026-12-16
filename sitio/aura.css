@@ -1,0 +1,113 @@
+/* ===========================================================
+   Aura y más vida al pasar el mouse
+   - Los botones flotantes (WhatsApp, Instagram, Facebook, Spes)
+     "respiran" con una aura suave de su propio color, uno tras
+     otro como una ola, para que llamen la atención sin gritar.
+   - Al pasar el mouse crecen, el aura se enciende y el ícono
+     da un saludito. En Instagram y Facebook sale un letrero.
+   - Más respuesta en tarjetas, píldoras, similares y cierres.
+   Con "menos movimiento" en el sistema todo se apaga (la regla
+   prefers-reduced-motion de estilos.css y la de abajo).
+   =========================================================== */
+
+/* color del aura de cada botón (r g b) */
+.wa-flotante{--aura:37 211 102}
+.ig-flotante{--aura:225 48 108}
+.fb-flotante{--aura:24 119 242}
+.spes-flotante{--aura:236 170 70} /* dorado: sobre negro se ve elegante y resalta en fondos claros */
+
+.wa-flotante,.ig-flotante,.fb-flotante,.spes-flotante{
+  --sombra-base:0 10px 30px rgba(46,31,22,.28);
+  /* --brillo va de 0 a 1 con la animación "aura"; así el :hover puede
+     poner su propia sombra (si se animara la sombra directo, la
+     animación le ganaría al :hover) */
+  box-shadow:var(--sombra-base),
+    0 0 calc(12px + 14px * var(--brillo,.5)) calc(1px + 6px * var(--brillo,.5)) rgb(var(--aura) / calc(.28 + .27 * var(--brillo,.5)));
+  transition:transform .35s var(--salto),box-shadow .3s ease,background .18s ease,filter .18s ease;
+}
+
+/* la ola: Spes arriba empieza, luego Facebook, Instagram y WhatsApp */
+.wa-flotante{animation:wa-entra .6s var(--salto) .9s backwards,aura 3.6s ease-in-out 2.4s infinite}
+.ig-flotante{animation:wa-entra .6s var(--salto) 1.05s backwards,aura 3.6s ease-in-out 2.1s infinite}
+.fb-flotante{animation:wa-entra .6s var(--salto) 1.2s backwards,aura 3.6s ease-in-out 1.8s infinite}
+.spes-flotante{animation:wa-entra .6s var(--salto) 1.35s backwards,aura 3.6s ease-in-out 1.5s infinite}
+@property --brillo{syntax:"<number>";inherits:false;initial-value:0}
+@keyframes aura{50%{--brillo:1}}
+
+/* al pasar el mouse: crece, se enciende y el ícono saluda */
+@media (hover:hover){
+  .wa-flotante:hover,.ig-flotante:hover,.fb-flotante:hover,.spes-flotante:hover{
+    transform:translateY(-3px) scale(1.08);
+    box-shadow:0 14px 34px rgba(46,31,22,.3),0 0 30px 9px rgb(var(--aura) / .6);
+  }
+  .wa-flotante:hover svg,.ig-flotante:hover svg,.fb-flotante:hover svg{animation:saludo .6s ease}
+  .spes-flotante:hover img{animation:giro-spes .7s var(--salto)}
+}
+.wa-flotante:focus-visible,.ig-flotante:focus-visible,.fb-flotante:focus-visible{
+  outline:2px solid var(--caramelo);outline-offset:3px;
+  box-shadow:var(--sombra-base),0 0 30px 9px rgb(var(--aura) / .6);
+}
+.wa-flotante:active,.ig-flotante:active,.fb-flotante:active,.spes-flotante:active{transform:scale(.92);transition-duration:.08s}
+@keyframes saludo{20%{transform:rotate(-14deg) scale(1.1)}45%{transform:rotate(11deg) scale(1.1)}70%{transform:rotate(-6deg)}}
+@keyframes giro-spes{from{transform:rotate(-25deg) scale(.9)}}
+
+/* letreros de Instagram y Facebook, como el de Spes (solo con mouse) */
+.ig-flotante::after,.fb-flotante::after{
+  position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(6px);
+  white-space:nowrap;padding:8px 12px;border-radius:999px;color:#fff;
+  font-family:var(--util);font-size:13px;opacity:0;pointer-events:none;
+  transition:opacity .18s ease,transform .25s var(--salto);box-shadow:0 8px 22px rgba(46,31,22,.22);
+}
+.ig-flotante::after{content:"Síguenos en Instagram";background:#c13584}
+.fb-flotante::after{content:"Síguenos en Facebook";background:#1877f2}
+@media (hover:hover) and (min-width:621px){
+  .ig-flotante:hover::after,.ig-flotante:focus-visible::after,
+  .fb-flotante:hover::after,.fb-flotante:focus-visible::after{opacity:1;transform:translateY(-50%)}
+}
+.spes-flotante-texto{transition:opacity .18s ease,transform .25s var(--salto)}
+
+/* WhatsApp: el texto se recorre un poquito al pasar */
+.wa-flotante-texto{transition:transform .3s var(--salto)}
+@media (hover:hover){.wa-flotante:hover .wa-flotante-texto{transform:translateX(2px)}}
+
+/* ---------------------------------------- más respuesta al pasar */
+@media (hover:hover){
+  /* tarjetas de perfume: un halo caramelo muy suave */
+  .ficha{transition:transform .35s var(--salto),box-shadow .3s ease,border-color .3s ease}
+  .ficha:hover{transform:translateY(-5px);border-color:rgba(201,168,136,.7);box-shadow:var(--sombra-alta),0 0 0 3px rgba(201,168,136,.16)}
+
+  /* píldoras de "Para él / Para ella…" */
+  .pildora{transition:all .25s var(--salto)}
+  .pildora:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(46,31,22,.1)}
+  .pildora:active{transform:scale(.95)}
+
+  /* perfumes parecidos en el detalle */
+  .det-similar img{transition:transform .4s var(--salto),box-shadow .3s ease,border-color .3s ease}
+  .det-similar:hover img{transform:translateY(-3px);border-color:var(--caramelo);box-shadow:0 10px 22px rgba(46,31,22,.12)}
+
+  /* decants en el detalle */
+  .det-decant:hover{box-shadow:0 8px 18px rgba(122,78,50,.14)}
+
+  /* cerrar: la equis gira */
+  .hoja-cerrar,.promo-cerrar{transition:transform .35s var(--salto),border-color .2s ease,background .2s ease,opacity .2s ease}
+  .hoja-cerrar:hover{transform:rotate(90deg)}
+  .promo-cerrar:hover{transform:translateY(-50%) rotate(90deg)}
+
+  /* enlaces del pie: la línea se enciende suave */
+  .pie-enlaces a{transition:border-color .3s ease,color .3s ease}
+
+  /* flechas y pausa del carrusel: crecen un poquito */
+  .carrusel-flecha,.carrusel-pausa{transition:transform .3s var(--salto),opacity .2s ease,background .2s ease}
+  .carrusel-flecha:hover,.carrusel-pausa:hover{transform:scale(1.12)}
+
+  /* el botón de Spes del pie también brilla un poco */
+  .spes-pie{transition:opacity .2s ease,border-color .2s ease,background .2s ease,box-shadow .3s ease}
+  .spes-pie:hover{box-shadow:0 0 18px 2px rgba(201,168,136,.22)}
+}
+/* buscador: al escribir se ilumina el borde */
+.buscador input{transition:border-color .25s ease,box-shadow .3s ease}
+.buscador input:focus{box-shadow:0 0 0 4px rgba(201,168,136,.22),0 6px 18px rgba(46,31,22,.08)}
+
+@media (prefers-reduced-motion: reduce){
+  .wa-flotante,.ig-flotante,.fb-flotante,.spes-flotante{animation:none !important}
+}

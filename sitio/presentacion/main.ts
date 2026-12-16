@@ -3,6 +3,7 @@
  * clics a cambios de filtros. Las reglas viven en ../negocio.
  */
 import "../estilos.css";
+import "../aura.css";
 import { abrirConFoto, activarOndas, cerrarConFoto, animarEntrada, revelarAlBajar } from "./movimiento";
 import { h, vaciar } from "../../compartido/dom";
 import { SUPABASE_URL } from "../../compartido/config";

@@ -4,6 +4,7 @@
  * sirve el mismo panel/index.html.
  */
 import "../estilos.css";
+import "../movimiento.css";
 import { esDeSesion, mensajeDe } from "../negocio/errores";
 import { estado, recargar, recargarVentas, servicios } from "./estado";
 import { avisar, cargando, confirmar, h, icono, vaciar } from "./ui";
