@@ -1,0 +1,137 @@
+/* ===========================================================
+   Panel con más vida: botones que se levantan y se hunden,
+   menú cuyos íconos saludan, pestañas que brincan, tarjetas
+   y renglones que responden al pasar, y cada pantalla entra
+   suave. Solo transform, opacity y sombras cortas para que el
+   iPad y el teléfono lo muevan sin esfuerzo.
+   Con "menos movimiento" en el sistema se apaga (abajo).
+   =========================================================== */
+:root {
+  --salto: cubic-bezier(0.34, 1.56, 0.64, 1); /* rebota un poquito */
+  --suave: cubic-bezier(0.22, 0.9, 0.3, 1);   /* frena con elegancia */
+}
+
+/* ---------------------------------------------------------- cada pantalla entra suave */
+/* solo opacidad en el contenedor: un transform aquí movería las
+   piezas fijas (vitrina de pantalla completa, barras de guardar) */
+.contenido > * { animation: vista-entra 0.35s ease backwards; }
+.contenido > * .vista-cabecera { animation: sube-suave 0.5s var(--suave) backwards; }
+@keyframes vista-entra { from { opacity: 0; } }
+@keyframes sube-suave { from { opacity: 0; transform: translateY(10px); } }
+
+/* tarjetas de resumen: llegan una tras otra */
+.tarjeta-resumen { animation: sube-suave 0.5s var(--suave) backwards; }
+.tarjeta-resumen:nth-child(2) { animation-delay: 0.05s; }
+.tarjeta-resumen:nth-child(3) { animation-delay: 0.1s; }
+.tarjeta-resumen:nth-child(4) { animation-delay: 0.15s; }
+.tarjeta-resumen:nth-child(n + 5) { animation-delay: 0.2s; }
+
+/* ---------------------------------------------------------- botones */
+.boton {
+  position: relative; overflow: hidden; isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.3s ease, transform 0.35s var(--salto);
+}
+@media (hover: hover) {
+  .boton:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(46, 31, 22, 0.14); }
+  .boton-primario:hover:not(:disabled) { box-shadow: 0 8px 20px rgba(122, 78, 50, 0.32), 0 0 0 4px rgba(201, 168, 136, 0.18); }
+  .boton-peligro:hover:not(:disabled) { box-shadow: 0 8px 20px rgba(162, 70, 43, 0.3); }
+}
+.boton:active:not(:disabled) { transform: scale(0.95); transition-duration: 0.08s; }
+
+/* destello que cruza los botones principales al pasar el mouse */
+.boton-primario::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%);
+  transform: translateX(-130%); transition: transform 0.75s var(--suave);
+}
+@media (hover: hover) {
+  .boton-primario:hover:not(:disabled)::before { transform: translateX(130%); }
+}
+
+/* "＋ Venta": un brillo caramelo que respira, para encontrarlo rápido */
+.boton-venta { animation: venta-respira 3.6s ease-in-out 1.2s infinite; }
+@keyframes venta-respira {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 168, 136, 0); }
+  50% { box-shadow: 0 0 0 5px rgba(201, 168, 136, 0.28), 0 6px 16px rgba(122, 78, 50, 0.2); }
+}
+@media (hover: hover) {
+  .boton-venta:hover { animation: none; }
+}
+
+/* botones redondos de ícono (quitar, +/−): giran un poquito */
+.boton-icono { transition: border-color 0.2s ease, color 0.2s ease, transform 0.3s var(--salto), box-shadow 0.3s ease; }
+@media (hover: hover) {
+  .boton-icono:hover:not(:disabled) { transform: scale(1.1) rotate(-8deg); box-shadow: 0 4px 12px rgba(46, 31, 22, 0.12); }
+}
+.boton-icono:active:not(:disabled) { transform: scale(0.88); transition-duration: 0.08s; }
+
+/* ---------------------------------------------------------- menú */
+.navegacion a { transition: background 0.2s ease, color 0.2s ease, transform 0.3s var(--salto); }
+.nav-icono { transition: transform 0.35s var(--salto), color 0.2s ease, background 0.2s ease; }
+@media (hover: hover) {
+  .barra-lateral .navegacion a:hover { transform: translateX(3px); }
+  .navegacion a:hover .nav-icono { transform: scale(1.15) rotate(-8deg); }
+}
+.navegacion a:active { transform: scale(0.96); transition-duration: 0.08s; }
+/* la sección elegida: su ícono da un brinquito */
+.navegacion a.activo .nav-icono { animation: icono-brinca 0.5s var(--salto); }
+@keyframes icono-brinca { 40% { transform: translateY(-3px) scale(1.15); } }
+
+.marca img { transition: transform 0.5s var(--salto); }
+@media (hover: hover) {
+  .marca:hover img { transform: rotate(-10deg) scale(1.06); }
+}
+.ver-sitio, .volver { transition: color 0.2s ease, transform 0.3s var(--salto); display: inline-block; }
+@media (hover: hover) {
+  .ver-sitio:hover { transform: translateX(2px); }
+  .volver:hover { transform: translateX(-3px); }
+}
+.atajo-vitrina { transition: background 0.2s ease, color 0.2s ease, transform 0.3s var(--salto); }
+.atajo-vitrina:active { transform: scale(0.95); transition-duration: 0.08s; }
+
+/* ---------------------------------------------------------- pestañas */
+.pestana { transition: color 0.2s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.3s var(--salto); }
+@media (hover: hover) {
+  .pestana:not(.activa):hover { transform: translateY(-1px); background: rgba(255, 253, 250, 0.5); }
+}
+.pestana:active { transform: scale(0.95); transition-duration: 0.08s; }
+.pestana.activa { animation: pestana-elegida 0.4s var(--salto); }
+@keyframes pestana-elegida { 50% { transform: scale(1.06); } }
+
+/* ---------------------------------------------------------- tarjetas y renglones */
+.renglon { transition: border-color 0.2s ease, box-shadow 0.3s ease, transform 0.35s var(--salto); }
+@media (hover: hover) {
+  .renglon:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(46, 31, 22, 0.08); border-color: var(--caramelo); }
+  .renglon-foto { transition: transform 0.4s var(--salto); }
+  .renglon:hover .renglon-foto { transform: scale(1.06); }
+}
+button.tarjeta-resumen { transition: border-color 0.2s ease, transform 0.35s var(--salto), box-shadow 0.3s ease; }
+@media (hover: hover) {
+  button.tarjeta-resumen:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(46, 31, 22, 0.1); }
+}
+button.tarjeta-resumen:active { transform: scale(0.97); transition-duration: 0.08s; }
+
+/* opciones de pago y de forma: se iluminan al pasar */
+.opcion-pago, .chip-forma { transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.3s ease, transform 0.3s var(--salto); }
+@media (hover: hover) {
+  .opcion-pago:hover, .chip-forma:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(46, 31, 22, 0.08); }
+}
+.opcion-pago:active, .chip-forma:active { transform: scale(0.97); transition-duration: 0.08s; }
+
+/* campos: el borde se enciende suave al escribir */
+input, select, textarea { transition: border-color 0.2s ease, box-shadow 0.25s ease; }
+
+/* diálogos de confirmar: entran con un pequeño salto */
+.dialogo[open] { animation: dialogo-entra 0.35s var(--salto); }
+.dialogo[open]::backdrop { animation: vista-entra 0.25s ease; }
+@keyframes dialogo-entra { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+
+/* ---------------------------------------------------------- menos movimiento */
+@media (prefers-reduced-motion: reduce) {
+  .contenido > *, .contenido > * .vista-cabecera, .tarjeta-resumen, .boton-venta,
+  .navegacion a.activo .nav-icono, .pestana.activa, .dialogo[open], .dialogo[open]::backdrop { animation: none !important; }
+  .boton, .boton-icono, .navegacion a, .nav-icono, .pestana, .renglon, .renglon-foto, button.tarjeta-resumen,
+  .opcion-pago, .chip-forma, .marca img, .ver-sitio, .volver, .atajo-vitrina { transition: none !important; transform: none !important; }
+  .boton-primario::before { display: none; }
+}
