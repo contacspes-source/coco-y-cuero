@@ -31,21 +31,11 @@ export function traducirError(e: unknown): ErrorDeDatos {
   const err = (e ?? {}) as ErrorCrudo;
   const msg = err.message ?? String(e);
 
-  if (err.name === "AuthApiError" || err.name === "AuthError") {
-    if (/invalid login credentials/i.test(msg)) {
-      return new ErrorDeDatos("credenciales", "Correo o contraseña incorrectos.");
-    }
-    if (/email not confirmed/i.test(msg)) {
-      return new ErrorDeDatos("credenciales", "Falta confirmar tu correo. Busca el correo de Coco & Cuero en tu bandeja (o en spam).", "correo_sin_confirmar");
-    }
-    if (err.status === 429) {
-      return new ErrorDeDatos("red", "Demasiados intentos. Espera un minuto y vuelve a probar.");
-    }
-    if (/captcha/i.test(`${msg} ${err.code ?? ""}`)) {
-      return new ErrorDeDatos("regla", "No pasó la verificación de seguridad. Recarga la página e inténtalo de nuevo.");
-    }
-    return new ErrorDeDatos("credenciales", msg);
-  }
+  // La librería de Supabase usa varias clases de error de Auth
+  // (AuthApiError, AuthWeakPasswordError, AuthSessionMissingError,
+  // AuthRetryableFetchError…). Antes solo se reconocían dos y las demás
+  // llegaban a la pantalla en inglés ("Auth session missing!").
+  if (typeof err.name === "string" && /^Auth[A-Za-z]*Error$/.test(err.name)) return traducirErrorDeAuth(err, msg);
 
   if (/failed to fetch|networkerror|load failed/i.test(msg)) {
     return new ErrorDeDatos("red", "Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.");
@@ -75,6 +65,62 @@ export function traducirError(e: unknown): ErrorDeDatos {
     default:
       return new ErrorDeDatos("desconocido", msg || "Ocurrió un error inesperado.");
   }
+}
+
+/**
+ * Errores de inicio de sesión, registro y contraseñas. Se revisa
+ * primero el `code` que manda Supabase (estable) y luego el texto (por
+ * si la versión de Auth no manda código).
+ */
+function traducirErrorDeAuth(err: ErrorCrudo, msg: string): ErrorDeDatos {
+  const codigo = err.code ?? "";
+  const todo = `${msg} ${codigo}`;
+
+  if (err.name === "AuthRetryableFetchError" || /failed to fetch|networkerror|load failed/i.test(msg)) {
+    return new ErrorDeDatos("red", "Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.");
+  }
+  if (codigo === "invalid_credentials" || /invalid login credentials/i.test(msg)) {
+    return new ErrorDeDatos("credenciales", "Correo o contraseña incorrectos.");
+  }
+  if (codigo === "email_not_confirmed" || /email not confirmed/i.test(msg)) {
+    return new ErrorDeDatos("credenciales", "Falta confirmar tu correo. Busca el correo de Coco & Cuero en tu bandeja (o en spam).", "correo_sin_confirmar");
+  }
+  if (/captcha/i.test(todo)) {
+    return new ErrorDeDatos("regla", "No pasó la verificación de seguridad. Recarga la página e inténtalo de nuevo.");
+  }
+  if (err.status === 429 || /rate.?limit|security purposes/i.test(todo)) {
+    return new ErrorDeDatos("red", "Demasiados intentos. Espera un minuto y vuelve a probar.");
+  }
+  if (codigo === "same_password" || /different from the old password/i.test(msg)) {
+    return new ErrorDeDatos("regla", "La contraseña nueva tiene que ser distinta de la anterior.");
+  }
+  if (err.name === "AuthWeakPasswordError" || codigo === "weak_password" || /password should|weak password/i.test(msg)) {
+    return new ErrorDeDatos("regla", "La contraseña es muy débil. Usa al menos 8 caracteres con letras y números.");
+  }
+  if (
+    err.name === "AuthSessionMissingError" ||
+    err.name === "AuthInvalidTokenResponseError" ||
+    /session_not_found|session_expired|refresh_token_not_found|refresh_token_already_used|bad_jwt|invalid_jwt/.test(codigo) ||
+    /session missing|session.*expired|invalid refresh token/i.test(msg)
+  ) {
+    return new ErrorDeDatos("permiso", "Tu sesión terminó o el enlace ya se usó. Vuelve a entrar (o pide otro enlace) e inténtalo de nuevo.");
+  }
+  if (err.name === "AuthImplicitGrantRedirectError" || /otp_expired|flow_state_expired/.test(codigo) || /expired|invalid.*(link|token)/i.test(msg)) {
+    return new ErrorDeDatos("credenciales", "Ese enlace ya venció o ya se usó. Pide uno nuevo.");
+  }
+  if (codigo === "user_banned" || /banned/i.test(msg)) {
+    return new ErrorDeDatos("permiso", "Esta cuenta está suspendida. Escríbenos por WhatsApp.");
+  }
+  if (codigo === "email_address_invalid" || /email address .*invalid|unable to validate email/i.test(msg)) {
+    return new ErrorDeDatos("regla", "Revisa tu correo: parece que está mal escrito.");
+  }
+  if (codigo === "signup_disabled" || /signups not allowed/i.test(msg)) {
+    return new ErrorDeDatos("regla", "Por ahora no se pueden crear cuentas en línea. Escríbenos por WhatsApp.");
+  }
+  if (codigo === "user_not_found") {
+    return new ErrorDeDatos("credenciales", "Correo o contraseña incorrectos.");
+  }
+  return new ErrorDeDatos("credenciales", msg || "No se pudo completar. Inténtalo de nuevo.");
 }
 
 export interface ProblemaDeCampo {

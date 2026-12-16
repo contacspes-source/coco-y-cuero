@@ -33,6 +33,11 @@ const raiz = document.getElementById("app")!;
 // Supabase deja los datos de recuperación en el hash del enlace del
 // correo. Se lee antes de que la librería lo limpie.
 let enRecuperacion = /type=recovery/.test(location.hash);
+// Enlace del correo vencido o ya usado: Supabase regresa con
+// #error=…&error_code=otp_expired. Antes el panel mostraba el login sin
+// decir nada y la persona no sabía por qué no le cambiaba la contraseña.
+let enlaceVencido = /error_code=|error_description=/.test(location.hash);
+if (enlaceVencido) history.replaceState(history.state, "", location.pathname + location.search);
 
 // ------------------------------------------------------------ sesión
 function mostrarLogin() {
@@ -40,6 +45,10 @@ function mostrarLogin() {
   estado.sucio = false;
   raiz.classList.remove("con-marco");
   vaciar(raiz, vistaLogin((correo) => void entrar(correo)));
+  if (enlaceVencido) {
+    enlaceVencido = false;
+    avisar("Ese enlace ya venció o ya se usó. Escribe tu correo y toca «¿Olvidaste tu contraseña?» para pedir otro.", "error");
+  }
 }
 
 function sesionVencida() {
@@ -347,11 +356,15 @@ servicios.sesion.alCambiar((evento) => {
 async function arrancar() {
   vaciar(raiz, cargando());
   try {
-    const correo = await servicios.sesion.adminActual();
-    if (enRecuperacion) {
+    // Primero la contraseña nueva: adminActual() cierra la sesión de
+    // quien no es admin, y entonces ya no se podía guardar la contraseña
+    // ("Auth session missing"). Al terminar, arrancar() revisa el rol.
+    if (enRecuperacion && (await servicios.sesion.haySesion())) {
       vaciar(raiz, vistaNuevaContrasena(() => { enRecuperacion = false; void arrancar(); }));
       return;
     }
+    enRecuperacion = false;
+    const correo = await servicios.sesion.adminActual();
     if (correo) await entrar(correo);
     else mostrarLogin();
   } catch (e) {
