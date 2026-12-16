@@ -31,6 +31,31 @@ export function vistaLogin(alEntrar: (correo: string) => void): HTMLElement {
   const cajaCaptcha = h("div", { clase: "captcha" });
   const captcha = montarCaptcha(cajaCaptcha);
 
+  const olvide = h("button", { type: "button", clase: "enlace" }, "¿Olvidaste tu contraseña?");
+  olvide.addEventListener("click", async () => {
+    error.textContent = "";
+    if (!correo.checkValidity() || !correo.value) {
+      error.textContent = "Escribe tu correo arriba y vuelve a tocar aquí.";
+      correo.focus();
+      return;
+    }
+    try {
+      // ocupado mientras se envía: dos toques gastaban dos veces el
+      // CAPTCHA y el segundo chocaba con el límite de 1 correo por minuto
+      await conBotonOcupado(olvide, "Enviando…", async () => {
+        const token = await captcha.token();
+        try {
+          await servicios.sesion.recuperar(correo.value, `${location.origin}/panel/`, token);
+        } finally {
+          captcha.reiniciar();
+        }
+      });
+      avisar("Si ese correo es de un administrador, le mandamos un enlace para crear una contraseña nueva. Revisa también spam.", "exito");
+    } catch (err) {
+      error.textContent = mensajeDe(err);
+    }
+  });
+
   const formulario = h(
     "form",
     {
@@ -61,34 +86,7 @@ export function vistaLogin(alEntrar: (correo: string) => void): HTMLElement {
     cajaCaptcha,
     error,
     boton,
-    h(
-      "button",
-      {
-        type: "button",
-        clase: "enlace",
-        al: {
-          click: async () => {
-            if (!correo.checkValidity() || !correo.value) {
-              error.textContent = "Escribe tu correo arriba y vuelve a tocar aquí.";
-              correo.focus();
-              return;
-            }
-            try {
-              const token = await captcha.token();
-              try {
-                await servicios.sesion.recuperar(correo.value, `${location.origin}/panel/`, token);
-              } finally {
-                captcha.reiniciar();
-              }
-              avisar("Si ese correo es de un administrador, le mandamos un enlace para crear una contraseña nueva.", "exito");
-            } catch (err) {
-              error.textContent = mensajeDe(err);
-            }
-          },
-        },
-      },
-      "¿Olvidaste tu contraseña?",
-    ),
+    olvide,
   );
 
   queueMicrotask(() => correo.focus());

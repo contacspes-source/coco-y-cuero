@@ -153,6 +153,11 @@ export class ServicioSesion {
     return u.correo;
   }
 
+  /** ¿Hay alguien con sesión abierta (sea o no admin)? */
+  async haySesion(): Promise<boolean> {
+    return (await this.repo.usuarioActual()) !== null;
+  }
+
   async entrar(correo: string, contrasena: string, captcha: string): Promise<string> {
     const u = await this.repo.iniciarSesion(correo.trim().toLowerCase(), contrasena, captcha);
     if ((await this.repo.rolDe(u)) !== "admin") {

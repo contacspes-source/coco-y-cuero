@@ -45,6 +45,8 @@ let botonCabecera: HTMLButtonElement | null = null;
 let botonCrear: HTMLButtonElement | null = null;
 let barraPromo: HTMLElement | null = null;
 let alCambiarSesion: () => void = () => {};
+/** Ya se abrió la pantalla de contraseña nueva (evita abrirla dos veces). */
+let nuevaContrasenaAbierta = false;
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Ocurrió un error. Inténtalo de nuevo.");
 const volverAqui = () => `${location.origin}/`;
@@ -188,7 +190,7 @@ async function prepararSesion() {
   if (preparada) return;
   preparada = true;
   await cuenta.alCambiar(async (evento) => {
-    if (evento === "recuperar-contrasena") abrirNuevaContrasena();
+    if (evento === "recuperar-contrasena" && !nuevaContrasenaAbierta) abrirNuevaContrasena();
     if (evento === "salio") {
       sesion = null;
       descuento = 0;
@@ -198,6 +200,11 @@ async function prepararSesion() {
     if (evento === "entro") await refrescarSesion();
   });
   await refrescarSesion();
+
+  // enlace para cambiar la contraseña: normalmente llega el evento
+  // PASSWORD_RECOVERY, pero si se perdió (llegó antes de escucharlo) la
+  // persona se quedaba sin la pantalla para escribir la nueva
+  if (enlaceAlAbrir === "contrasena" && sesion && !nuevaContrasenaAbierta) abrirNuevaContrasena();
 
   // venimos de un enlace del correo: Supabase ya leyó el #token
   if (enlaceAlAbrir && enlaceAlAbrir !== "contrasena") {
@@ -641,10 +648,10 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
         clase: "enlace",
         al: {
           click: () =>
-            void conCaptcha("Entrar", async (token) => {
+            void conCaptcha("Enviando enlace…", async (token) => {
               await prepararSesion();
               await cuenta.recuperar(correoIn.value, volverAqui(), token);
-              avisar("Si ese correo tiene cuenta, te mandamos un enlace para crear una contraseña nueva.", "exito");
+              avisar("Si ese correo tiene cuenta, te mandamos un enlace para crear una contraseña nueva. Revisa también spam.", "exito");
             }),
         },
       },
@@ -839,6 +846,7 @@ export async function abrirRegistro(continuar?: () => void) {
 
 // ------------------------------------------------------------ nueva contraseña
 export function abrirNuevaContrasena() {
+  nuevaContrasenaAbierta = true;
   const hoja = abrirHoja({ etiqueta: "Contraseña nueva", clase: "hoja-angosta" });
   const nueva = h("input", { type: "password", autocomplete: "new-password" });
   const repetir = h("input", { type: "password", autocomplete: "new-password" });
