@@ -50,7 +50,7 @@ Requiere Node.js 22 o más nuevo.
 npm install          # una sola vez
 npm run dev          # sitio en http://localhost:5174/
 npm run dev:panel    # panel en http://localhost:5173/panel/
-npm test             # 506 pruebas
+npm test             # 748 pruebas
 npm run build        # revisa tipos, corre pruebas, compila y arma dist/
 ```
 
@@ -61,7 +61,7 @@ Fusiona un PR a `main` (con la regla de GitHub activa ya no se puede hacer `git 
 ## Calidad
 
 - **TypeScript estricto**: errores de tipos frenan la compilación.
-- **506 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
+- **748 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
 - **74 pruebas de seguridad en la base** (`supabase/pruebas/seguridad.sql`).
 - **GitHub Actions** corre todo en cada push; si algo falla, el commit sale en rojo.
 
@@ -165,7 +165,7 @@ Tú lo registras en el panel ─┘        (anticipo)   (ya lo tienes)  (saldo c
 | Mensajes de WhatsApp por estado del pedido | `mensajeParaCliente` en `panel/negocio/ventas.ts` |
 | Teléfono, Instagram y Facebook | `sitio/presentacion/config.ts` |
 | Descripción de cada perfume | Panel → Catálogo → Editar |
-| Diapositivas de la portada (textos, orden) y franja de beneficios | `sitio/negocio/portada.ts` |
+| Titular de la portada, franja de beneficios, pasos de "Cómo pedir" y sección "Originales" | `sitio/index.html` |
 | Términos y condiciones de compra | `sitio/terminos.html` (cambia también la fecha de "Última actualización") |
 | Porcentaje de bienvenida (hoy 10 %) | `DESCUENTO_BIENVENIDA` en `sitio/negocio/tienda.ts` **y** `privado.porcentaje_bienvenida()` en la base: deben coincidir |
 

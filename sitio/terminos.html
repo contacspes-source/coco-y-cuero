@@ -14,7 +14,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 <meta name="description" content="Términos y condiciones de compra de Coco & Cuero: pedidos, pagos, entregas, envíos, cancelaciones, garantía y descuento de bienvenida.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="/assets/img/favicon.png" sizes="64x64">
 <link rel="stylesheet" href="./estilos.css">
 <link rel="stylesheet" href="./legal.css">
@@ -25,17 +25,18 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
-<header class="encabezado">
-  <div class="caja cabecera">
-    <a class="marca-sitio" href="/">
-      <img class="marca-sello" src="/assets/img/logo-marca.png" alt="" width="46" height="46">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header class="encabezado con-linea">
+  <div class="caja cabecera cabecera-simple">
+    <a class="marca-sitio" href="/" aria-label="Coco &amp; Cuero, inicio">
+      <img class="marca-sello" src="/assets/img/logo-marca.png" alt="" width="40" height="40">
       <span class="marca-texto">Coco &amp; Cuero</span>
     </a>
-    <a class="cuenta-boton legal-volver" href="/">← <span>Volver a la </span>tienda</a>
+    <a class="cabecera-enlace legal-volver" href="/">Volver a la tienda</a>
   </div>
 </header>
 
-<main class="caja angosta legal">
+<main class="caja angosta legal" id="contenido">
   <p class="rotulo">Compras</p>
   <h1>Términos y condiciones</h1>
   <p class="legal-fecha">Última actualización: 26 de octubre de 2026</p>
@@ -137,14 +138,23 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
 <footer class="pie">
   <div class="caja pie-caja">
-    <div>
-      <img class="pie-logo" src="/assets/img/logo-claro.png" alt="Coco & Cuero" width="190">
-      <p class="pie-chico">Perfumería · Guadalajara, Zamora y Morelia</p>
+    <div class="pie-marca">
+      <img class="pie-logo" src="/assets/img/logo-claro.png" alt="Coco &amp; Cuero" width="168" height="123" loading="lazy">
+      <p>Perfumería · Guadalajara, Zamora y Morelia</p>
     </div>
-    <div class="pie-chico pie-enlaces">
-      <p><a href="/">Tienda</a> <a href="https://wa.me/525654454067">WhatsApp</a></p>
-      <p>&copy; 2026 Coco &amp; Cuero</p>
+    <nav class="pie-col" aria-label="Tienda">
+      <h3>Tienda</h3>
+      <a href="/#catalogo">Catálogo</a>
+      <a href="/#pedido">Cómo pedir</a>
+      <a href="/#originales">Originales</a>
+    </nav>
+    <div class="pie-col pie-enlaces">
+      <h3>Contacto</h3>
+      <a href="https://wa.me/525654454067">WhatsApp</a>
     </div>
+  </div>
+  <div class="caja pie-base">
+    <p>&copy; 2026 Coco &amp; Cuero</p>
   </div>
 </footer>
 

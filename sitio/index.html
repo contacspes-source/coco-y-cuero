@@ -19,7 +19,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="/assets/img/favicon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 
@@ -31,251 +31,311 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <!-- End Google Tag Manager (noscript) -->
 
+<a class="saltar" href="#catalogo">Ir al catálogo</a>
+
+<!-- Iconos: un solo juego de línea (24 px, trazo 1.4) para toda la página -->
+<svg class="iconos" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3.5 7.5h17M3.5 12h17M3.5 16.5h17"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-cuenta" viewBox="0 0 24 24"><circle cx="12" cy="8.4" r="3.9"/><path d="M4.6 20.2c.8-3.9 3.7-5.9 7.4-5.9s6.6 2 7.4 5.9"/></symbol>
+  <symbol id="i-filtros" viewBox="0 0 24 24"><path d="M3.5 7.5h9.5M17 7.5h3.5M3.5 16.5h3.5M11 16.5h9.5"/><circle cx="15" cy="7.5" r="2"/><circle cx="9" cy="16.5" r="2"/></symbol>
+  <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M4 12h15.5M14 6.5l5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-paloma" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-sello" viewBox="0 0 24 24"><circle cx="12" cy="9.5" r="5.8"/><path d="M8.6 14.2 7.4 21l4.6-2.4 4.6 2.4-1.2-6.8M9.6 9.6l1.6 1.6 3.2-3.2"/></symbol>
+  <symbol id="i-camion" viewBox="0 0 24 24"><path d="M2.8 6.5h11v9.2h-11zM13.8 9.6h3.8l2.8 3v3.1h-6.6"/><circle cx="6.6" cy="16.9" r="1.7"/><circle cx="16.8" cy="16.9" r="1.7"/></symbol>
+  <symbol id="i-tarjeta" viewBox="0 0 24 24"><rect x="2.8" y="5.6" width="18.4" height="12.8" rx="1.5"/><path d="M2.8 9.6h18.4M6.4 14.6h4"/></symbol>
+  <symbol id="i-regalo" viewBox="0 0 24 24"><rect x="3.6" y="9" width="16.8" height="11.4" rx="1"/><path d="M2.8 9h18.4M12 9v11.4M12 9c-1.4-3.6-5.6-4.6-5.6-2 0 1.4 2.2 2 5.6 2zm0 0c1.4-3.6 5.6-4.6 5.6-2 0 1.4-2.2 2-5.6 2z"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-8.7 15l-1.2 4.4 4.5-1.2A10 10 0 1 0 12 2zm5.1 13.8c-.2.6-1.2 1.2-1.7 1.2-.4 0-1 .1-3.2-.8-2.7-1.1-4.4-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.1c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.3.3c-.1.1-.3.3-.1.6.1.3.6 1.1 1.4 1.8 1 .9 1.8 1.1 2.1 1.3.2.1.4.1.6-.1l.8-.9c.2-.2.3-.2.6-.1l1.9.9c.2.1.4.2.5.3.1.2.1.7-.2 1.3z"/></symbol>
+  <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6"/><circle cx="12" cy="12" r="3.9"/><circle fill="currentColor" stroke="none" cx="17" cy="7" r=".9"/></symbol>
+  <symbol id="i-facebook" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M13.4 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.7v3h2.6V21h3.1z"/></symbol>
+</svg>
+
 <div class="promo" id="promo" hidden></div>
 
-<header class="encabezado">
+<header class="encabezado" id="encabezado">
   <div class="caja cabecera">
-    <a class="marca-sitio" href="#inicio">
-      <img class="marca-sello" src="/assets/img/logo-marca.png" alt="" width="46" height="46">
+    <button class="boton-icono cabecera-menu" id="menu-abrir" type="button" aria-label="Abrir menú" aria-haspopup="dialog" aria-controls="menu">
+      <svg aria-hidden="true"><use href="#i-menu"/></svg>
+    </button>
+    <a class="marca-sitio" href="#inicio" aria-label="Coco &amp; Cuero, inicio">
+      <img class="marca-sello" src="/assets/img/logo-marca.png" alt="" width="40" height="40">
       <span class="marca-texto">Coco &amp; Cuero</span>
     </a>
-    <nav class="cabecera-nav">
+    <nav class="cabecera-nav" aria-label="Principal">
       <a href="#catalogo">Catálogo</a>
       <a href="#pedido">Cómo pedir</a>
+      <a href="#originales">Originales</a>
     </nav>
-    <div class="cuenta-acciones">
-      <button class="cuenta-boton cuenta-crear" id="cuenta-crear" type="button">Crear cuenta <span class="cuenta-crear-promo">−10 %</span></button>
-      <button class="cuenta-boton" id="cuenta-boton" type="button">Entrar</button>
+    <div class="cabecera-acciones">
+      <button class="cabecera-enlace cuenta-crear" id="cuenta-crear" type="button">Crear cuenta <span class="cuenta-crear-promo">−<span data-porcentaje>10 %</span></span></button>
+      <button class="cabecera-enlace cuenta-boton" id="cuenta-boton" type="button">Entrar</button>
+      <a class="boton boton-linea boton-chico cabecera-wa" id="wa-cabecera" href="#">
+        <svg aria-hidden="true"><use href="#i-whatsapp"/></svg>
+        WhatsApp
+      </a>
     </div>
   </div>
 </header>
 
-<section class="portada" id="inicio" aria-roledescription="carrusel" aria-label="Coco &amp; Cuero">
-  <noscript>
-    <div class="caja"><h1>Perfumes árabes, de nicho y de diseñador.</h1></div>
-  </noscript>
-</section>
-<section class="beneficios" id="beneficios" aria-label="Por qué comprar en Coco &amp; Cuero"></section>
-
-<section class="vitrina" id="catalogo" aria-labelledby="vitrina-titulo">
-  <div class="caja vitrina-caja">
-    <div class="vitrina-texto">
-      <p class="rotulo vitrina-rotulo">Catálogo <span class="vitrina-conteo" id="conteo">· cargando…</span></p>
-      <h2 class="vitrina-titulo" id="vitrina-titulo">Encuentra tu <em>aroma</em>.</h2>
-      <label class="buscador buscador-vitrina">
-        <span class="solo-lectores">Buscar perfume</span>
-        <svg class="buscador-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-          <circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>
-        </svg>
-        <input type="search" id="buscador" placeholder="Busca por nombre, marca o nota" autocomplete="off" enterkeyhint="search">
-      </label>
-      <p class="sugerencias" id="sugerencias" hidden></p>
-    </div>
-    <div class="collage" id="collage" aria-label="Algunos perfumes del catálogo"></div>
+<!-- Menú del teléfono -->
+<dialog class="menu" id="menu" aria-label="Menú">
+  <div class="menu-cabeza">
+    <span class="marca-texto">Coco &amp; Cuero</span>
+    <button class="boton-icono" id="menu-cerrar" type="button" aria-label="Cerrar menú"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
   </div>
-</section>
+  <nav class="menu-nav" aria-label="Secciones">
+    <a href="#catalogo">Catálogo</a>
+    <a href="#pedido">Cómo pedir</a>
+    <a href="#originales">Originales</a>
+  </nav>
+  <div class="menu-cuenta">
+    <button class="boton boton-oscuro boton-ancho" id="menu-entrar" type="button">Entrar</button>
+    <button class="boton boton-linea boton-ancho" id="menu-crear" type="button">Crear cuenta <span class="cuenta-crear-promo">−<span data-porcentaje>10 %</span></span></button>
+  </div>
+  <div class="menu-contacto">
+    <a id="wa-menu" href="#"><svg aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp</a>
+    <a id="ig-menu" href="#"><svg aria-hidden="true"><use href="#i-instagram"/></svg>Instagram</a>
+    <a id="fb-menu" href="#"><svg aria-hidden="true"><use href="#i-facebook"/></svg>Facebook</a>
+  </div>
+  <p class="menu-pie"><a href="/terminos.html">Términos y condiciones</a></p>
+</dialog>
 
-<main class="caja catalogo">
-  <!-- Filtros: una barra cerrada; cada botón abre solo su opción -->
-  <div class="panel-filtros" id="filtros-fila">
-    <div class="panel-barra" role="toolbar" aria-label="Filtros">
-      <!-- solo en teléfono: despliega la lista de filtros -->
-      <button class="panel-desplegar" id="filtros-desplegar" type="button" aria-expanded="false">
-        <svg class="panel-desplegar-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
-        <span class="panel-desplegar-texto">Filtros</span>
-        <span class="panel-desplegar-num" id="filtros-num"></span>
-        <span class="panel-desplegar-ver">Elegir</span>
-        <svg class="panel-desplegar-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <span class="panel-titulo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
-        Filtros
-      </span>
-      <div class="panel-botones">
-        <button class="panel-boton panel-boton-existencia" type="button" data-sec="existencia" aria-expanded="false" aria-controls="sec-existencia"><span>Existencia</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="generos" aria-expanded="false" aria-controls="sec-generos"><span>Tipo</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="categorias" aria-expanded="false" aria-controls="sec-categorias"><span>Categoría</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="aromas" aria-expanded="false" aria-controls="sec-aromas"><span>Aroma</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="presentaciones" aria-expanded="false" aria-controls="sec-presentaciones"><span>Presentación</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="precios" aria-expanded="false" aria-controls="sec-precios"><span>Precio</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="tipos" aria-expanded="false" aria-controls="sec-tipos"><span>Concentración</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <button class="panel-boton" type="button" data-sec="marcas" aria-expanded="false" aria-controls="sec-marcas"><span>Marca</span><span class="panel-valor"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<main>
+<section class="portada" id="inicio" aria-labelledby="portada-titulo">
+  <div class="caja portada-caja">
+    <div class="portada-texto">
+      <p class="rotulo"><span class="rotulo-largo">Perfumería · </span>Guadalajara · Zamora · Morelia</p>
+      <h1 id="portada-titulo">Perfumes árabes, <em>de nicho</em> y de diseñador.</h1>
+      <p class="portada-entrada">Eliges tu perfume, te confirmamos disponibilidad y precio por WhatsApp, y lo recibes en punto de recolecta, a domicilio o por paquetería a todo México.</p>
+      <div class="portada-acciones">
+        <a class="boton boton-oscuro" href="#catalogo">Ver catálogo</a>
+        <a class="enlace-flecha" href="#pedido">Cómo pedir <svg aria-hidden="true"><use href="#i-flecha"/></svg></a>
       </div>
-      <span class="panel-cuenta" id="panel-cuenta"></span>
     </div>
-
-    <div class="panel-cajon" id="panel-cajon"><div>
-      <section class="panel-seccion" id="sec-existencia" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Existencia</span><span class="panel-detalle">Lo que tenemos en mano: frascos para entrega inmediata y decants que te preparamos hoy</span></div>
-        <div class="fichas-filtro fichas-lisas" id="existencia" role="group" aria-label="Existencia"></div>
-      </section>
-      <section class="panel-seccion" id="sec-generos" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Tipo</span><span class="panel-detalle">¿Para quién es?</span></div>
-        <div class="fichas-filtro" id="generos" role="group" aria-label="Tipo"></div>
-      </section>
-      <section class="panel-seccion" id="sec-categorias" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Categoría</span><span class="panel-detalle">Origen de la casa</span></div>
-        <div class="fichas-filtro" id="categorias" role="group" aria-label="Categoría"></div>
-      </section>
-      <section class="panel-seccion" id="sec-aromas" hidden>
-        <div class="panel-encabezado">
-          <span class="panel-nombre">Aroma</span><span class="panel-detalle">Familia olfativa · puedes elegir varias</span>
-          <button class="panel-listo" type="button" data-cerrar>Listo</button>
-        </div>
-        <div class="ruleta" id="aromas" role="group" aria-label="Aroma">
-          <button class="ruleta-flecha ruleta-izq" type="button" id="aromas-ant" aria-label="Aroma anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <button class="ruleta-flecha ruleta-der" type="button" id="aromas-sig" aria-label="Aroma siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-          <div class="ruleta-escena" id="aromas-escena"><div class="ruleta-rueda" id="aromas-rueda"></div></div>
-          <div class="ruleta-puntos" id="aromas-puntos" aria-hidden="true"></div>
-          <p class="ruleta-ayuda" id="aromas-ayuda" aria-live="polite"></p>
-        </div>
-      </section>
-      <section class="panel-seccion" id="sec-presentaciones" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Presentación</span><span class="panel-detalle">Formato del perfume</span></div>
-        <div class="fichas-filtro fichas-tres" id="presentaciones" role="group" aria-label="Presentación"></div>
-      </section>
-      <section class="panel-seccion" id="sec-precios" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Precio</span><span class="panel-detalle">MXN · rango</span></div>
-        <div class="fichas-filtro fichas-lisas" id="precios" role="group" aria-label="Precio"></div>
-      </section>
-      <section class="panel-seccion" id="sec-tipos" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Concentración</span><span class="panel-detalle">Intensidad y duración</span></div>
-        <div class="fichas-filtro fichas-lisas" id="tipos" role="group" aria-label="Concentración"></div>
-      </section>
-      <section class="panel-seccion" id="sec-marcas" hidden>
-        <div class="panel-encabezado"><span class="panel-nombre">Marca</span><span class="panel-detalle">Casa perfumera</span></div>
-        <div class="marcas-herramientas">
-          <label class="marcas-buscar">
-            <span class="solo-lectores">Buscar marca</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-            <input type="search" id="marcas-buscar" placeholder="Busca una marca" autocomplete="off" enterkeyhint="search">
-          </label>
-          <button class="marcas-todas" type="button" id="marcas-todas" aria-pressed="true">Todas las marcas</button>
-        </div>
-        <div class="marcas-cinta" id="marcas-cinta">
-          <div class="marcas-pista" id="marcas-pista" role="group" aria-label="Marcas"></div>
-        </div>
-        <div class="marcas-encontradas" id="marcas" role="group" aria-label="Marcas encontradas" hidden></div>
-        <p class="marcas-nota" id="marcas-nota">Pasa el mouse o toca para detener la cinta.</p>
-      </section>
-    </div></div>
+    <!-- Las tres casas del catálogo: cada lámina abre el catálogo ya filtrado -->
+    <ul class="laminas" id="laminas" aria-label="Categorías del catálogo">
+      <li>
+        <a class="lamina" href="/?categoria=arabes#catalogo" data-categoria="arabes">
+          <span class="lamina-foto"><img src="/assets/img/filtros/arabes.webp" alt="" width="507" height="633" fetchpriority="high" decoding="async"></span>
+          <span class="lamina-pie"><strong>Árabes</strong><small data-cuenta>Ver perfumes</small></span>
+        </a>
+      </li>
+      <li>
+        <a class="lamina" href="/?categoria=nicho#catalogo" data-categoria="nicho">
+          <span class="lamina-foto"><img src="/assets/img/filtros/nicho.webp" alt="" width="507" height="633" decoding="async"></span>
+          <span class="lamina-pie"><strong>Nicho</strong><small data-cuenta>Ver perfumes</small></span>
+        </a>
+      </li>
+      <li>
+        <a class="lamina" href="/?categoria=disenador#catalogo" data-categoria="disenador">
+          <span class="lamina-foto"><img src="/assets/img/filtros/disenador.webp" alt="" width="507" height="633" decoding="async"></span>
+          <span class="lamina-pie"><strong>Diseñador</strong><small data-cuenta>Ver perfumes</small></span>
+        </a>
+      </li>
+    </ul>
   </div>
+</section>
 
-  <div class="resultados">
-    <p class="resultados-texto" id="resumen" aria-live="polite"></p>
-    <div class="chips-activos" id="activos"></div>
-    <button class="limpiar" id="limpiar" type="button" hidden>Quitar filtros</button>
-    <button class="solo-disponibles" id="solo-disponibles" type="button" aria-pressed="false" hidden>Disponible ya</button>
-    <button class="solo-disponibles solo-decants" id="solo-decants" type="button" aria-pressed="false" hidden>Decant listo</button>
-    <label class="orden">
-      <span>Ordenar</span>
-      <select id="orden">
-        <option value="recomendados">Recomendados</option>
-        <option value="precio-menor">Precio: menor a mayor</option>
-        <option value="precio-mayor">Precio: mayor a menor</option>
-        <option value="nombre">Nombre</option>
-      </select>
-    </label>
-  </div>
+<section class="beneficios" aria-label="Por qué comprar en Coco &amp; Cuero">
+  <ul class="caja beneficios-lista">
+    <li><svg aria-hidden="true"><use href="#i-sello"/></svg><span><strong>Originales</strong><small>Caja sellada y código de lote</small></span></li>
+    <li><svg aria-hidden="true"><use href="#i-camion"/></svg><span><strong>Envíos a toda la república</strong><small>Recolecta gratis en GDL, Zamora y Morelia</small></span></li>
+    <li><svg aria-hidden="true"><use href="#i-tarjeta"/></svg><span><strong>Paga como prefieras</strong><small>Efectivo, transferencia o depósito</small></span></li>
+    <li><svg aria-hidden="true"><use href="#i-regalo"/></svg><span><strong><span data-porcentaje>10 %</span> en tu primera compra</strong><small>Al crear tu cuenta</small></span></li>
+  </ul>
+</section>
 
-  <div class="rejilla" id="rejilla" aria-busy="true"></div>
-
-  <div class="ver-mas" id="ver-mas" hidden>
-    <button class="boton boton-oscuro" id="ver-mas-boton" type="button">Ver más perfumes</button>
-    <small id="ver-mas-texto"></small>
-  </div>
-
-  <p class="vacio" id="vacio" hidden>
-    <span id="vacio-texto">No tenemos ese perfume en el catálogo todavía.</span>
-    <a id="wa-vacio" href="#">Escríbenos por WhatsApp y lo conseguimos.</a>
-  </p>
-
-</main>
-
-<section id="pedido" class="franja">
+<section class="catalogo" id="catalogo" aria-labelledby="catalogo-titulo">
   <div class="caja">
-    <div class="titulo-seccion">
-      <h2>Cómo pedir</h2>
-      <span class="regla" aria-hidden="true"></span>
+    <header class="catalogo-cabeza">
+      <div>
+        <p class="rotulo">Catálogo <span class="rotulo-dato" id="conteo"></span></p>
+        <h2 id="catalogo-titulo">Encuentra tu <em>aroma</em>.</h2>
+      </div>
+      <p class="catalogo-nota">Empieza por la familia olfativa que más te gusta o busca por nombre, marca o nota.</p>
+    </header>
+
+    <!-- Atajo a Filtros → Aroma: se pueden elegir varias -->
+    <div class="aromas" id="aromas" role="group" aria-label="Filtrar por aroma"></div>
+
+    <div class="barra" id="barra">
+      <div class="barra-caja">
+        <label class="buscador">
+          <span class="solo-lectores">Buscar perfume</span>
+          <svg class="buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
+          <input type="search" id="buscador" placeholder="Busca por nombre, marca o nota" autocomplete="off" enterkeyhint="search">
+          <button class="buscador-borrar" id="buscador-borrar" type="button" aria-label="Borrar búsqueda" hidden><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+        </label>
+        <button class="boton boton-linea barra-filtros" id="filtros-abrir" type="button" aria-haspopup="dialog" aria-controls="filtros-hoja">
+          <svg aria-hidden="true"><use href="#i-filtros"/></svg>
+          Filtros
+          <span class="cuenta-filtros" id="filtros-num"></span>
+        </button>
+        <label class="orden">
+          <span>Ordenar por</span>
+          <select id="orden">
+            <option value="recomendados">Relevancia</option>
+            <option value="precio-menor">Precio: menor a mayor</option>
+            <option value="precio-mayor">Precio: mayor a menor</option>
+            <option value="nombre">Marca y nombre (A–Z)</option>
+          </select>
+        </label>
+      </div>
     </div>
+
+    <div class="catalogo-cuerpo">
+      <aside class="filtros-lado" id="filtros-lado" aria-label="Filtros">
+        <div class="filtros" id="filtros">
+          <div class="filtros-cabeza">
+            <h3>Filtros <span class="cuenta-filtros" id="filtros-num-lado"></span></h3>
+            <button class="enlace filtros-limpiar" id="filtros-limpiar" type="button" hidden>Limpiar</button>
+            <button class="boton-icono filtros-cerrar" id="filtros-cerrar" type="button" aria-label="Cerrar filtros"><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+          </div>
+          <div class="filtros-grupos" id="filtros-grupos"></div>
+          <div class="filtros-pie">
+            <button class="boton boton-oscuro boton-ancho" id="filtros-ver" type="button">Ver perfumes</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="catalogo-lista">
+        <div class="resultados">
+          <p class="resultados-texto" id="resumen" aria-live="polite"></p>
+          <div class="atajos">
+            <button class="ficha-chip" id="solo-disponibles" type="button" aria-pressed="false" hidden>Disponible ya</button>
+            <button class="ficha-chip" id="solo-decants" type="button" aria-pressed="false" hidden>Decant listo</button>
+          </div>
+          <div class="chips-activos" id="activos" aria-label="Filtros elegidos"></div>
+          <button class="enlace limpiar" id="limpiar" type="button" hidden>Limpiar filtros</button>
+        </div>
+
+        <div class="rejilla" id="rejilla" aria-busy="true"></div>
+
+        <div class="ver-mas" id="ver-mas" hidden>
+          <small id="ver-mas-texto"></small>
+          <span class="ver-mas-barra" aria-hidden="true"><i id="ver-mas-avance"></i></span>
+          <button class="boton boton-linea" id="ver-mas-boton" type="button">Ver más perfumes</button>
+        </div>
+
+        <div class="vacio" id="vacio" hidden>
+          <h3 class="vacio-titulo" id="vacio-titulo">Sin resultados</h3>
+          <p id="vacio-texto">No tenemos ese perfume en el catálogo todavía.</p>
+          <p class="sugerencias" id="sugerencias" hidden></p>
+          <div class="vacio-acciones">
+            <button class="boton boton-linea" id="vacio-limpiar" type="button">Limpiar filtros</button>
+            <a class="boton boton-oscuro" id="wa-vacio" href="#"><svg aria-hidden="true"><use href="#i-whatsapp"/></svg><span id="wa-vacio-texto">Pedirlo por WhatsApp</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- En teléfono y tableta los filtros se abren aquí, como hoja desde abajo -->
+<dialog class="filtros-hoja" id="filtros-hoja" aria-label="Filtros"></dialog>
+
+<section id="pedido" class="seccion seccion-pedido" aria-labelledby="pedido-titulo">
+  <div class="caja">
+    <header class="seccion-cabeza">
+      <p class="rotulo">Cómo pedir</p>
+      <h2 id="pedido-titulo">Cuatro pasos, <em>sin cobros en la página</em>.</h2>
+      <p class="seccion-entrada">Todo se confirma contigo por WhatsApp antes de pagar.</p>
+    </header>
     <ol class="pasos">
       <li>
-        <span class="paso-num">01</span>
+        <span class="paso-num" aria-hidden="true">1</span>
         <h3>Eliges tu perfume</h3>
         <p>Apártalo con tu cuenta o escríbenos por WhatsApp con el nombre y el tamaño.</p>
       </li>
       <li>
-        <span class="paso-num">02</span>
-        <h3>Te confirmamos</h3>
-        <p>Disponibilidad, precio final y fecha de entrega, por WhatsApp.</p>
+        <span class="paso-num" aria-hidden="true">2</span>
+        <h3>Confirmamos disponibilidad y precio</h3>
+        <p>Te decimos si está disponible, el precio final y la fecha de entrega, por WhatsApp.</p>
       </li>
       <li>
-        <span class="paso-num">03</span>
+        <span class="paso-num" aria-hidden="true">3</span>
         <h3>Acordamos la compra</h3>
         <p>Definimos contigo el anticipo, la forma de pago y la entrega.</p>
       </li>
       <li>
-        <span class="paso-num">04</span>
+        <span class="paso-num" aria-hidden="true">4</span>
         <h3>Recibes tu perfume</h3>
         <p>Punto de recolecta, entrega a domicilio o envío por paquetería a toda la república.</p>
       </li>
     </ol>
-  </div>
-</section>
-
-<section id="originales" class="franja franja-clara">
-  <div class="caja angosta">
-    <div class="titulo-seccion">
-      <h2>Originales</h2>
-      <span class="regla" aria-hidden="true"></span>
+    <div class="pedido-datos" id="pedido-datos"></div>
+    <div class="pedido-cta">
+      <a class="boton boton-oscuro" id="wa-pedido" href="#"><svg aria-hidden="true"><use href="#i-whatsapp"/></svg>Pedir por WhatsApp</a>
+      <a class="enlace-flecha" href="#catalogo">Ver catálogo <svg aria-hidden="true"><use href="#i-flecha"/></svg></a>
     </div>
-    <p>Trabajamos con distribuidores establecidos y revisamos cada pieza antes de entregarla: caja sellada, código de lote y atomizador. Si quieres, te mandamos video del producto antes de la entrega.</p>
-    <p>Si alguna vez recibes una pieza que no corresponde a lo que pediste, la cambiamos o te devolvemos tu dinero.</p>
-    <a class="boton boton-arena" id="wa-originales" href="#">
-      Preguntar por WhatsApp
-      <span class="flecha" aria-hidden="true">→</span>
-    </a>
   </div>
 </section>
 
-<a class="spes-flotante" id="spes-flotante" href="https://wa.me/522206172818" target="_blank" rel="noopener" aria-label="¿Te interesa una página como esta? Escríbele a Spes Systems por WhatsApp"><img src="/assets/img/spes-systems.png" alt="" width="52" height="52"><span class="spes-flotante-texto">¿Te interesa una página como esta?</span></a>
-<a class="fb-flotante" id="fb-flotante" href="https://facebook.com/cocoycuero" target="_blank" rel="noopener" aria-label="Síguenos en Facebook (Coco &amp; Cuero)" title="Facebook /cocoycuero"></a>
-<a class="ig-flotante" id="ig-flotante" href="https://instagram.com/cocoycuero" target="_blank" rel="noopener" aria-label="Síguenos en Instagram (@cocoycuero)" title="Instagram @cocoycuero"></a>
-<a class="wa-flotante" id="wa-flotante" href="#" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp"><span class="wa-flotante-texto">¿Dudas? Escríbenos</span></a>
-
-<div class="barra-fija" id="barra-fija" hidden>
-  <div class="caja barra-fija-caja">
-    <p class="barra-fija-texto" id="barra-fija-texto"></p>
-    <div class="chips-activos" id="barra-fija-chips"></div>
-    <button class="barra-fija-boton" id="barra-fija-boton" type="button">Filtrar</button>
+<section id="originales" class="seccion seccion-originales" aria-labelledby="originales-titulo">
+  <div class="caja originales-caja">
+    <div class="originales-texto">
+      <p class="rotulo">Originales</p>
+      <h2 id="originales-titulo">Revisamos cada pieza <em>antes de entregarla</em>.</h2>
+      <p class="seccion-entrada">Trabajamos con distribuidores establecidos. Si quieres, te mandamos video del producto antes de la entrega.</p>
+      <a class="boton boton-claro" id="wa-originales" href="#"><svg aria-hidden="true"><use href="#i-whatsapp"/></svg>Preguntar por WhatsApp</a>
+    </div>
+    <div class="originales-datos">
+      <ul class="originales-lista">
+        <li><svg aria-hidden="true"><use href="#i-paloma"/></svg><span><strong>Procedencia</strong><small>Distribuidores establecidos.</small></span></li>
+        <li><svg aria-hidden="true"><use href="#i-paloma"/></svg><span><strong>Revisión pieza por pieza</strong><small>Antes de cada entrega.</small></span></li>
+        <li><svg aria-hidden="true"><use href="#i-paloma"/></svg><span><strong>Caja sellada</strong><small>Es lo primero que revisamos.</small></span></li>
+        <li><svg aria-hidden="true"><use href="#i-paloma"/></svg><span><strong>Código de lote</strong><small>Revisado en cada pieza.</small></span></li>
+        <li><svg aria-hidden="true"><use href="#i-paloma"/></svg><span><strong>Atomizador</strong><small>Revisado en cada pieza.</small></span></li>
+        <li><svg aria-hidden="true"><use href="#i-paloma"/></svg><span><strong>Video antes de la entrega</strong><small>Te lo mandamos si lo pides.</small></span></li>
+      </ul>
+      <p class="originales-politica"><strong>Si recibes una pieza que no corresponde a lo que pediste,</strong> la cambiamos o te devolvemos tu dinero.</p>
+      <p class="originales-nota">Avísanos por WhatsApp dentro de las 48 horas de recibirlo, con fotos o video. <a href="/terminos.html#garantia">Ver la garantía completa</a></p>
+    </div>
   </div>
+</section>
+</main>
+
+<div class="flotantes" id="flotantes">
+  <a class="flotante spes-flotante" id="spes-flotante" href="https://wa.me/522206172818" target="_blank" rel="noopener" aria-label="¿Te interesa una página como esta? Escríbele a Spes Systems por WhatsApp"><img src="/assets/img/spes-systems.png" alt="" width="40" height="40" loading="lazy"><span class="flotante-texto">¿Te interesa una página como esta?</span></a>
+  <a class="flotante fb-flotante" id="fb-flotante" href="https://facebook.com/cocoycuero" target="_blank" rel="noopener" aria-label="Síguenos en Facebook (Coco &amp; Cuero)"><svg aria-hidden="true"><use href="#i-facebook"/></svg><span class="flotante-texto">Facebook</span></a>
+  <a class="flotante ig-flotante" id="ig-flotante" href="https://instagram.com/cocoycuero" target="_blank" rel="noopener" aria-label="Síguenos en Instagram (@cocoycuero)"><svg aria-hidden="true"><use href="#i-instagram"/></svg><span class="flotante-texto">Instagram</span></a>
+  <a class="flotante wa-flotante" id="wa-flotante" href="#" target="_blank" rel="noopener" aria-label="Escríbenos por WhatsApp"><svg aria-hidden="true"><use href="#i-whatsapp"/></svg><span class="wa-flotante-texto">¿Dudas? Escríbenos</span></a>
 </div>
 
 <footer class="pie">
   <div class="caja pie-caja">
-    <div>
-      <img class="pie-logo" src="/assets/img/logo-claro.png" alt="Coco & Cuero" width="190">
-      <p class="pie-chico">Perfumería · Guadalajara, Zamora y Morelia</p>
+    <div class="pie-marca">
+      <img class="pie-logo" src="/assets/img/logo-claro.png" alt="Coco &amp; Cuero" width="168" height="123" loading="lazy">
+      <p>Perfumería · Guadalajara, Zamora y Morelia</p>
     </div>
-    <div class="pie-chico pie-enlaces">
-      <p>
-        <a href="#" id="wa-pie">WhatsApp</a>
-        <a href="#" id="ig-pie">Instagram</a>
-        <a href="#" id="fb-pie">Facebook</a>
-      </p>
-      <p><a href="/terminos.html">Términos y condiciones</a></p>
-      <p>&copy; <span id="anio"></span> Coco &amp; Cuero</p>
+    <nav class="pie-col" aria-label="Tienda">
+      <h3>Tienda</h3>
+      <a href="#catalogo">Catálogo</a>
+      <a href="#pedido">Cómo pedir</a>
+      <a href="#originales">Originales</a>
+      <a href="/terminos.html">Términos y condiciones</a>
+    </nav>
+    <div class="pie-col pie-enlaces">
+      <h3>Contacto</h3>
+      <a href="#" id="wa-pie">WhatsApp</a>
+      <a href="#" id="ig-pie">Instagram</a>
+      <a href="#" id="fb-pie">Facebook</a>
     </div>
   </div>
-  <div class="caja pie-spes">
-    <a class="spes-pie" id="spes-pie" href="https://wa.me/522206172818" target="_blank" rel="noopener" aria-label="¿Te interesa una página como esta? Escríbele a Spes Systems por WhatsApp">
-      <img class="spes-logo" src="/assets/img/spes-systems.png" alt="" width="34" height="34" loading="lazy">
-      <span class="spes-texto">
-        <span class="spes-pregunta">¿Te interesa una página como esta?</span>
-        <span class="spes-detalle">Hecha por <strong>Spes Systems</strong> · páginas web y punto de venta a la medida</span>
-      </span>
-      <span class="spes-flecha" aria-hidden="true">→</span>
-    </a>
+  <div class="caja pie-base">
+    <p>&copy; <span id="anio"></span> Coco &amp; Cuero</p>
+    <div class="pie-spes">
+      <a class="spes-pie" id="spes-pie" href="https://wa.me/522206172818" target="_blank" rel="noopener" aria-label="¿Te interesa una página como esta? Escríbele a Spes Systems por WhatsApp">
+        <img class="spes-logo" src="/assets/img/spes-systems.png" alt="" width="28" height="28" loading="lazy">
+        <span class="spes-texto">
+          <span class="spes-pregunta">¿Te interesa una página como esta?</span>
+          <span class="spes-detalle">Hecha por <strong>Spes Systems</strong> · páginas web y punto de venta a la medida</span>
+        </span>
+        <svg class="spes-flecha" aria-hidden="true"><use href="#i-flecha"/></svg>
+      </a>
+    </div>
   </div>
 </footer>
 

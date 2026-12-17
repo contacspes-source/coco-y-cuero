@@ -1,6 +1,5 @@
 /**
  * Movimiento del sitio público:
- * - una "onda" que nace donde tocas un botón,
  * - las tarjetas de perfume entran escalonadas al filtrar o "ver más",
  * - las secciones de abajo aparecen suavemente al llegar a ellas,
  * - al abrir un perfume, su foto "vuela" de la tarjeta al detalle.
@@ -13,47 +12,12 @@
 const menosMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
 export const sinMovimiento = (): boolean => menosMovimiento.matches;
 
-/** Botones que dejan una onda al tocarlos. */
-const CON_ONDA = [
-  ".boton",
-  ".cuenta-boton",
-  ".panel-boton",
-  ".panel-desplegar",
-  ".circulo",
-  ".barra-fija-boton",
-  ".det-tamano",
-  ".det-compartir",
-  ".chip-activo",
-  ".marcas-todas",
-  ".solo-disponibles",
-  ".panel-listo",
-].join(",");
-
-export function activarOndas(): void {
-  // en iPhone/iPad, :active (el botón que se hunde) solo funciona si hay
-  // quien escuche los toques
+/**
+ * En iPhone/iPad, :active (el botón que responde al dedo) solo funciona
+ * si hay quien escuche los toques.
+ */
+export function escucharToques(): void {
   document.addEventListener("touchstart", () => {}, { passive: true });
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (sinMovimiento() || e.button !== 0) return;
-      const boton = (e.target as Element | null)?.closest<HTMLElement>(CON_ONDA);
-      if (!boton || (boton as HTMLButtonElement).disabled) return;
-      const caja = boton.getBoundingClientRect();
-      const d = Math.max(caja.width, caja.height) * 2.2;
-      const onda = document.createElement("span");
-      onda.className = "onda";
-      onda.setAttribute("aria-hidden", "true");
-      onda.style.width = onda.style.height = `${d}px`;
-      onda.style.left = `${e.clientX - caja.left - d / 2}px`;
-      onda.style.top = `${e.clientY - caja.top - d / 2}px`;
-      boton.append(onda);
-      const quitar = () => onda.remove();
-      onda.addEventListener("animationend", quitar, { once: true });
-      window.setTimeout(quitar, 900); // por si la animación no corre
-    },
-    { passive: true },
-  );
 }
 
 /** Tarjetas nuevas entran una tras otra (máximo ~0.3 s de espera). */

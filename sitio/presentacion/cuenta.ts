@@ -4,6 +4,7 @@
  */
 import { montarCaptcha, type Captcha } from "../../compartido/captcha";
 import { avisar, campo, conBotonOcupado, h, marcarErrores, vaciar } from "../../compartido/dom";
+import { icono } from "./iconos";
 import { urlDeFoto } from "../../compartido/texto";
 import type { PerfumePublico } from "../../compartido/tipos";
 import {
@@ -69,9 +70,11 @@ function nombreCorto(): string {
 
 function actualizarBoton() {
   if (botonCabecera) {
+    // el icono es lo único que se ve en el teléfono; el texto, en pantallas anchas
     vaciar(
       botonCabecera,
-      sesion ? h("span", { clase: "cuenta-hola" }, "Hola, ", h("strong", null, nombreCorto())) : document.createTextNode("Entrar"),
+      icono("cuenta"),
+      sesion ? h("span", { clase: "cuenta-hola" }, "Hola, ", h("strong", null, nombreCorto())) : h("span", { clase: "cuenta-hola" }, "Entrar"),
     );
     botonCabecera.classList.toggle("con-sesion", Boolean(sesion));
     botonCabecera.setAttribute("aria-label", sesion ? `Mi cuenta de ${nombreCorto()}` : "Entrar a mi cuenta");
@@ -116,7 +119,7 @@ function pintarPromo() {
         },
       },
     },
-    "×",
+    icono("cerrar"),
   );
   if (estado === "invitado") {
     vaciar(
@@ -125,7 +128,10 @@ function pintarPromo() {
         "p",
         null,
         h("strong", null, `${PORCENTAJE} de descuento `),
-        "en tu primera compra al crear tu cuenta.",
+        "en tu primera compra",
+        // en el teléfono la franja queda en un renglón
+        h("span", { clase: "promo-largo" }, " al crear tu cuenta"),
+        ".",
       ),
       h(
         "div",
