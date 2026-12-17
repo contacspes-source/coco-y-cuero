@@ -51,6 +51,7 @@ import { abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./
 import { vistaDetalle } from "./detalle";
 import { iniciarFiltros, type GrupoFiltro } from "./filtros";
 import { iniciarMenu } from "./menu";
+import { conPiso } from "./piso";
 import { iniciarPortada } from "./portada";
 import { abrirHoja, cerrarHoja, hojaAbierta } from "./hoja";
 import { medirClicsFacebook, medirClicsInstagram, medirClicsSpes, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
@@ -189,7 +190,7 @@ function tarjeta(p: PerfumePublico): HTMLElement {
       "div",
       { clase: "ficha-foto" },
       foto
-        ? h("img", { src: foto, alt: `${p.marca} ${p.nombre}`, loading: "lazy", decoding: "async", width: 600, height: 600 })
+        ? conPiso(h("img", { src: foto, alt: `${p.marca} ${p.nombre}`, loading: "lazy", decoding: "async", width: 600, height: 600 }))
         : h("span", { clase: "ficha-inicial", "aria-hidden": "true" }, p.nombre.split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase()),
       existencia || decantListo
         ? h(

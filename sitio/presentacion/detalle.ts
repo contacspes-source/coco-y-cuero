@@ -22,6 +22,7 @@ import { precioConBienvenida } from "../negocio/cuenta";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO, GARANTIA, PASOS_DE_COMPRA } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
 import { icono as iconoDeJuego, iconoFamilia, iconoWhatsApp } from "./iconos";
+import { conPiso } from "./piso";
 
 const pesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 
@@ -221,7 +222,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
     h(
       "div",
       { clase: "det-foto" },
-      foto ? h("img", { src: foto, alt: `${p.marca} ${p.nombre}`, width: 900, height: 900 }) : h("span", { clase: "ficha-inicial" }, p.nombre[0] ?? ""),
+      foto ? conPiso(h("img", { src: foto, alt: `${p.marca} ${p.nombre}`, width: 900, height: 900 })) : h("span", { clase: "ficha-inicial" }, p.nombre[0] ?? ""),
     ),
     h(
       "div",
@@ -294,7 +295,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
                     href: acc.enlace(o),
                     al: { click: (e) => { e.preventDefault(); acc.abrirOtro(o); } },
                   },
-                  h("span", { clase: "det-similar-foto" }, src ? h("img", { src, alt: "", loading: "lazy", decoding: "async", width: 300, height: 300 }) : null),
+                  h("span", { clase: "det-similar-foto" }, src ? conPiso(h("img", { src, alt: "", loading: "lazy", decoding: "async", width: 300, height: 300 })) : null),
                   h("span", { clase: "det-similar-marca" }, o.marca),
                   h("span", { clase: "det-similar-nombre" }, o.nombre),
                   h("span", { clase: "det-similar-precio" }, desde === null ? "" : pesos.format(desde)),

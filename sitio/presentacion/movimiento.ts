@@ -148,6 +148,8 @@ function calcar(img: HTMLImageElement, src: string): HTMLImageElement {
   copia.style.top = `${img.offsetTop}px`;
   copia.style.width = `${img.offsetWidth}px`;
   copia.style.height = `${img.offsetHeight}px`;
+  // si la foto está apoyada en la orilla de su ficha, la copia también
+  copia.style.translate = getComputedStyle(img).translate;
   copia.style.setProperty("view-transition-name", NOMBRE);
   img.after(copia);
   img.style.visibility = "hidden";
