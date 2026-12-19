@@ -40,6 +40,8 @@ import {
   POR_PAGINA,
   porPartes,
   textoVerMas,
+  protagonistas,
+  semillaDelDia,
   type Filtros,
   type Orden,
 } from "../negocio/catalogo";
@@ -696,11 +698,18 @@ vaciar($("pedido-datos"), listaDatos("Formas de pago", FORMAS_DE_PAGO), listaDat
 for (const e of document.querySelectorAll("[data-porcentaje]")) e.textContent = `${Math.round(DESCUENTO_BIENVENIDA * 100)} %`;
 
 // ------------------------------------------------------------ portada
-// Las tres láminas abren el catálogo ya filtrado por su categoría.
-const portada = iniciarPortada($("laminas"), (categoria: ClaveCategoria) => {
-  cambiar({ categoria });
-  $("catalogo").scrollIntoView({ behavior: sinPrisa() ? "auto" : "smooth", block: "start" });
-});
+// Las categorías abren el catálogo ya filtrado; el perfume protagonista abre su detalle.
+const portada = iniciarPortada(
+  { categorias: $("portada-cats"), escena: $("escena") },
+  {
+    alElegir: (categoria: ClaveCategoria) => {
+      cambiar({ categoria });
+      $("catalogo").scrollIntoView({ behavior: sinPrisa() ? "auto" : "smooth", block: "start" });
+    },
+    enlace: (p) => enlaceDe(p),
+    abrir: (p, foto) => abrirConFoto(foto, () => abrirDetalle(p)),
+  },
+);
 
 // ------------------------------------------------------------ menú del teléfono
 const cuentaBoton = $<HTMLButtonElement>("cuenta-boton");
@@ -759,6 +768,7 @@ function cargar() {
       // una marca que ya no está en el catálogo (enlace viejo) se ignora
       if (filtros.marca && !marcasDe(perfumes).some((m) => m.clave === filtros.marca)) filtros = { ...filtros, marca: null };
       portada.conCuentas(conteos(perfumes, SIN_FILTROS).categorias);
+      portada.conPerfumes(protagonistas(perfumes, semillaDelDia(new Date())));
       pintar();
       // con los perfumes ya en su lugar, lo de abajo aparece al llegar a ello
       if (!revelando) {
