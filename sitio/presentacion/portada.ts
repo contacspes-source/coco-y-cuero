@@ -15,7 +15,7 @@ import { urlDeFoto } from "../../compartido/texto";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { letreroExistencia, precioDesde } from "../negocio/catalogo";
 import { icono } from "./iconos";
-import { sinMovimiento } from "./movimiento";
+import { recortar, sinMovimiento } from "./movimiento";
 import { conPiso } from "./piso";
 
 /** Cada cuánto cambia el perfume de la portada. */
@@ -175,9 +175,13 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     escena.classList.add("lista");
     pausas.delete("cargando");
     reiniciarReloj();
-    // la foto que sigue ya queda pedida, para que el próximo cambio no espere
+    // la foto que sigue ya queda pedida y recortada, para que el próximo cambio no espere
     const sigue = lista.length > 1 ? urlDeFoto(lista[(n + 1) % lista.length]!.imagenUrl) : null;
-    if (sigue) new Image().src = sigue;
+    if (sigue) {
+      const previa = new Image();
+      previa.addEventListener("load", () => void recortar(previa), { once: true });
+      previa.src = sigue;
+    }
   }
 
   function ir(destino: number) {
@@ -207,11 +211,24 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       "load",
       () => {
         clearTimeout(plazo);
-        // un cuadro después, para que la entrada parta de su estado oculto
-        requestAnimationFrame(() => {
-          if (mio === turno) mostrar(capa, p, n);
-          else capa.remove();
-        });
+        // El frasco va recortado (sin su cuadro blanco) y sólido encima del
+        // círculo; fundido con multiply, el círculo se transparentaba en los
+        // frascos claros. Si la foto no se puede recortar, se funde como antes.
+        // (conPiso ya midió la foto original: su listener corre antes que este)
+        void recortar(img)
+          .then(async (url) => {
+            if (!url || mio !== turno) return;
+            img.src = url;
+            img.classList.add("recortada");
+            await img.decode().catch(() => undefined);
+          })
+          .finally(() => {
+            // un cuadro después, para que la entrada parta de su estado oculto
+            requestAnimationFrame(() => {
+              if (mio === turno) mostrar(capa, p, n);
+              else capa.remove();
+            });
+          });
       },
       { once: true },
     );
