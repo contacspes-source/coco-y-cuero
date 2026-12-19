@@ -219,6 +219,9 @@ describe("ServicioVentas", () => {
     async borrarCliente(id: number) { this.bajas = this.bajas.filter((x) => x !== id); }
     async crearEnlaceCuenta() { return { codigo: "0".repeat(32), venceEn: "2026-12-18T00:00:00Z" }; }
     async listarPedidos() { return []; }
+    async buscarPedidos() { return { filas: [], total: 0, parcial: false }; }
+    async pedido() { return null; }
+    async pedidosPendientes() { return { abiertos: [], entregados: 0, cancelados: 0 }; }
     async crearPedido(p: NuevoPedido) { this.creados.push(p); return 1; }
     pagos: [number, number, string, string][] = [];
     async registrarPago(id: number, monto: number, forma: string, nota: string) { this.pagos.push([id, monto, forma, nota]); }

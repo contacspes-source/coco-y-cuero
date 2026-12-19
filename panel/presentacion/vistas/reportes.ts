@@ -28,7 +28,7 @@ import { servicios } from "../estado";
 import type { PedidoAdmin } from "../../../compartido/tipos";
 import type { ResumenCobrado } from "../../negocio/cobrado";
 import { calcularCobrado, cargarPedidosParaCobros, panelCobrado, panelPorDia } from "./cobrado";
-import { campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
+import { avisar, campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 
 // se recuerda mientras el panel esté abierto
 let periodo: Periodo = "mes";
@@ -296,7 +296,12 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
   let rangoActual: Rango | null = null;
   // los pedidos (con sus pagos) se piden una vez por visita; cambiar de periodo solo recalcula
   let pedidos: Promise<PedidoAdmin[] | null> | null = null;
-  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch(() => ((pedidos = null), null)));
+  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch((e) => {
+    // se dice: antes fallaba en silencio y la parte de "cobrado" simplemente no salía
+    avisar(`No se pudo calcular lo cobrado: ${mensajeDe(e)}`, "error");
+    pedidos = null;
+    return null;
+  }));
 
   descargar.addEventListener("click", () => {
     if (!actual || !rangoActual) return;
@@ -386,7 +391,12 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
       const [r, g, lista] = await Promise.all([
         servicios.reportes.obtener(rango, tipo),
         // los gastos son del negocio entero: solo en "Todo"
-        tipo === "todo" ? servicios.gastos.resumen(rango.desde, rango.hasta).catch(() => null) : Promise.resolve(null),
+        tipo === "todo"
+          ? servicios.gastos.resumen(rango.desde, rango.hasta).catch((e) => {
+              avisar(`No se pudieron sumar los gastos: ${mensajeDe(e)} La ganancia neta no se muestra.`, "error");
+              return null;
+            })
+          : Promise.resolve(null),
         // lo cobrado y el por día: si falla, el reporte sale igual
         pedidosConPagos(),
       ]);

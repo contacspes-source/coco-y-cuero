@@ -173,6 +173,7 @@ describe("ServicioReportes", () => {
       tipos.push(t);
       return aReporte({ ...crudo, desde: d, hasta: h }) as Reporte;
     },
+    ventasEntregadas: async () => [],
   };
   const s = new ServicioReportes(repo, () => hoy);
 

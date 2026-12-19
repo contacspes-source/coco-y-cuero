@@ -7,6 +7,7 @@ import type {
   TipoPerfume,
 } from "../../compartido/tipos";
 import type { RepositorioCatalogo } from "./contratos";
+import { filasSiExiste, revisar, todasLasFilas } from "./consulta";
 import { traducirError } from "./errores";
 import { supabase } from "./supabase";
 
@@ -30,12 +31,6 @@ interface FilaNota {
   id: number;
   nombre: string;
   familia_olfativa: { nombre: string } | null;
-}
-
-/** Lanza el error ya traducido si la respuesta trae uno. */
-function revisar<T>(r: { data: T | null; error: unknown }): T {
-  if (r.error) throw traducirError(r.error);
-  return r.data as T;
 }
 
 export class RepositorioCatalogoSupabase implements RepositorioCatalogo {
@@ -66,29 +61,33 @@ export class RepositorioCatalogoSupabase implements RepositorioCatalogo {
   async listarPerfumes(): Promise<Perfume[]> {
     const db = supabase();
     try {
+      // Las tres se leen por páginas: Supabase corta en 1 000 renglones sin avisar.
       const [perfumes, costos, existencias] = await Promise.all([
-        db
-          .from("perfume")
-          .select(
-            "id, nombre, tipo, genero_id, categoria_id, imagen_url, descripcion, publicado, actualizado_en," +
-              " marca(nombre), presentacion(id, ml, precio_venta), perfume_nota(nota_id)",
-          )
-          .order("id"),
+        todasLasFilas<FilaPerfume>((desde, hasta) =>
+          db
+            .from("perfume")
+            .select(
+              "id, nombre, tipo, genero_id, categoria_id, imagen_url, descripcion, publicado, actualizado_en," +
+                " marca(nombre), presentacion(id, ml, precio_venta), perfume_nota(nota_id)",
+            )
+            .order("id")
+            .range(desde, hasta),
+        ),
         // la vista solo trae costos si quien pregunta es administrador
-        db.from("margen_actual").select("presentacion_id, costo"),
-        // inventario privado (solo admin). Si la migración 020 aún no se
-        // aplica, la tabla no existe: el catálogo carga igual, sin piezas.
-        db.from("existencia").select("presentacion_id, piezas"),
+        todasLasFilas<{ presentacion_id: number; costo: number | null }>((desde, hasta) =>
+          db.from("margen_actual").select("presentacion_id, costo").order("presentacion_id").range(desde, hasta),
+        ),
+        // inventario privado (solo admin). Solo se tolera que la tabla aún no
+        // exista (migración 020 sin aplicar): entonces el catálogo carga sin
+        // piezas. Cualquier otro error se muestra; antes se veía como "sin inventario".
+        filasSiExiste<{ presentacion_id: number; piezas: number }>((desde, hasta) =>
+          db.from("existencia").select("presentacion_id, piezas").order("presentacion_id").range(desde, hasta),
+        ),
       ]);
-      const piezasPorPresentacion = new Map<number, number>(
-        existencias.error ? [] : (existencias.data ?? []).map((x: { presentacion_id: number; piezas: number }) => [x.presentacion_id, x.piezas]),
-      );
+      const piezasPorPresentacion = new Map<number, number>((existencias ?? []).map((x) => [x.presentacion_id, x.piezas]));
+      const costoPorPresentacion = new Map<number, number | null>(costos.map((c) => [c.presentacion_id, c.costo]));
 
-      const costoPorPresentacion = new Map<number, number | null>(
-        revisar(costos).map((c: { presentacion_id: number; costo: number | null }) => [c.presentacion_id, c.costo]),
-      );
-
-      return (revisar(perfumes) as unknown as FilaPerfume[]).map((p) => ({
+      return perfumes.map((p) => ({
         id: p.id,
         marca: p.marca?.nombre ?? "",
         nombre: p.nombre,

@@ -2,7 +2,7 @@
 import type { ClienteAdmin, ClienteEditable } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { duplicadosPorTelefono, enlaceWhatsApp, esActivo, filtrarClientes } from "../../negocio/ventas";
-import { estado, recargarVentas, servicios } from "../estado";
+import { estado, recargarClientes, servicios } from "../estado";
 import { avisar, campo, confirmar, iconoWhatsApp, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { chipEstado } from "./pedidos";
@@ -152,7 +152,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
           try {
             const id = await conBotonOcupado(boton, "Guardando…", async () => {
               const id = await servicios.ventas.guardarCliente(datos);
-              await recargarVentas();
+              await recargarClientes();
               return id;
             });
             avisar(esNuevo ? "Cliente dado de alta." : "Datos guardados.", "exito");
@@ -193,7 +193,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     try {
       if (c.activo) await servicios.ventas.darDeBajaCliente(c.id);
       else await servicios.ventas.reactivarCliente(c.id);
-      await recargarVentas();
+      await recargarClientes();
       avisar(c.activo ? `${c.nombre} quedó dado de baja.` : `${c.nombre} vuelve a estar activo.`, "exito");
       navegar(c.activo ? "#/clientes" : `#/clientes/${c.id}`);
     } catch (e) {
@@ -214,7 +214,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     if (!ok) return;
     try {
       await servicios.ventas.borrarCliente(c.id);
-      await recargarVentas();
+      await recargarClientes();
       avisar(`${c.nombre} se borró.`, "exito");
       navegar("#/clientes");
     } catch (e) {

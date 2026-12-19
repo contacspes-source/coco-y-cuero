@@ -6,10 +6,11 @@
 import "../estilos.css";
 import "../movimiento.css";
 import { esDeSesion, mensajeDe } from "../negocio/errores";
-import { estado, recargar, recargarVentas, servicios } from "./estado";
-import { avisar, cargando, confirmar, h, icono, vaciar } from "./ui";
+import { asegurarClientes, asegurarVentas, cargarCliente, cargarFiados, cargarPedido, estado, recargar, servicios } from "./estado";
+import { avisar, cargando, confirmar, estadoDeError, h, icono, vaciar } from "./ui";
 import { vistaLogin, vistaNuevaContrasena } from "./vistas/acceso";
 import { vistaCatalogo } from "./vistas/catalogo";
+import { vistaInicio } from "./vistas/inicio";
 import { vistaFormulario } from "./vistas/formulario";
 import { vistaPrecios } from "./vistas/precios";
 import { vistaCliente, vistaClientes } from "./vistas/clientes";
@@ -19,13 +20,14 @@ import { vistaDeudores } from "./vistas/deudores";
 import { vistaReportes } from "./vistas/reportes";
 import { vistaCompras } from "./vistas/compras";
 import { vistaInventario } from "./vistas/inventario";
-import { rutaAjuste, rutaDeInventario } from "../negocio/navegacion";
+import { MENU, MENU_MOVIL, estaEnBarraMovil, rutaAjuste, rutaDeInventario, type EnlaceDeMenu } from "../negocio/navegacion";
 import { vistaDecants } from "./vistas/decants";
 import { pestanaDeEtiquetas, vistaEtiquetas } from "./vistas/etiquetas";
 import { vistaRifas } from "./vistas/rifas";
 import { vistaVitrina } from "./vistas/vitrina";
 import { pantallaDePreventa, vistaPreventa } from "./vistas/preventa";
 import { tituloDeRuta } from "../negocio/navegacion";
+import "../sistema.css";
 import { conectar, entrarA, iniciar, irAlScroll, numeroActual, numeroDelNavegador, recordarScroll, reemplazar, seccionDelMenu } from "./navegacion";
 
 const raiz = document.getElementById("app")!;
@@ -73,7 +75,8 @@ async function entrar(correo: string) {
     );
     return;
   }
-  if (!/^#\//.test(location.hash)) history.replaceState(history.state, "", "#/");
+  // el panel abre en Inicio (antes abría en el Catálogo)
+  if (!/^#\//.test(location.hash)) history.replaceState(history.state, "", "#/inicio");
   iniciar();
   pintarMarco();
   enrutar();
@@ -82,96 +85,93 @@ async function entrar(correo: string) {
 // ------------------------------------------------------------ marco
 const contenido = h("main", { id: "contenido", clase: "contenido", tabindex: -1 });
 
-/** Menú lateral (en teléfono se vuelve una barra arriba, ver estilos.css). */
+/**
+ * Marco del panel. En computadora: barra lateral con el menú por grupos.
+ * En tableta vertical y teléfono: barra de abajo con lo de todos los
+ * días y "Más", que abre el menú completo.
+ */
 function pintarMarco() {
-  const enlace = (ruta: string, texto: string, nombreIcono: string) =>
-    h("a", { href: ruta, dataset: { ruta } }, h("span", { clase: "nav-icono", "aria-hidden": "true" }, icono(nombreIcono)), h("span", { clase: "nav-texto" }, texto));
+  const enlace = (e: EnlaceDeMenu, clase: string, alTocar?: () => void) =>
+    h("a", { href: e.ruta, clase, dataset: { ruta: e.ruta }, al: alTocar ? { click: alTocar } : undefined }, h("span", { clase: "menu-icono", "aria-hidden": "true" }, icono(e.icono)), h("span", { clase: "menu-texto" }, e.texto));
+  const grupos = (alTocar?: () => void) =>
+    MENU.flatMap((g): HTMLElement[] => [...(g.titulo ? [h("p", { clase: "menu-grupo" }, g.titulo)] : []), ...g.enlaces.map((e) => enlace(e, "menu-enlace", alTocar))]);
+
+  const salir = async () => {
+    if (estado.sucio && !(await confirmar({ titulo: "¿Salir sin guardar?", texto: "Tienes cambios sin guardar en este perfume.", aceptar: "Salir", peligro: true }))) return;
+    await servicios.sesion.salir();
+    mostrarLogin();
+  };
+  const marca = () =>
+    h(
+      "a",
+      { clase: "lateral-marca", href: "#/inicio" },
+      h("img", { src: "/assets/img/logo-marca.png", alt: "", width: 34, height: 34 }),
+      h("span", null, "Coco & Cuero", h("small", null, "Panel")),
+    );
+
+  // menú completo para pantallas chicas (lo abre "Más")
+  const hoja = h("dialog", { clase: "hoja-menu", "aria-label": "Menú" });
+  const cerrarHoja = () => hoja.close();
+  hoja.addEventListener("click", (e) => { if (e.target === hoja) hoja.close(); });
+  vaciar(
+    hoja,
+    h("header", { clase: "hoja-menu-cabecera" }, h("h2", null, "Menú"), h("button", { type: "button", clase: "boton-icono", "aria-label": "Cerrar menú", al: { click: cerrarHoja } }, "×")),
+    h("nav", { clase: "menu menu-hoja", "aria-label": "Todas las secciones" }, grupos(cerrarHoja)),
+    h(
+      "footer",
+      { clase: "hoja-menu-pie" },
+      h("span", { clase: "lateral-correo" }, estado.correo ?? ""),
+      h("a", { href: "/", target: "_blank", rel: "noopener", clase: "boton boton-fantasma boton-chico" }, "Ver sitio"),
+      h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cerrarHoja(); void salir(); } } }, "Salir"),
+    ),
+  );
+
   raiz.classList.add("con-marco");
   vaciar(
     raiz,
     h(
       "aside",
-      { clase: "barra-lateral" },
-      h(
-        "a",
-        { clase: "marca", href: "#/" },
-        h("img", { src: "/assets/img/logo-marca.png", alt: "", width: 38, height: 38 }),
-        h("span", null, "Coco & Cuero", h("small", null, "Panel")),
-      ),
-      // la acción más usada, siempre a la mano (en el teléfono queda arriba)
-      h("a", { clase: "boton boton-primario boton-venta", href: "#/venta", dataset: { ruta: "#/venta" } }, "＋ Venta"),
-      h(
-        "nav",
-        { clase: "navegacion", "aria-label": "Secciones" },
-        // grupos solo en la barra lateral (en tableta vertical y teléfono se ocultan)
-        h("p", { clase: "nav-grupo" }, "Vender"),
-        enlace("#/pedidos", "Pedidos", "pedidos"),
-        enlace("#/decants", "Decants", "decants"),
-        enlace("#/etiquetas", "Etiquetas", "etiquetas"),
-        enlace("#/deudores", "Me deben", "deudores"),
-        enlace("#/preventa", "Cotizaciones", "cotizaciones"),
-        enlace("#/rifas", "Rifas", "rifas"),
-        enlace("#/clientes", "Clientes", "clientes"),
-        h("p", { clase: "nav-grupo" }, "Tianguis"),
-        enlace("#/vitrina", "Tianguis", "vitrina"),
-        h("p", { clase: "nav-grupo" }, "Negocio"),
-        enlace("#/", "Catálogo", "catalogo"),
-        // Precios e inventario van juntos (Precios es una pestaña de Inventario)
-        enlace("#/inventario", "Inventario", "inventario"),
-        enlace("#/compras", "Compras", "compras"),
-        enlace("#/reportes", "Reportes", "reportes"),
-      ),
+      { clase: "lateral" },
+      marca(),
+      // la acción más usada, siempre a la mano
+      h("a", { clase: "boton lateral-venta", href: "#/venta", dataset: { ruta: "#/venta" } }, icono("venta"), "Nueva venta"),
+      h("nav", { clase: "menu", "aria-label": "Secciones" }, grupos()),
       h(
         "div",
-        { clase: "usuario" },
-        h("a", { href: "/", target: "_blank", rel: "noopener", clase: "ver-sitio" }, "Ver sitio ↗"),
-        // en el teléfono el menú de abajo ya no tiene lugar: la vitrina va arriba
-        h("a", { href: "#/preventa", clase: "atajo-vitrina atajo-arriba", dataset: { ruta: "#/preventa" } }, icono("cotizaciones"), "Cotizar"),
-        h("a", { href: "#/vitrina", clase: "atajo-vitrina", dataset: { ruta: "#/vitrina" } }, icono("vitrina"), "Tianguis"),
-        h("a", { href: "#/etiquetas", clase: "atajo-vitrina", dataset: { ruta: "#/etiquetas" } }, icono("etiquetas"), "Etiquetas"),
-        h("span", { clase: "usuario-correo", title: estado.correo ?? "" }, estado.correo ?? ""),
-        h(
-          "button",
-          {
-            clase: "boton boton-fantasma boton-chico",
-            al: {
-              click: async () => {
-                if (estado.sucio && !(await confirmar({ titulo: "¿Salir sin guardar?", texto: "Tienes cambios sin guardar en este perfume.", aceptar: "Salir", peligro: true }))) return;
-                await servicios.sesion.salir();
-                mostrarLogin();
-              },
-            },
-          },
-          "Salir",
-        ),
+        { clase: "lateral-pie" },
+        h("a", { href: "/", target: "_blank", rel: "noopener", clase: "lateral-sitio" }, "Ver sitio", icono("externo")),
+        h("span", { clase: "lateral-correo", title: estado.correo ?? "" }, estado.correo ?? ""),
+        h("button", { type: "button", clase: "lateral-salir", al: { click: () => void salir() } }, icono("salir"), "Salir"),
       ),
     ),
+    h("header", { clase: "cabecera-movil" }, marca()),
     contenido,
+    h(
+      "nav",
+      { clase: "barra-movil", "aria-label": "Secciones principales" },
+      enlace(MENU_MOVIL[0]!, "barra-movil-enlace"),
+      enlace(MENU_MOVIL[1]!, "barra-movil-enlace"),
+      h("a", { href: "#/venta", clase: "barra-movil-venta", dataset: { ruta: "#/venta" }, "aria-label": "Nueva venta" }, icono("venta")),
+      enlace(MENU_MOVIL[2]!, "barra-movil-enlace"),
+      h("button", { type: "button", clase: "barra-movil-enlace barra-movil-mas", al: { click: () => hoja.showModal() } }, h("span", { clase: "menu-icono", "aria-hidden": "true" }, icono("mas")), h("span", { clase: "menu-texto" }, "Más")),
+    ),
+    hoja,
   );
 }
 
 /**
- * Si el menú tiene su propio scroll (barra lateral en pantalla bajita o
- * barra de arriba en iPad vertical) y la sección
- * activa quedó fuera de vista, lo desplaza hasta mostrarla. Solo mueve el
+ * Si el menú lateral tiene scroll propio (pantalla bajita) y la sección
+ * activa quedó fuera de vista, lo recorre hasta mostrarla. Solo mueve el
  * menú, nunca la página.
  */
 function mostrarEnlaceActivo() {
-  const nav = document.querySelector<HTMLElement>(".navegacion");
+  const nav = document.querySelector<HTMLElement>(".lateral .menu");
   const activo = nav?.querySelector<HTMLElement>("a.activo");
-  if (!nav || !activo) return;
+  if (!nav || !activo || nav.scrollHeight <= nav.clientHeight + 1) return;
   const caja = nav.getBoundingClientRect();
   const a = activo.getBoundingClientRect();
-  // barra lateral (computadora): scroll vertical
-  if (nav.scrollHeight > nav.clientHeight + 1) {
-    if (a.top < caja.top) nav.scrollTop -= caja.top - a.top + 12;
-    else if (a.bottom > caja.bottom) nav.scrollTop += a.bottom - caja.bottom + 12;
-  }
-  // barra arriba (iPad vertical): scroll horizontal
-  if (nav.scrollWidth > nav.clientWidth + 1) {
-    if (a.left < caja.left) nav.scrollLeft -= caja.left - a.left + 12;
-    else if (a.right > caja.right) nav.scrollLeft += a.right - caja.right + 12;
-  }
+  if (a.top < caja.top) nav.scrollTop -= caja.top - a.top + 12;
+  else if (a.bottom > caja.bottom) nav.scrollTop += a.bottom - caja.bottom + 12;
 }
 
 // ------------------------------------------------------------ rutas
@@ -205,26 +205,54 @@ function enrutar(forzar = false) {
   rutaActual = ruta;
   const { nueva, scroll } = entrarA(ruta);
 
-  document.querySelectorAll<HTMLElement>(".navegacion a, .atajo-vitrina").forEach((a) => {
-    a.classList.toggle("activo", a.dataset.ruta === seccionDelMenu(ruta));
+  const seccion = seccionDelMenu(ruta);
+  document.querySelectorAll<HTMLElement>("[data-ruta]").forEach((a) => {
+    const activo = a.dataset.ruta === seccion;
+    a.classList.toggle("activo", activo);
+    if (activo) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   });
+  document.querySelector(".barra-movil-mas")?.classList.toggle("activo", !estaEnBarraMovil(seccion));
   mostrarEnlaceActivo();
 
-  // secciones de ventas: se recargan al entrar para ver siempre lo último
-  const ventas = /^#\/(pedidos|clientes|venta|deudores|decants|inventario|preventa)/.test(ruta);
-  if (ventas) {
+  // cada pantalla pide solo lo que usa (antes todas bajaban todos los pedidos y clientes)
+  const preparar = loQueNecesita(ruta);
+  if (preparar) {
     vaciar(contenido, cargando());
-    recargarVentas()
+    preparar()
       .then(() => {
         if (rutaActual === ruta) pintarRuta(ruta, nueva, scroll);
       })
       .catch((e) => {
-        avisar(mensajeDe(e), "error");
-        if (esDeSesion(e)) sesionVencida();
+        if (esDeSesion(e)) {
+          avisar(mensajeDe(e), "error");
+          sesionVencida();
+          return;
+        }
+        // antes la pantalla se quedaba en "Cargando…" para siempre
+        if (rutaActual === ruta) vaciar(contenido, estadoDeError(mensajeDe(e), () => enrutar(true)));
       });
     return;
   }
   pintarRuta(ruta, nueva, scroll);
+}
+
+/**
+ * Qué hay que traer de la base antes de pintar una ruta. null = nada
+ * (la pantalla pide lo suyo o usa el catálogo que ya está cargado).
+ */
+function loQueNecesita(ruta: string): (() => Promise<void>) | null {
+  const pedido = /^#\/pedidos\/(\d+)$/.exec(ruta);
+  if (pedido) return () => cargarPedido(Number(pedido[1]));
+  // la lista de pedidos se pagina en la base: no necesita nada en memoria
+  if (/^#\/pedidos$/.test(ruta)) return null;
+  const cliente = /^#\/clientes\/(\d+)$/.exec(ruta);
+  if (cliente) return () => cargarCliente(Number(cliente[1]));
+  if (ruta === "#/deudores") return cargarFiados;
+  if (/^#\/(clientes|venta|pedidos\/nuevo|preventa)/.test(ruta)) return asegurarClientes;
+  // estas sí recorren el historial completo (ventas por perfume, por día…)
+  if (/^#\/(decants|inventario)/.test(ruta)) return asegurarVentas;
+  return null;
 }
 
 function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
@@ -238,7 +266,9 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   const preventa = pantallaDePreventa(ruta);
   const inventario = rutaDeInventario(ruta);
   const etiquetas = pestanaDeEtiquetas(ruta);
-  if (perfume) {
+  if (ruta === "#/inicio") {
+    vista = vistaInicio(sesionVencida);
+  } else if (perfume) {
     vista = vistaFormulario(perfume[1]!, sesionVencida);
   } else if (ruta === "#/reportes") {
     vista = vistaReportes(sesionVencida);

@@ -36,8 +36,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-export function vaciar(el: Element, ...nuevo: Node[]): void {
-  el.replaceChildren(...nuevo);
+export function vaciar(el: Element, ...nuevo: (Node | null | undefined | false)[]): void {
+  el.replaceChildren(...nuevo.filter((n): n is Node => n instanceof Node));
 }
 
 // ------------------------------------------------------------ avisos

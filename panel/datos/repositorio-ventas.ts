@@ -2,6 +2,10 @@ import type {
   CambiosDePedido,
   ClienteAdmin,
   ClienteEditable,
+  FiltroPedidos,
+  PaginaDePedidos,
+  PedidoLigero,
+  PedidosPendientes,
   EstadoPedido,
   FormaPago,
   NuevoPedido,
@@ -10,16 +14,37 @@ import type {
   Rol,
 } from "../../compartido/tipos";
 import type { RepositorioVentas } from "./contratos";
+import { diaSiguiente, inicioDelDia, revisar, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
-function revisar<T>(r: { data: T | null; error: unknown }): T {
-  if (r.error) throw traducirError(r.error);
-  return r.data as T;
-}
-
 const num = (v: unknown) => Number(v ?? 0);
 const texto = (v: unknown) => (v === null || v === undefined ? null : String(v));
+
+const ESTADOS_ACTIVOS: EstadoPedido[] = ["consultado", "apartado", "comprado"];
+/** Cuántos pagos recientes se revisan al filtrar por forma de pago. */
+const TOPE_PAGOS_POR_FORMA = 500;
+const ORDEN: Record<FiltroPedidos["orden"], [string, boolean]> = {
+  recientes: ["creado_en", false],
+  antiguos: ["creado_en", true],
+  precio: ["precio_pactado", false],
+  saldo: ["saldo", false],
+};
+
+/**
+ * Condición "o" de PostgREST para una palabra: aparece en el cliente, su
+ * teléfono, la marca o el perfume; si es un número, también puede ser el
+ * número de pedido o de cliente. El valor va entre comillas para que una
+ * coma o un paréntesis escritos en el buscador no rompan la consulta.
+ * Exportada para probarla sin red.
+ */
+export function condicionDeBusqueda(palabra: string): string {
+  const limpio = palabra.replace(/[\\"%*]/g, "").replace(/^#/, "");
+  const patron = `"*${limpio}*"`;
+  const partes = ["cliente_nombre", "cliente_telefono", "marca", "perfume"].map((c) => `${c}.ilike.${patron}`);
+  if (/^\d{1,9}$/.test(limpio)) partes.push(`id.eq.${limpio}`, `numero_cliente.eq.${limpio}`);
+  return partes.join(",");
+}
 
 function aPedido(f: Record<string, unknown>): PedidoAdmin {
   return {
@@ -57,7 +82,10 @@ function aPedido(f: Record<string, unknown>): PedidoAdmin {
 
 export class RepositorioVentasSupabase implements RepositorioVentas {
   async listarClientes(): Promise<ClienteAdmin[]> {
-    const filas = revisar(await supabase().rpc("clientes_admin")) as Record<string, unknown>[];
+    // por páginas: con más de 1 000 clientes Supabase cortaba la lista sin avisar
+    const filas = await todasLasFilas<Record<string, unknown>>((desde, hasta) =>
+      supabase().rpc("clientes_admin").order("numero_cliente", { ascending: false }).range(desde, hasta),
+    ).catch((e) => { throw traducirError(e); });
     return filas.map((f) => ({
       id: num(f.id),
       numeroCliente: num(f.numero_cliente),
@@ -116,23 +144,94 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
   }
 
   async listarPedidos(): Promise<PedidoAdmin[]> {
-    // Supabase entrega máximo 1 000 renglones por consulta: se piden por
-    // páginas para que los reportes no se queden cortos cuando haya más ventas.
-    const PAGINA = 1000;
-    const todas: Record<string, unknown>[] = [];
-    for (let desde = 0; ; desde += PAGINA) {
-      const filas = revisar(
-        await supabase()
-          .from("pedido_detalle")
-          .select("*")
-          .order("creado_en", { ascending: false })
-          .order("id", { ascending: false })
-          .range(desde, desde + PAGINA - 1),
-      ) as Record<string, unknown>[];
-      todas.push(...filas);
-      if (filas.length < PAGINA || desde > 50 * PAGINA) break;
-    }
+    const todas = await todasLasFilas<Record<string, unknown>>((desde, hasta) =>
+      supabase().from("pedido_detalle").select("*").order("creado_en", { ascending: false }).order("id", { ascending: false }).range(desde, hasta),
+    ).catch((e) => { throw traducirError(e); });
     return todas.map(aPedido);
+  }
+
+  async buscarPedidos(f: FiltroPedidos, desde: number, cuantos: number): Promise<PaginaDePedidos> {
+    try {
+      // La forma de pago vive en otra tabla (pedido_pago) y la vista no se
+      // puede cruzar desde aquí: primero se piden los pedidos que tienen un
+      // pago así (los más recientes) y luego se filtra por esos números.
+      let ids: number[] | null = null;
+      let parcial = false;
+      if (f.forma) {
+        const pagos = revisar(
+          await supabase().from("pedido_pago").select("pedido_id").eq("forma", f.forma).order("pagado_en", { ascending: false }).limit(TOPE_PAGOS_POR_FORMA),
+        ) as { pedido_id: number }[];
+        parcial = pagos.length >= TOPE_PAGOS_POR_FORMA;
+        ids = [...new Set(pagos.map((x) => num(x.pedido_id)))];
+        if (ids.length === 0) return { filas: [], total: 0, parcial: false };
+      }
+
+      let q = supabase().from("pedido_detalle").select("*", { count: "exact" });
+      if (f.vista === "activos") q = q.in("estado", ESTADOS_ACTIVOS);
+      else if (f.vista !== "todos") q = q.eq("estado", f.vista);
+      if (f.clienteId !== null) q = q.eq("cliente_id", f.clienteId);
+      if (ids) q = q.in("id", ids);
+      if (f.pago === "pagados") q = q.lte("saldo", 0);
+      else if (f.pago === "con-saldo") q = q.gt("saldo", 0).neq("estado", "cancelado");
+      if (f.desde) q = q.gte("creado_en", inicioDelDia(f.desde));
+      if (f.hasta) q = q.lt("creado_en", inicioDelDia(diaSiguiente(f.hasta)));
+      // cada palabra debe aparecer en algún campo (los .or se suman con "y")
+      for (const palabra of f.palabras) q = q.or(condicionDeBusqueda(palabra));
+
+      const [columna, ascendente] = ORDEN[f.orden];
+      q = q.order(columna, { ascending: ascendente });
+      if (columna !== "id") q = q.order("id", { ascending: false });
+      const r = await q.range(desde, desde + cuantos - 1);
+      // pedir una página más allá del final no es un error: es una lista vacía
+      if (r.error && (r.error as { code?: string }).code === "PGRST103") return { filas: [], total: 0, parcial };
+      const filas = revisar(r) as Record<string, unknown>[];
+      return { filas: filas.map(aPedido), total: r.count ?? filas.length, parcial };
+    } catch (e) {
+      throw traducirError(e);
+    }
+  }
+
+  async pedido(id: number): Promise<PedidoAdmin | null> {
+    const filas = revisar(await supabase().from("pedido_detalle").select("*").eq("id", id).limit(1)) as Record<string, unknown>[];
+    return filas[0] ? aPedido(filas[0]) : null;
+  }
+
+  async pedidosPendientes(): Promise<PedidosPendientes> {
+    const db = supabase();
+    const contar = (estado: EstadoPedido) => db.from("pedido").select("id", { count: "exact", head: true }).eq("estado", estado);
+    try {
+      const [abiertos, entregados, cancelados] = await Promise.all([
+        // solo las columnas de la cuenta: así la base no arma historial ni pagos
+        todasLasFilas<Record<string, unknown>>((desde, hasta) =>
+          db
+            .from("pedido_detalle")
+            .select("id, estado, precio_pactado, anticipo, saldo, cliente_id")
+            .or(`estado.in.(${ESTADOS_ACTIVOS.join(",")}),and(estado.eq.entregado,saldo.gt.0)`)
+            .order("id")
+            .range(desde, hasta),
+        ),
+        contar("entregado"),
+        contar("cancelado"),
+      ]);
+      if (entregados.error) throw entregados.error;
+      if (cancelados.error) throw cancelados.error;
+      return {
+        abiertos: abiertos.map(
+          (f): PedidoLigero => ({
+            id: num(f.id),
+            estado: f.estado as EstadoPedido,
+            precioPactado: num(f.precio_pactado),
+            anticipo: num(f.anticipo),
+            saldo: num(f.saldo),
+            clienteId: num(f.cliente_id),
+          }),
+        ),
+        entregados: entregados.count ?? 0,
+        cancelados: cancelados.count ?? 0,
+      };
+    } catch (e) {
+      throw traducirError(e);
+    }
   }
 
   async crearPedido(p: NuevoPedido): Promise<number> {

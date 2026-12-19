@@ -512,3 +512,71 @@ export interface DatosRifas {
   rifas: Rifa[];
   boletos: BoletoRifa[];
 }
+
+// ------------------------------------------------------------------
+// Pedidos: consulta por páginas en el servidor (el panel ya no baja
+// todos los pedidos para pintar la lista).
+// ------------------------------------------------------------------
+
+/** "activos" = solicitados, apartados y comprados. */
+export type VistaDePedidos = "activos" | EstadoPedido | "todos";
+export type PagoDePedidos = "todos" | "pagados" | "con-saldo";
+export type OrdenDePedidos = "recientes" | "antiguos" | "precio" | "saldo";
+
+export interface FiltroPedidos {
+  vista: VistaDePedidos;
+  /** palabras ya separadas; cada una debe aparecer en cliente, teléfono, marca o perfume (o ser el número) */
+  palabras: string[];
+  /** "AAAA-MM-DD", día de México en que se registró. null = sin límite */
+  desde: string | null;
+  hasta: string | null;
+  pago: PagoDePedidos;
+  /** solo pedidos con al menos un pago de esa forma */
+  forma: FormaPago | null;
+  clienteId: number | null;
+  orden: OrdenDePedidos;
+}
+
+export interface PaginaDePedidos {
+  filas: PedidoAdmin[];
+  /** cuántos pedidos cumplen el filtro en total (no solo esta página) */
+  total: number;
+  /** el filtro por forma de pago solo alcanzó a revisar los pagos más recientes */
+  parcial: boolean;
+}
+
+/** Lo mínimo de un pedido para los contadores de arriba de la lista. */
+export interface PedidoLigero {
+  id: number;
+  estado: EstadoPedido;
+  precioPactado: number;
+  anticipo: number;
+  saldo: number;
+  clienteId: number;
+}
+
+export interface PedidosPendientes {
+  /** en curso (solicitado, apartado, comprado) y entregados que aún deben */
+  abiertos: PedidoLigero[];
+  entregados: number;
+  cancelados: number;
+}
+
+/**
+ * Una venta entregada, con lo mínimo para analizarla (por día, por
+ * producto, por marca). La fecha es el día de México en que se entregó,
+ * igual que en reporte_ventas().
+ */
+export interface VentaLigera {
+  pedidoId: number;
+  /** "AAAA-MM-DD" */
+  fecha: string;
+  precio: number;
+  descuento: number;
+  presentacionId: number;
+  /** null = frasco completo */
+  decantMl: number | null;
+  clienteId: number;
+  /** costo registrado en el pedido; null = se estima con el del catálogo */
+  costoReal: number | null;
+}

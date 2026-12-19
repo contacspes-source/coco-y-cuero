@@ -31,13 +31,13 @@ import {
   PAGOS_SIN_DATOS,
   anticipoSugerido,
   descuentoBienvenida,
-  esPrimeraCompra,
+  yaCompro,
   pagoInicialDe,
   precioFinalDe,
   type ClienteDeVenta,
 } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
-import { estado, recargar, recargarVentas, servicios } from "../estado";
+import { estado, recargar, recargarClientes, servicios } from "../estado";
 import { avisar, campo, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 import { botonCancelar, enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
@@ -359,7 +359,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   function armarDescuento() {
     const c = clienteActual();
     // "mostrador" no es una persona: no tiene primera compra
-    const primera = cliente.tipo === "nuevo" || (cliente.tipo === "existente" && esPrimeraCompra(c?.id ?? null, estado.pedidos));
+    const primera = cliente.tipo === "nuevo" || (cliente.tipo === "existente" && c !== null && !yaCompro(c));
     const precio = Number(lista.value) || 0;
     descuento = controlDescuento({
       lista: () => Number(lista.value) || 0,
@@ -449,7 +449,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
                 // ya existe: si la venta falla y reintentas, no se duplica
                 cliente = cliente.tipo === "mostrador" ? { tipo: "mostrador", id } : { tipo: "existente", id };
               });
-              await recargarVentas();
+              await recargarClientes();
               // se entregó: la base descontó una pieza, se refresca el catálogo
               if (pagoInicial === "venta-directa" || pagoInicial === "fiado") await recargar().catch(() => {});
               return r;
@@ -462,7 +462,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
             if (conBoleto) await darBoletoDeVenta(r.pedidoId);
             navegar(`#/pedidos/${r.pedidoId}`);
           } catch (err) {
-            if (cliente.tipo !== "nuevo") await recargarVentas().catch(() => {});
+            if (cliente.tipo !== "nuevo") await recargarClientes().catch(() => {});
             // si el cliente nuevo ya se creó, se muestra elegido
             if (cliente.tipo === "existente" && cliente.id && !buscaCliente.elegido()) {
               const id = cliente.id;
