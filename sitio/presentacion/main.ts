@@ -719,17 +719,28 @@ function sincronizarMenu() {
 
 // ------------------------------------------------------------ arranque
 // Fotos de Supabase por nuestro dominio (/fotos/…), salvo en `npm run dev`.
-// Si alguna no llega por ahí, se intenta directo una vez.
+// Si alguna no llega por ahí, se intenta directo una vez; las del sitio se piden de nuevo una vez.
 usarFotosPorNuestroDominio(!/^(localhost|127\.|\[::1\])/.test(location.hostname));
 document.addEventListener(
   "error",
   (e) => {
     const img = e.target;
     if (!(img instanceof HTMLImageElement) || img.dataset.reintento) return;
-    const directa = urlDirectaDeFoto(img.currentSrc || img.src, SUPABASE_URL);
-    if (!directa) return;
+    const actual = img.currentSrc || img.src;
+    const directa = urlDirectaDeFoto(actual, SUPABASE_URL);
     img.dataset.reintento = "1";
-    img.src = directa;
+    if (directa) {
+      img.src = directa;
+      return;
+    }
+    // una falla de red de un momento (por ejemplo justo al publicar una versión nueva)
+    // no debe dejar la ficha en blanco: se pide una vez más, saltando la copia guardada
+    setTimeout(() => {
+      if (!img.isConnected || (img.complete && img.naturalWidth)) return;
+      const url = new URL(actual, location.href);
+      url.searchParams.set("r", String(Date.now()));
+      img.src = url.toString();
+    }, 1200);
   },
   true,
 );
