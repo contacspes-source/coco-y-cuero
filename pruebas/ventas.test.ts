@@ -77,6 +77,10 @@ function cliente(c: Partial<ClienteAdmin> & { id: number }): ClienteAdmin {
     pedidos: 0,
     pedidosActivos: 0,
     totalEntregado: 0,
+    entregados: null,
+    primeraCompra: null,
+    ultimaCompra: null,
+    saldo: null,
     ...c,
   };
 }
@@ -211,6 +215,9 @@ describe("ServicioVentas", () => {
     creados: NuevoPedido[] = [];
     clientes: ClienteEditable[] = [];
     async listarClientes() { return []; }
+    notasCliente = new Map<number, string>();
+    async notaDeCliente(id: number) { return { disponible: true, nota: this.notasCliente.get(id) ?? "", actualizadoEn: null }; }
+    async guardarNotaDeCliente(id: number, nota: string) { this.notasCliente.set(id, nota); }
     async guardarCliente(c: ClienteEditable) { this.clientes.push(c); return 9; }
     async canales() { return []; }
     bajas: number[] = [];

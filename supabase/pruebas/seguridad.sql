@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 249 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 258 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1695,6 +1695,79 @@ begin
   select count(*)::text into r from public.catalogo_publico where id = perf;
   reset role; insert into _p values (250,'al cerrar el frasco ya no sale','0',r);
   update public.perfume set publicado = true where id = perf;
+end $$;
+
+-- =============================================================
+-- Panel: cifras por cliente y nota interna (migración 035)
+-- =============================================================
+do $$
+declare r text; cli bigint; otro bigint; pres bigint; p1 bigint; p2 bigint; p3 bigint;
+begin
+  select id into pres from public.presentacion order by id limit 1;
+  insert into public.cliente (nombre) values ('Carla Cifras') returning id into cli;
+  insert into public.cliente (nombre) values ('Nadie Compra') returning id into otro;
+  -- dos entregados (uno fiado con saldo) y una solicitud que no cuenta como deuda
+  insert into public.pedido (cliente_id, presentacion_id, precio_pactado) values (cli, pres, 1000) returning id into p1;
+  insert into public.pedido (cliente_id, presentacion_id, precio_pactado) values (cli, pres, 600) returning id into p2;
+  insert into public.pedido (cliente_id, presentacion_id, precio_pactado) values (cli, pres, 400) returning id into p3;
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  perform public.registrar_pago(p1, 1000, 'efectivo', null);
+  perform public.registrar_pago(p2, 200, 'efectivo', null);
+  reset role;
+  update public.pedido set estado = 'apartado' where id in (p1, p2);
+  update public.pedido set estado = 'comprado' where id in (p1, p2);
+  update public.pedido set estado = 'entregado' where id = p1;
+
+  set local role authenticated;
+  select format('%s %s %s %s %s %s', pedidos, pedidos_activos, total_entregado::int, entregados, saldo::int, ultima_compra is not null)
+    into r from public.clientes_admin() where id = cli;
+  reset role; insert into _p values (251,'cifras del cliente: pedidos, en curso, comprado, entregas, saldo','3 2 1000 1 400 t',r);
+
+  set local role authenticated;
+  select format('%s %s %s %s', pedidos, entregados, saldo::int, ultima_compra is null) into r from public.clientes_admin() where id = otro;
+  reset role; insert into _p values (252,'cliente sin pedidos sale en ceros y sin última compra','0 0 0 t',r);
+
+  -- nota interna: el admin la escribe y la lee
+  set local role authenticated;
+  insert into public.cliente_nota (cliente_id, nota) values (cli, 'Le gustan los dulces');
+  select nota into r from public.cliente_nota where cliente_id = cli;
+  reset role; insert into _p values (253,'admin guarda y lee la nota interna','Le gustan los dulces',r);
+
+  set local role authenticated;
+  begin insert into public.cliente_nota (cliente_id, nota) values (otro, '   '); r := 'GUARDO VACIA';
+  exception when check_violation then r := 'bloqueado'; end;
+  reset role; insert into _p values (254,'nota vacía no se guarda','bloqueado',r);
+
+  -- un cliente con cuenta no la lee ni la escribe (ni la suya)
+  perform set_config('request.jwt.claims','{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
+  set local role authenticated;
+  select count(*)::text into r from public.cliente_nota;
+  reset role; insert into _p values (255,'cliente no lee notas internas','0',r);
+  set local role authenticated;
+  begin
+    insert into public.cliente_nota (cliente_id, nota)
+    select id, 'me la escribo yo' from public.cliente where auth_user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+    r := 'ESCRIBIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (256,'cliente no escribe notas internas','bloqueado',r);
+  set local role authenticated;
+  update public.cliente_nota set nota = 'hackeada' where cliente_id = cli;
+  reset role; select nota into r from public.cliente_nota where cliente_id = cli;
+  insert into _p values (257,'cliente no cambia la nota de otro','Le gustan los dulces',r);
+
+  -- visitante sin sesión: nada
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin select count(*)::text into r from public.cliente_nota; r := 'LEYO ' || r;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (258,'anon no lee notas internas','bloqueado',r);
+
+  -- al borrar el cliente se va su nota
+  insert into public.cliente_nota (cliente_id, nota) values (otro, 'temporal');
+  delete from public.cliente where id = otro;
+  select count(*)::text into r from public.cliente_nota where cliente_id = otro;
+  insert into _p values (259,'la nota se borra con el cliente','0',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

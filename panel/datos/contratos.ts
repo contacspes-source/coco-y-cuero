@@ -4,6 +4,7 @@
  * se le puede pasar un repositorio falso en memoria.
  */
 import type {
+  NotaDeCliente,
   CambioDeExistencia,
   CambioDePrecio,
   CambiosDePedido,
@@ -100,6 +101,9 @@ export interface RepositorioVentas {
   reactivarCliente(clienteId: number): Promise<void>;
   /** Para siempre, con su cuenta de acceso. Solo dados de baja y sin pedidos. */
   borrarCliente(clienteId: number): Promise<void>;
+  /** Nota interna (solo admin). Si la tabla no existe, `disponible` va en false. */
+  notaDeCliente(clienteId: number): Promise<NotaDeCliente>;
+  guardarNotaDeCliente(clienteId: number, nota: string): Promise<void>;
   /** Código de un solo uso (7 días) para el QR con que el cliente crea o enlaza su cuenta. */
   crearEnlaceCuenta(clienteId: number): Promise<{ codigo: string; venceEn: string }>;
   /** TODOS los pedidos con historial y pagos. Pesado: solo para lo que de verdad necesita todo. */

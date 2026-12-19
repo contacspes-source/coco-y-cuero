@@ -16,7 +16,7 @@ function cliente(c: Partial<ClienteAdmin> & { id: number }): ClienteAdmin {
   return {
     numeroCliente: 1000 + c.id, nombre: `Cliente ${c.id}`, telefono: null, direccion: null, ciudad: null,
     canal: null, canalDetalle: null, correo: null, rol: "cliente", conCuenta: false, activo: true, bajaEn: null,
-    creadoEn: "2026-10-01T00:00:00Z", pedidos: 0, pedidosActivos: 0, totalEntregado: 0, ...c,
+    creadoEn: "2026-10-01T00:00:00Z", pedidos: 0, pedidosActivos: 0, totalEntregado: 0, entregados: null, primeraCompra: null, ultimaCompra: null, saldo: null, ...c,
   };
 }
 

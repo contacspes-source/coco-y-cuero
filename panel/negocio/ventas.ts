@@ -437,6 +437,7 @@ export function validarCostoReal(costo: number | null, precio: number): Problema
 export function gananciaDe(p: Pick<PedidoAdmin, "precioPactado" | "costoReal">): number | null {
   return p.costoReal === null ? null : p.precioPactado - p.costoReal;
 }
+import { LARGO_DE_NOTA_DE_CLIENTE } from "./clientes";
 
 export class ServicioVentas {
   constructor(private readonly repo: RepositorioVentas) {}
@@ -445,6 +446,15 @@ export class ServicioVentas {
   darDeBajaCliente = (id: number) => this.repo.darDeBajaCliente(id);
   reactivarCliente = (id: number) => this.repo.reactivarCliente(id);
   borrarCliente = (id: number) => this.repo.borrarCliente(id);
+  notaDeCliente = (id: number) => this.repo.notaDeCliente(id);
+  /** Nota interna del cliente: solo la ve el admin. Vacía = se borra. */
+  async guardarNotaDeCliente(id: number, nota: string): Promise<void> {
+    const limpia = nota.trim();
+    if (limpia.length > LARGO_DE_NOTA_DE_CLIENTE) {
+      throw new ErrorDeValidacion([{ campo: "nota", mensaje: `La nota no puede pasar de ${LARGO_DE_NOTA_DE_CLIENTE} caracteres` }]);
+    }
+    await this.repo.guardarNotaDeCliente(id, limpia);
+  }
   /** Genera el código del QR (anula los anteriores de ese cliente). */
   crearEnlaceCuenta = (id: number) => this.repo.crearEnlaceCuenta(id);
   listarPedidos = () => this.repo.listarPedidos();

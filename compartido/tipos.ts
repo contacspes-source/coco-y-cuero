@@ -183,6 +183,20 @@ export interface ClienteAdmin {
   pedidos: number;
   pedidosActivos: number;
   totalEntregado: number;
+  /** Compras entregadas. null = la base todavía no lo manda (migración 035 sin aplicar). */
+  entregados: number | null;
+  /** Fecha de la primera y la última entrega. null = sin compras o sin migración 035. */
+  primeraCompra: string | null;
+  ultimaCompra: string | null;
+  /** Lo que le falta pagar de pedidos apartados, comprados o entregados. null = sin migración 035. */
+  saldo: number | null;
+}
+
+/** Nota interna de un cliente. `disponible: false` = falta la tabla (migración 035). */
+export interface NotaDeCliente {
+  disponible: boolean;
+  nota: string;
+  actualizadoEn: string | null;
 }
 
 export interface ClienteEditable {

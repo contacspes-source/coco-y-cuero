@@ -1,4 +1,5 @@
 import type {
+  NotaDeCliente,
   CambiosDePedido,
   ClienteAdmin,
   ClienteEditable,
@@ -14,7 +15,7 @@ import type {
   Rol,
 } from "../../compartido/tipos";
 import type { RepositorioVentas } from "./contratos";
-import { diaSiguiente, inicioDelDia, revisar, todasLasFilas } from "./consulta";
+import { diaSiguiente, faltaEnEsquema, inicioDelDia, revisar, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
@@ -104,7 +105,30 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
       pedidos: num(f.pedidos),
       pedidosActivos: num(f.pedidos_activos),
       totalEntregado: num(f.total_entregado),
+      // columnas de la migración 035: si no está aplicada llegan sin definir
+      entregados: f.entregados == null ? null : num(f.entregados),
+      primeraCompra: texto(f.primera_compra),
+      ultimaCompra: texto(f.ultima_compra),
+      saldo: f.saldo == null ? null : num(f.saldo),
     }));
+  }
+
+  async notaDeCliente(clienteId: number): Promise<NotaDeCliente> {
+    const { data, error } = await supabase().from("cliente_nota").select("nota, actualizado_en").eq("cliente_id", clienteId).maybeSingle();
+    if (error) {
+      if (faltaEnEsquema(error)) return { disponible: false, nota: "", actualizadoEn: null };
+      throw traducirError(error);
+    }
+    const f = data as { nota?: unknown; actualizado_en?: unknown } | null;
+    return { disponible: true, nota: texto(f?.nota) ?? "", actualizadoEn: texto(f?.actualizado_en) };
+  }
+
+  async guardarNotaDeCliente(clienteId: number, nota: string): Promise<void> {
+    const consulta = nota
+      ? supabase().from("cliente_nota").upsert({ cliente_id: clienteId, nota, actualizado_en: new Date().toISOString() }, { onConflict: "cliente_id" })
+      : supabase().from("cliente_nota").delete().eq("cliente_id", clienteId);
+    const { error } = await consulta;
+    if (error) throw traducirError(error);
   }
 
   async guardarCliente(c: ClienteEditable): Promise<number> {
