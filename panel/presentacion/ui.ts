@@ -74,6 +74,21 @@ export function cargando(texto = "Cargando…"): HTMLElement {
   return h("div", { clase: "cargando" }, h("span", { clase: "giro", "aria-hidden": "true" }), texto);
 }
 
+/**
+ * No se pudo cargar: el mensaje y un botón para volver a intentar.
+ * Es distinto de "no hay datos" a propósito: un error de consulta nunca
+ * debe verse como una lista vacía.
+ */
+export function estadoDeError(mensaje: string, reintentar: () => void): HTMLElement {
+  return h(
+    "div",
+    { clase: "estado-error", role: "alert" },
+    h("p", { clase: "estado-error-titulo" }, "No se pudo cargar"),
+    h("p", { clase: "estado-error-texto" }, mensaje),
+    h("button", { type: "button", clase: "boton boton-fantasma", al: { click: reintentar } }, "Reintentar"),
+  );
+}
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** Ícono de WhatsApp (constante, no viene de datos). */
 /** Íconos de línea del menú (24×24, trazo). */
@@ -91,6 +106,18 @@ const ICONOS: Record<string, string> = {
   vitrina: "M3.5 5h17v11h-17z M9 20h6 M12 16v4 M10 8.5v4l3.5-2z",
   cotizaciones: "M9 3.5h6v3H9z M7.5 5H6a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 18 5h-1.5 M8 11h5 M8 15h3 M16 11h.01 M16 15h.01",
   reportes: "M5 20v-7 M10.5 20V5 M16 20v-10 M21 20H3",
+  inicio: "M4 11.5 12 4l8 7.5 M6 10v9.5h12V10 M10 19.5v-5h4v5",
+  mas: "M5 12h.01 M12 12h.01 M19 12h.01",
+  lista: "M8 6.5h12 M8 12h12 M8 17.5h12 M4 6.5h.01 M4 12h.01 M4 17.5h.01",
+  tablero: "M4 4.5h4.5v15H4z M9.75 4.5h4.5v10h-4.5z M15.5 4.5H20v6.5h-4.5z",
+  cerrar: "M6 6l12 12 M18 6 6 18",
+  salir: "M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4 M15 8l4 4-4 4 M19 12H9.5",
+  externo: "M14 4.5h5.5V10 M19.5 4.5 11 13 M17 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8.5A1.5 1.5 0 0 1 6 7h4.5",
+  sube: "M6 15l6-6 6 6",
+  baja: "M6 9l6 6 6-6",
+  alerta: "M12 4 3 19.5h18z M12 10v4.5 M12 17h.01",
+  descargar: "M12 4v11 M7.5 10.5 12 15l4.5-4.5 M5 19.5h14",
+  venta: "M12 5v14 M5 12h14",
 };
 
 export function icono(nombre: string): SVGSVGElement {

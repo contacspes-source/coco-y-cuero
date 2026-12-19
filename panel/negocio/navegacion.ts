@@ -56,7 +56,7 @@ export function rutaAnterior(h: Historial): string | null {
 
 /** La sección a la que pertenece una ruta (la que se marca en el menú). */
 export function seccionDe(ruta: string): string {
-  const s = /^#\/(pedidos|clientes|precios|compras|reportes|venta|deudores|decants|etiquetas|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
+  const s = /^#\/(inicio|pedidos|clientes|precios|compras|reportes|venta|deudores|decants|etiquetas|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
   // Precios ya no tiene botón propio: es parte de Precios e inventario
   return s === "#/precios" ? "#/inventario" : s;
 }
@@ -64,6 +64,7 @@ export function seccionDe(ruta: string): string {
 /** Nombre corto de una pantalla, para el título y para "← …". */
 export function tituloDeRuta(ruta: string): string {
   const r = ruta || "#/";
+  if (r === "#/inicio") return "Inicio";
   if (r === "#/" || r === "#") return "Catálogo";
   if (/^#\/perfume\/nuevo$/.test(r)) return "Nuevo perfume";
   if (/^#\/perfume\//.test(r)) return "Perfume";
@@ -135,3 +136,70 @@ export function rutaDeInventario(ruta: string): { pestana: PestanaInventario; mo
 /** Ruta canónica de un ajuste (para los enlaces). */
 export const rutaAjuste = (modo: ModoAjuste, presentacionId: number | null = null) =>
   `#/inventario/ajustes/${modo}${presentacionId ? `/${presentacionId}` : ""}`;
+
+// ------------------------------------------------------------------
+// Menú del panel, agrupado por tarea
+// ------------------------------------------------------------------
+export interface EnlaceDeMenu {
+  ruta: string;
+  texto: string;
+  icono: string;
+}
+
+export interface GrupoDeMenu {
+  /** null = sin título (Inicio va solo, arriba) */
+  titulo: string | null;
+  enlaces: EnlaceDeMenu[];
+}
+
+/**
+ * Antes eran 13 enlaces en tres grupos disparejos ("Tianguis" tenía uno
+ * solo y Reportes y Compras, que son las finanzas, iban separados de
+ * "Me deben"). Ahora cada grupo responde una pregunta: qué vendo, qué
+ * tengo, a quién le vendo, cómo voy de dinero y qué herramientas uso.
+ */
+export const MENU: GrupoDeMenu[] = [
+  { titulo: null, enlaces: [{ ruta: "#/inicio", texto: "Inicio", icono: "inicio" }] },
+  {
+    titulo: "Ventas",
+    enlaces: [
+      { ruta: "#/pedidos", texto: "Pedidos", icono: "pedidos" },
+      { ruta: "#/decants", texto: "Decants", icono: "decants" },
+      { ruta: "#/preventa", texto: "Cotizaciones", icono: "cotizaciones" },
+    ],
+  },
+  {
+    titulo: "Catálogo",
+    enlaces: [
+      { ruta: "#/", texto: "Productos", icono: "catalogo" },
+      { ruta: "#/inventario", texto: "Inventario", icono: "inventario" },
+      { ruta: "#/etiquetas", texto: "Etiquetas", icono: "etiquetas" },
+    ],
+  },
+  { titulo: "Clientes", enlaces: [{ ruta: "#/clientes", texto: "Clientes", icono: "clientes" }] },
+  {
+    titulo: "Finanzas",
+    enlaces: [
+      { ruta: "#/reportes", texto: "Reportes", icono: "reportes" },
+      { ruta: "#/compras", texto: "Compras y gastos", icono: "compras" },
+      { ruta: "#/deudores", texto: "Me deben", icono: "deudores" },
+    ],
+  },
+  {
+    titulo: "Herramientas",
+    enlaces: [
+      { ruta: "#/rifas", texto: "Rifas", icono: "rifas" },
+      { ruta: "#/vitrina", texto: "Tianguis", icono: "vitrina" },
+    ],
+  },
+];
+
+/** Lo que queda fijo en la barra de abajo del teléfono; lo demás va en "Más". */
+export const MENU_MOVIL: EnlaceDeMenu[] = [
+  { ruta: "#/inicio", texto: "Inicio", icono: "inicio" },
+  { ruta: "#/pedidos", texto: "Pedidos", icono: "pedidos" },
+  { ruta: "#/decants", texto: "Decants", icono: "decants" },
+];
+
+/** ¿La sección actual está en la barra de abajo? Si no, se marca "Más". */
+export const estaEnBarraMovil = (seccion: string): boolean => seccion === "#/venta" || MENU_MOVIL.some((e) => e.ruta === seccion);

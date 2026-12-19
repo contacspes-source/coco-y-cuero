@@ -2,7 +2,24 @@
 import type { ClienteAdmin, ClienteEditable } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { duplicadosPorTelefono, enlaceWhatsApp, esActivo, filtrarClientes } from "../../negocio/ventas";
-import { estado, recargarVentas, servicios } from "../estado";
+import {
+  CLIENTES_POR_PAGINA,
+  GRUPOS_DE_CLIENTES,
+  LARGO_DE_NOTA_DE_CLIENTE,
+  ORDENES_DE_CLIENTES,
+  cuentasPorGrupo,
+  diasDesde,
+  esFrecuente,
+  esInactivo,
+  estaEnGrupo,
+  ordenarClientes,
+  resumenDeCliente,
+  ticketPromedio,
+  traeDetalle,
+  type GrupoDeClientes,
+  type OrdenDeClientes,
+} from "../../negocio/clientes";
+import { estado, recargarClientes, servicios } from "../estado";
 import { avisar, campo, confirmar, iconoWhatsApp, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { chipEstado } from "./pedidos";
@@ -10,102 +27,205 @@ import { avisoQrCuenta } from "../qr-cuenta";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
 let busqueda = "";
-let verBajas = false;
+let grupo: GrupoDeClientes = "todos";
+let orden: OrdenDeClientes = "recientes";
+let pagina = 1;
 
 // ------------------------------------------------------------ lista
-export function vistaClientes(): HTMLElement {
-  const lista = h("div", { clase: "lista", role: "list" });
-  const contador = h("p", { clase: "contador" });
+const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "2-digit" });
 
-  let duplicados = new Map<number, string[]>();
+/** "hace 3 días", "hace 2 meses": qué tan reciente fue la última compra. */
+function haceCuanto(dias: number): string {
+  if (dias === 0) return "hoy";
+  if (dias === 1) return "ayer";
+  if (dias < 60) return `hace ${dias} días`;
+  if (dias < 730) return `hace ${Math.round(dias / 30)} meses`;
+  return `hace ${Math.round(dias / 365)} años`;
+}
+
+export function vistaClientes(): HTMLElement {
+  const hoy = new Date();
+  const conDetalle = traeDetalle(estado.clientes);
+  const cuerpo = h("tbody");
+  const pie = h("div", { clase: "paginacion" });
+  const pestanas = h("div", { clase: "pestanas-linea", role: "tablist", "aria-label": "Grupos de clientes" });
+  const aviso = h("div");
+  if (!conDetalle && (GRUPOS_DE_CLIENTES.find((g) => g.id === grupo)?.pideDetalle || ORDENES_DE_CLIENTES.find((o) => o.id === orden)?.pideDetalle)) {
+    grupo = "todos";
+    orden = "recientes";
+  }
+
+  const duplicados = duplicadosPorTelefono(estado.clientes);
+  const cuentas = cuentasPorGrupo(estado.clientes, hoy);
 
   function renglon(c: ClienteAdmin): HTMLElement {
     const choca = duplicados.get(c.id);
     const wa = enlaceWhatsApp(c.telefono, `Hola ${c.nombre.split(" ")[0]}, te escribo de Coco & Cuero.`);
+    const dias = diasDesde(c.ultimaCompra, hoy);
+    const ticket = ticketPromedio(c);
+    const ir = () => (location.hash = `#/clientes/${c.id}`);
     return h(
-      "article",
-      { clase: `renglon renglon-cliente${c.activo ? "" : " de-baja"}`, role: "listitem" },
-      h("div", { clase: "numero-cliente" }, `#${c.numeroCliente}`),
+      "tr",
+      { clase: c.activo ? "" : "atenuado", al: { click: (e) => { if (!(e.target as HTMLElement).closest("a, button")) ir(); } } },
       h(
-        "div",
-        { clase: "renglon-nombre" },
-        h("a", { clase: "renglon-titulo", href: `#/clientes/${c.id}` }, c.nombre),
-        h("p", { clase: "renglon-detalle" }, [c.telefono, c.correo].filter(Boolean).join(" · ") || "Sin contacto"),
+        "td",
+        { clase: "col-principal" },
+        h(
+          "div",
+          { clase: "celda-cliente" },
+          h("a", { clase: "producto-nombre", href: `#/clientes/${c.id}` }, c.nombre),
+          h("span", { clase: "producto-detalle" }, [`#${c.numeroCliente}`, c.telefono, c.ciudad].filter(Boolean).join(" · ")),
+          h(
+            "span",
+            { clase: "celda-marcas" },
+            c.activo ? null : h("span", { clase: "indicador nivel-neutro" }, "De baja"),
+            c.rol === "admin" ? h("span", { clase: "indicador nivel-neutro" }, "Admin") : null,
+            conDetalle && c.activo && esFrecuente(c) ? h("span", { clase: "indicador nivel-sano" }, "Frecuente") : null,
+            conDetalle && c.activo && esInactivo(c, hoy) ? h("span", { clase: "indicador nivel-bajo" }, "Inactivo") : null,
+            choca ? h("span", { clase: "indicador nivel-agotado", title: "Mismo WhatsApp: puede ser la misma persona. Revisa y da de baja el que sobre." }, `Posible duplicado de ${choca.join(", ")}`) : null,
+          ),
+        ),
       ),
+      h("td", { clase: "num", "data-titulo": "Pedidos" }, String(c.pedidos), c.pedidosActivos ? h("span", { clase: "producto-detalle" }, ` · ${c.pedidosActivos} en curso`) : null),
       h(
-        "div",
-        { clase: "renglon-etiquetas" },
-        c.ciudad ? h("span", { clase: "etiqueta etiqueta-suave" }, c.ciudad) : null,
-        c.canal ? h("span", { clase: "etiqueta etiqueta-suave", title: c.canalDetalle ?? "" }, c.canalDetalle ? `${c.canal}: ${c.canalDetalle}` : c.canal) : null,
-        c.rol === "admin" ? h("span", { clase: "etiqueta" }, "Admin") : c.conCuenta ? h("span", { clase: "etiqueta" }, "Con cuenta") : null,
-        c.activo ? null : h("span", { clase: "etiqueta etiqueta-baja" }, "De baja"),
-        choca ? h("span", { clase: "etiqueta etiqueta-aviso", title: "Mismo WhatsApp: puede ser la misma persona. Revisa y da de baja el que sobre." }, `Posible duplicado de ${choca.join(", ")}`) : null,
+        "td",
+        { "data-titulo": "Última compra" },
+        c.ultimaCompra && dias !== null
+          ? h("span", { title: haceCuanto(dias) }, fechaCorta.format(new Date(c.ultimaCompra)), h("span", { clase: "producto-detalle" }, ` · ${haceCuanto(dias)}`))
+          : h("span", { clase: "producto-detalle" }, conDetalle ? "Sin compras" : "—"),
       ),
+      h("td", { clase: "num", "data-titulo": "Ticket promedio" }, ticket === null ? h("span", { clase: "producto-detalle" }, "—") : fmtPesos(Math.round(ticket))),
+      h("td", { clase: "num", "data-titulo": "Total comprado" }, fmtPesos(c.totalEntregado)),
+      h("td", { clase: `num${(c.saldo ?? 0) > 0 ? " con-saldo" : ""}`, "data-titulo": "Debe" }, c.saldo === null ? h("span", { clase: "producto-detalle" }, "—") : c.saldo > 0 ? fmtPesos(c.saldo) : h("span", { clase: "producto-detalle" }, "Nada")),
       h(
-        "dl",
-        { clase: "renglon-cifras" },
-        h("div", null, h("dt", null, "Pedidos"), h("dd", null, String(c.pedidos))),
-        h("div", null, h("dt", null, "En curso"), h("dd", { clase: c.pedidosActivos ? "precio" : undefined }, String(c.pedidosActivos))),
-        h("div", null, h("dt", null, "Comprado"), h("dd", null, fmtPesos(c.totalEntregado))),
+        "td",
+        { clase: "col-acciones" },
+        h(
+          "div",
+          { clase: "celda-acciones" },
+          wa ? h("a", { clase: "boton-wa", href: wa, target: "_blank", rel: "noopener", title: "WhatsApp", "aria-label": `WhatsApp de ${c.nombre}` }, iconoWhatsApp()) : null,
+          c.activo ? h("a", { clase: "boton boton-fantasma boton-chico", href: `#/venta?cliente=${c.id}` }, "Vender") : null,
+        ),
       ),
-      h(
-        "div",
-        { clase: "renglon-acciones" },
-        wa ? h("a", { clase: "boton-wa", href: wa, target: "_blank", rel: "noopener", title: "WhatsApp", "aria-label": "WhatsApp" }, iconoWhatsApp()) : null,
-        h("a", { clase: "boton boton-fantasma boton-chico", href: `#/clientes/${c.id}` }, "Ver"),
+    );
+  }
+
+  function pintarPestanas() {
+    vaciar(
+      pestanas,
+      ...GRUPOS_DE_CLIENTES.filter((g) => conDetalle || !g.pideDetalle).map((g) =>
+        h(
+          "button",
+          { type: "button", role: "tab", clase: `pestana-linea${g.id === grupo ? " activa" : ""}`, "aria-selected": String(g.id === grupo), title: g.ayuda, al: { click: () => { grupo = g.id; pagina = 1; pintar(); } } },
+          g.nombre,
+          h("span", { clase: "pestana-cuenta" }, String(cuentas[g.id])),
+        ),
       ),
     );
   }
 
   function pintar() {
-    duplicados = duplicadosPorTelefono(estado.clientes);
-    const base = verBajas ? estado.clientes : estado.clientes.filter((c) => c.activo);
-    const visibles = filtrarClientes(base, busqueda);
-    const bajas = estado.clientes.filter((c) => !c.activo).length;
-    contador.textContent = `${visibles.length} ${visibles.length === 1 ? "cliente" : "clientes"}${bajas && !verBajas ? ` · ${bajas} de baja (ocultos)` : ""}`;
-    vaciar(lista, ...(visibles.length ? visibles.map(renglon) : [h("div", { clase: "vacio" }, h("p", null, "Ningún cliente coincide."))]));
+    pintarPestanas();
+    const delGrupo = estado.clientes.filter((c) => estaEnGrupo(c, grupo, hoy));
+    const visibles = ordenarClientes(filtrarClientes(delGrupo, busqueda), orden);
+    const paginas = Math.max(1, Math.ceil(visibles.length / CLIENTES_POR_PAGINA));
+    pagina = Math.min(pagina, paginas);
+    const desde = (pagina - 1) * CLIENTES_POR_PAGINA;
+    const enPagina = visibles.slice(desde, desde + CLIENTES_POR_PAGINA);
+    vaciar(
+      cuerpo,
+      ...(enPagina.length
+        ? enPagina.map(renglon)
+        : [h("tr", { clase: "sin-accion" }, h("td", { clase: "tabla-vacia", colspan: 7 }, busqueda ? "Ningún cliente coincide con la búsqueda." : "No hay clientes en este grupo."))]),
+    );
+    vaciar(
+      pie,
+      h("span", { clase: "paginacion-rango" }, visibles.length ? `${desde + 1}–${desde + enPagina.length} de ${visibles.length} ${visibles.length === 1 ? "cliente" : "clientes"}` : "0 clientes"),
+      paginas > 1
+        ? h(
+            "div",
+            { clase: "paginacion-botones" },
+            h("button", { type: "button", clase: "boton boton-fantasma boton-chico", disabled: pagina <= 1, al: { click: () => { pagina--; pintar(); tabla.scrollIntoView({ block: "start" }); } } }, "← Anterior"),
+            h("span", { clase: "paginacion-pagina" }, `Página ${pagina} de ${paginas}`),
+            h("button", { type: "button", clase: "boton boton-fantasma boton-chico", disabled: pagina >= paginas, al: { click: () => { pagina++; pintar(); tabla.scrollIntoView({ block: "start" }); } } }, "Siguiente →"),
+          )
+        : null,
+    );
   }
 
   const buscador = h("input", {
     type: "search",
     clase: "buscador",
-    placeholder: "Buscar por nombre, número, teléfono o correo…",
-    "aria-label": "Buscar",
+    placeholder: "Buscar por nombre, número, teléfono, correo o ciudad",
+    "aria-label": "Buscar cliente",
     value: busqueda,
-    al: { input: () => { busqueda = buscador.value; pintar(); } },
+    al: { input: () => { busqueda = buscador.value; pagina = 1; pintar(); } },
   });
+  const ordenar = selector(
+    ORDENES_DE_CLIENTES.filter((o) => conDetalle || !o.pideDetalle).map((o) => ({ valor: o.id, texto: o.nombre })),
+    orden,
+    (v) => { orden = v as OrdenDeClientes; pagina = 1; pintar(); },
+  );
+  ordenar.setAttribute("aria-label", "Ordenar");
+  ordenar.classList.add("filtro-select");
 
-  const interruptorBajas = h(
-    "label",
-    { clase: "interruptor interruptor-filtro" },
-    h("input", { type: "checkbox", role: "switch", checked: verBajas, al: { change: (e) => { verBajas = (e.target as HTMLInputElement).checked; pintar(); } } }),
-    h("span", { clase: "interruptor-pista", "aria-hidden": "true" }),
-    h("span", { clase: "interruptor-texto" }, "Ver dados de baja"),
+  const tabla = h(
+    "table",
+    { clase: "tabla tabla-clientes" },
+    h(
+      "thead",
+      null,
+      h(
+        "tr",
+        null,
+        h("th", null, "Cliente"),
+        h("th", { clase: "num" }, "Pedidos"),
+        h("th", null, "Última compra"),
+        h("th", { clase: "num" }, "Ticket promedio"),
+        h("th", { clase: "num" }, "Total comprado"),
+        h("th", { clase: "num" }, "Debe"),
+        h("th", null, h("span", { clase: "solo-lectores" }, "Acciones")),
+      ),
+    ),
+    cuerpo,
   );
 
   const activos = estado.clientes.filter((c) => c.activo);
-  const conCuenta = activos.filter((c) => c.conCuenta).length;
+  const vendido = estado.clientes.reduce((s, c) => s + c.totalEntregado, 0);
+  const compradores = activos.filter((c) => c.totalEntregado > 0).length;
+  const dato = (titulo: string, valor: string, nota: string, alerta = false) =>
+    h("div", { clase: `indicador-dato${alerta ? " alerta" : ""}` }, h("span", { clase: "indicador-titulo" }, titulo), h("span", { clase: "indicador-valor" }, valor), h("span", { clase: "indicador-nota" }, nota));
+  const saldoTotal = estado.clientes.reduce((s, c) => s + Math.max(0, c.saldo ?? 0), 0);
+
+  if (!conDetalle && estado.clientes.length) {
+    vaciar(
+      aviso,
+      h("p", { clase: "nota-suave" }, "Última compra, ticket promedio, saldo y los grupos de frecuentes e inactivos aparecen aquí al aplicar la migración 035 en Supabase. Mientras tanto, esas cifras sí salen dentro de la ficha de cada cliente."),
+    );
+  }
+
   const vista = h(
     "section",
     { clase: "vista" },
     h(
       "header",
       { clase: "vista-cabecera" },
-      h("div", null, h("p", { clase: "rotulo" }, "Ventas"), h("h1", null, "Clientes")),
+      h("div", null, h("p", { clase: "rotulo" }, "Clientes"), h("h1", null, "Clientes")),
       h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-primario", href: "#/clientes/nuevo" }, "+ Nuevo cliente")),
     ),
     h(
       "div",
-      { clase: "tarjetas-resumen tarjetas-3" },
-      ...[
-        ["Clientes", String(activos.length), `${conCuenta} con cuenta en la página`],
-        ["Con pedidos en curso", String(activos.filter((c) => c.pedidosActivos > 0).length), "esperando algo de ti"],
-        ["Vendido", fmtPesos(estado.clientes.reduce((s, c) => s + c.totalEntregado, 0)), "en pedidos entregados"],
-      ].map(([t, v, n]) => h("div", { clase: "tarjeta-resumen" }, h("p", { clase: "tarjeta-titulo" }, t!), h("p", { clase: "tarjeta-valor" }, v!), h("p", { clase: "tarjeta-nota" }, n!))),
+      { clase: "indicadores" },
+      dato("Clientes", String(activos.length), `${activos.filter((c) => c.conCuenta).length} con cuenta en la página`),
+      dato("Han comprado", String(compradores), compradores ? `${fmtPesos(Math.round(vendido / compradores))} por cliente en promedio` : "todavía nadie"),
+      dato("Vendido", fmtPesos(vendido), "en pedidos entregados"),
+      conDetalle ? dato("Les falta pagar", fmtPesos(saldoTotal), `${cuentas["con-saldo"]} ${cuentas["con-saldo"] === 1 ? "cliente" : "clientes"}`, saldoTotal > 0) : null,
     ),
-    h("div", { clase: "barra barra-clientes" }, buscador, interruptorBajas),
-    contador,
-    lista,
+    aviso,
+    pestanas,
+    h("div", { clase: "herramientas" }, buscador, ordenar),
+    tabla,
+    pie,
   );
   pintar();
   return vista;
@@ -152,7 +272,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
           try {
             const id = await conBotonOcupado(boton, "Guardando…", async () => {
               const id = await servicios.ventas.guardarCliente(datos);
-              await recargarVentas();
+              await recargarClientes();
               return id;
             });
             avisar(esNuevo ? "Cliente dado de alta." : "Datos guardados.", "exito");
@@ -193,7 +313,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     try {
       if (c.activo) await servicios.ventas.darDeBajaCliente(c.id);
       else await servicios.ventas.reactivarCliente(c.id);
-      await recargarVentas();
+      await recargarClientes();
       avisar(c.activo ? `${c.nombre} quedó dado de baja.` : `${c.nombre} vuelve a estar activo.`, "exito");
       navegar(c.activo ? "#/clientes" : `#/clientes/${c.id}`);
     } catch (e) {
@@ -214,7 +334,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     if (!ok) return;
     try {
       await servicios.ventas.borrarCliente(c.id);
-      await recargarVentas();
+      await recargarClientes();
       avisar(`${c.nombre} se borró.`, "exito");
       navegar("#/clientes");
     } catch (e) {
@@ -223,6 +343,65 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     }
   }
   const sePuedeBorrar = Boolean(c && !c.activo && c.rol !== "admin" && pedidos.length === 0);
+
+  // cifras del cliente: salen de sus pedidos, así que no dependen de ninguna migración
+  function cifras(): HTMLElement | null {
+    if (!c) return null;
+    const r = resumenDeCliente(pedidos);
+    const dias = diasDesde(r.ultimaCompra, new Date());
+    const dato = (titulo: string, valor: string, nota: string, alerta = false) =>
+      h("div", { clase: `indicador-dato${alerta ? " alerta" : ""}` }, h("span", { clase: "indicador-titulo" }, titulo), h("span", { clase: "indicador-valor" }, valor), h("span", { clase: "indicador-nota" }, nota));
+    return h(
+      "div",
+      { clase: "indicadores" },
+      dato("Total comprado", fmtPesos(r.totalComprado), `${r.compras} ${r.compras === 1 ? "compra entregada" : "compras entregadas"}`),
+      dato("Ticket promedio", r.ticketPromedio === null ? "—" : fmtPesos(Math.round(r.ticketPromedio)), "por compra entregada"),
+      dato("Última compra", r.ultimaCompra ? fecha.format(new Date(r.ultimaCompra)) : "—", dias === null ? "todavía no compra" : haceCuanto(dias)),
+      dato("Cada cuánto compra", r.diasEntreCompras === null ? "—" : `${r.diasEntreCompras} días`, r.diasEntreCompras === null ? "hacen falta 2 compras en días distintos" : `cliente desde ${fecha.format(new Date(r.primeraCompra!))}`),
+      dato("Pedidos", String(r.pedidos), r.enCurso ? `${r.enCurso} en curso` : "ninguno en curso"),
+      dato("Debe", fmtPesos(r.saldo), r.saldo > 0 ? "de lo apartado o entregado" : "está al corriente", r.saldo > 0),
+    );
+  }
+
+  // nota interna: solo la ve el admin (el cliente nunca la lee)
+  function panelDeNota(): HTMLElement | null {
+    if (!c) return null;
+    const cuerpo = h("div", null, h("p", { clase: "panel-ayuda" }, "Cargando…"));
+    const panel = h("section", { clase: "panel" }, h("h2", null, "Nota interna"), cuerpo);
+    const cargar = async () => {
+      try {
+        const n = await servicios.ventas.notaDeCliente(c.id);
+        if (!n.disponible) {
+          vaciar(cuerpo, h("p", { clase: "panel-ayuda" }, "Las notas internas de clientes se activan al aplicar la migración 035 en Supabase."));
+          return;
+        }
+        const texto = h("textarea", { rows: 4, maxlength: LARGO_DE_NOTA_DE_CLIENTE, placeholder: "Gustos, tallas de decant, a quién le regala, cómo prefiere pagar…", "aria-label": "Nota interna" });
+        texto.value = n.nota;
+        let guardada = n.nota;
+        const boton = h("button", { type: "button", clase: "boton boton-fantasma boton-chico", disabled: true }, "Guardar nota");
+        const cuando = h("span", { clase: "panel-ayuda" }, n.actualizadoEn ? `Guardada el ${fecha.format(new Date(n.actualizadoEn))}` : "Solo la ves tú.");
+        texto.addEventListener("input", () => (boton.disabled = texto.value.trim() === guardada.trim()));
+        boton.addEventListener("click", async () => {
+          try {
+            await conBotonOcupado(boton, "Guardando…", () => servicios.ventas.guardarNotaDeCliente(c.id, texto.value));
+            guardada = texto.value;
+            boton.disabled = true;
+            cuando.textContent = "Guardada ahora.";
+            avisar("Nota guardada.", "exito");
+          } catch (e) {
+            avisar(mensajeDe(e), "error");
+            if (esDeSesion(e)) alSesionVencida();
+          }
+        });
+        vaciar(cuerpo, texto, h("div", { clase: "nota-pie" }, cuando, boton));
+      } catch (e) {
+        vaciar(cuerpo, h("p", { clase: "panel-ayuda" }, `No se pudo cargar la nota: ${mensajeDe(e)} `, h("button", { type: "button", clase: "enlace", al: { click: () => void cargar() } }, "Reintentar")));
+        if (esDeSesion(e)) alSesionVencida();
+      }
+    };
+    void cargar();
+    return panel;
+  }
 
   return h(
     "section",
@@ -261,6 +440,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     ),
     // sin cuenta en la página: el QR para que la cree (arriba, a la mano en el teléfono)
     avisoQrCuenta(c, { texto: "Enséñale el QR (o mándaselo por WhatsApp): crea su cuenta, conserva su número y ve sus compras.", alSesionVencida, alCerrar: () => c && navegar(`#/clientes/${c.id}`) }),
+    cifras(),
     h(
       "div",
       { clase: esNuevo ? "" : "formulario-rejilla" },
@@ -269,6 +449,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
         ? h(
             "aside",
             { clase: "formulario-lateral" },
+            panelDeNota(),
             h(
               "section",
               { clase: "panel" },

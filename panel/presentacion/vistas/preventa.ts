@@ -52,7 +52,7 @@ import { formularioAltaPerfume } from "../alta-perfume";
 import { casillaSinRifa } from "../rifa-en-venta";
 import { abrirImagenCotizacion } from "../imagen-cotizacion";
 import { crearBuscador } from "../buscador";
-import { estado, recargar, recargarVentas, servicios } from "../estado";
+import { estado, recargar, recargarClientes, servicios } from "../estado";
 import { botonCancelar, enlaceVolver } from "../navegacion";
 import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, selector, vaciar } from "../ui";
 import { miniatura } from "./catalogo";
@@ -169,7 +169,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
 
   async function refrescar() {
     try {
-      await Promise.all([cargar(), recargarVentas()]);
+      await Promise.all([cargar(), recargarClientes()]);
     } catch (e) {
       fallo(e);
     }
@@ -597,7 +597,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
             const id = await servicios.ventas.guardarCliente({ nombre: nuevoCliente.nombre, telefono: nuevoCliente.telefono, direccion: "", ciudad: "", canalId: null });
             clienteId = id;
             nuevoCliente = null;
-            await recargarVentas().catch(() => {});
+            await recargarClientes().catch(() => {});
             pintarCliente();
           }
           const id = await servicios.preventa.guardar({ ...datos, clienteId });

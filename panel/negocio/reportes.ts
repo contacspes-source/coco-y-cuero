@@ -4,6 +4,7 @@
  * pruebas/reportes.test.ts; los números base los calcula la base de
  * datos (reporte_ventas), aquí solo se interpretan.
  */
+import type { VentaLigera } from "../../compartido/tipos";
 import type { Reporte, ResumenVentas, TipoReporte } from "../../compartido/tipos";
 import type { RepositorioReportes } from "../datos/contratos";
 import { RepositorioReportesSupabase } from "../datos/repositorio-reportes";
@@ -271,6 +272,11 @@ export class ServicioReportes {
     const problemas = validarRango(r, this.hoy());
     if (problemas.length) return Promise.reject(new ErrorDeValidacion(problemas));
     return this.repo.reporte(r.desde, r.hasta, tipo);
+  }
+
+  /** Ventas entregadas del rango, una por renglón (para Inicio y los análisis por producto y marca). */
+  ventas(r: Rango): Promise<VentaLigera[]> {
+    return this.repo.ventasEntregadas(r.desde, r.hasta);
   }
 }
 

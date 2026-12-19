@@ -253,6 +253,7 @@ function consulta(alSesionVencida: () => void): HTMLElement {
       tengo: "No hay perfumes con piezas. Registra lo que te llegó en «Ajustes → Recepción de productos».",
       abiertos: "No tienes frascos abiertos para decants.",
       vendido: `No hay ventas en los últimos ${dias} días.`,
+      parado: `Todo lo que tienes se vendió al menos una vez en los últimos ${dias} días.`,
       todos: "No hay perfumes en el catálogo.",
     };
     const pagina = visibles.slice(0, mostrar);
@@ -285,13 +286,14 @@ function consulta(alSesionVencida: () => void): HTMLElement {
       );
     vaciar(
       filtros,
-      tarjeta("tengo", "Lo que tengo", plural(r.piezas, "pieza", "piezas"), `vale ${fmtPesos(r.valorCosto)} a costo`),
+      tarjeta("tengo", "Lo que tengo", plural(r.piezas, "pieza", "piezas"), `${fmtPesos(r.valorCosto)} a costo · ${fmtPesos(r.valorVenta)} a la venta`),
       tarjeta("surtir", "Para surtir", String(r.porSurtir), "se acabaron o casi", r.porSurtir > 0),
       tarjeta("abiertos", "Frascos abiertos", String(r.frascosAbiertos), "para decants"),
       tarjeta("vendido", "Lo que se vende", String(r.vendidos), `vendidos en ${dias} días`),
+      tarjeta("parado", "Sin movimiento", String(r.sinMovimiento), r.sinMovimiento ? `${fmtPesos(r.valorParado)} parados · ${dias} días sin venta` : `todo se movió en ${dias} días`),
       tarjeta("todos", "Todo", String(r.perfumes), "el catálogo completo"),
     );
-    const conPeriodo = vista === "surtir" || vista === "vendido" || vista === "tengo";
+    const conPeriodo = vista !== "abiertos" && vista !== "todos";
     vaciar(
       periodo,
       ...(conPeriodo
