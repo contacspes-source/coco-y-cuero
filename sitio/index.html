@@ -113,28 +113,17 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <a class="boton boton-oscuro" href="#catalogo">Ver catálogo</a>
         <a class="enlace-flecha" href="#pedido">Cómo pedir <svg aria-hidden="true"><use href="#i-flecha"/></svg></a>
       </div>
+      <!-- Las tres casas del catálogo: cada una lo abre ya filtrado -->
+      <ul class="portada-cats" id="portada-cats" aria-label="Categorías del catálogo">
+        <li><a href="/?categoria=arabes#catalogo" data-categoria="arabes">Árabes<span data-cuenta></span></a></li>
+        <li><a href="/?categoria=nicho#catalogo" data-categoria="nicho">Nicho<span data-cuenta></span></a></li>
+        <li><a href="/?categoria=disenador#catalogo" data-categoria="disenador">Diseñador<span data-cuenta></span></a></li>
+      </ul>
     </div>
-    <!-- Las tres casas del catálogo: cada lámina abre el catálogo ya filtrado -->
-    <ul class="laminas" id="laminas" aria-label="Categorías del catálogo">
-      <li>
-        <a class="lamina" href="/?categoria=arabes#catalogo" data-categoria="arabes">
-          <span class="lamina-foto"><img src="/assets/img/filtros/arabes.webp" alt="" width="507" height="633" fetchpriority="high" decoding="async"></span>
-          <span class="lamina-pie"><strong>Árabes</strong><small data-cuenta>Ver perfumes</small></span>
-        </a>
-      </li>
-      <li>
-        <a class="lamina" href="/?categoria=nicho#catalogo" data-categoria="nicho">
-          <span class="lamina-foto"><img src="/assets/img/filtros/nicho.webp" alt="" width="507" height="633" decoding="async"></span>
-          <span class="lamina-pie"><strong>Nicho</strong><small data-cuenta>Ver perfumes</small></span>
-        </a>
-      </li>
-      <li>
-        <a class="lamina" href="/?categoria=disenador#catalogo" data-categoria="disenador">
-          <span class="lamina-foto"><img src="/assets/img/filtros/disenador.webp" alt="" width="507" height="633" decoding="async"></span>
-          <span class="lamina-pie"><strong>Diseñador</strong><small data-cuenta>Ver perfumes</small></span>
-        </a>
-      </li>
-    </ul>
+    <!-- El perfume protagonista: lo pone presentacion/portada.ts con el catálogo y cambia solo cada pocos segundos -->
+    <div class="escena" id="escena" role="group" aria-roledescription="carrusel" aria-label="Perfumes del catálogo">
+      <span class="escena-halo" aria-hidden="true"></span>
+    </div>
   </div>
 </section>
 

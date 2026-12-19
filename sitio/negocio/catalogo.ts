@@ -590,6 +590,22 @@ export function vitrina(perfumes: PerfumePublico[], cuantos: number, semilla: nu
   return elegidos;
 }
 
+/** Cuántos perfumes pasan, como mucho, por la portada. */
+export const TOPE_PROTAGONISTAS = 18;
+
+/**
+ * Los perfumes que pasan por la portada, uno a la vez. Primero los que
+ * hay en mano (son los que se pueden entregar hoy); si son pocos, se
+ * completa con otros del catálogo. Todos con foto, variados y en un orden
+ * que cambia cada día (vitrina).
+ */
+export function protagonistas(perfumes: PerfumePublico[], semilla: number, tope = TOPE_PROTAGONISTAS, minimo = 6): PerfumePublico[] {
+  const enMano = vitrina(perfumes.filter(hayExistencia), tope, semilla);
+  if (enMano.length >= Math.min(minimo, tope)) return enMano;
+  const otros = vitrina(perfumes.filter((p) => !hayExistencia(p)), Math.min(minimo, tope) - enMano.length, semilla);
+  return [...enMano, ...otros];
+}
+
 /** Fotos de muestra para una tarjeta de filtro (p. ej. "Dama"). */
 export function muestras(
   perfumes: PerfumePublico[],
