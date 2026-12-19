@@ -440,3 +440,18 @@ a.producto-nombre:hover { color: var(--cuero); }
 .grafica-barra.parcial rect:not(.grafica-zona) { fill: var(--caramelo); }
 .grafica-barra:hover rect:not(.grafica-zona) { fill: var(--ebano); }
 .grafica-barra:hover .grafica-zona { fill: rgba(201, 168, 136, 0.14); }
+
+/* iPad en vertical: la tabla de clientes suelta la columna menos urgente para caber sin recorrerse */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .tabla-clientes th:nth-child(4), .tabla-clientes td:nth-child(4) { display: none; }
+  .tabla-clientes th, .tabla-clientes td { padding-left: 10px; padding-right: 10px; }
+  .tabla-clientes .col-principal { max-width: 220px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .tabla-pedidos th, .tabla-pedidos td { padding-left: 9px; padding-right: 9px; }
+  .tabla-pedidos .mini-tabla { display: none; }
+  .tabla-pedidos .col-producto { max-width: 190px; }
+  .tabla-pedidos .col-cliente { max-width: 120px; }
+  .tabla-pedidos .celda-estado { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .tabla-pedidos .celda-acciones .boton { padding-left: 10px; padding-right: 10px; font-size: 12.5px; }
+}
