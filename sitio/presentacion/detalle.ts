@@ -21,7 +21,8 @@ import {
 import { precioConBienvenida } from "../negocio/cuenta";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO, GARANTIA, PASOS_DE_COMPRA } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
-import { iconoFamilia, iconoWhatsApp } from "./iconos";
+import { icono as iconoDeJuego, iconoFamilia, iconoWhatsApp } from "./iconos";
+import { conPiso } from "./piso";
 
 const pesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 
@@ -34,11 +35,15 @@ export interface AccionesDetalle {
   crearCuenta: () => void;
 }
 
+/**
+ * Lo que no cambia de un perfume a otro (cómo comprar, pagos, entrega)
+ * va plegado: está a un toque, pero no alarga la hoja.
+ */
 function lista(titulo: string, elementos: readonly { titulo: string; texto: string }[], numerada = false): HTMLElement {
   return h(
-    "section",
-    { clase: "det-seccion" },
-    h("h3", null, titulo),
+    "details",
+    { clase: "det-plegable" },
+    h("summary", null, h("span", null, titulo), iconoDeJuego("abajo")),
     h(
       numerada ? "ol" : "ul",
       { clase: numerada ? "det-pasos" : "det-lista" },
@@ -58,7 +63,7 @@ function bloqueDecants(p: PerfumePublico): HTMLElement | null {
   const aviso = !sabe
     ? null
     : hay
-      ? h("p", { clase: "det-decants-aviso listo" }, "● Hay frasco abierto: te lo preparamos hoy.")
+      ? h("p", { clase: "det-decants-aviso listo" }, "Hay frasco abierto: te lo preparamos hoy.")
       : h("p", { clase: "det-decants-aviso" }, "Por ahora no hay frasco abierto. Pídelo y te avisamos cuando lo abramos.");
   return h(
     "section",
@@ -217,8 +222,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
     h(
       "div",
       { clase: "det-foto" },
-      foto ? h("img", { src: foto, alt: `${p.marca} ${p.nombre}`, width: 900, height: 900 }) : h("span", { clase: "ficha-inicial" }, p.nombre[0] ?? ""),
-      categoria ? h("span", { clase: "etiqueta" }, categoria.singular) : null,
+      foto ? conPiso(h("img", { src: foto, alt: `${p.marca} ${p.nombre}`, width: 900, height: 900 })) : h("span", { clase: "ficha-inicial" }, p.nombre[0] ?? ""),
     ),
     h(
       "div",
@@ -264,10 +268,14 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
           )
         : null,
 
-      lista("Cómo comprar", PASOS_DE_COMPRA, true),
-      lista("Formas de pago", FORMAS_DE_PAGO),
-      lista("Entrega", FORMAS_DE_ENTREGA),
-      h("p", { clase: "det-garantia" }, GARANTIA),
+      h(
+        "div",
+        { clase: "det-plegables" },
+        lista("Cómo comprar", PASOS_DE_COMPRA, true),
+        lista("Formas de pago", FORMAS_DE_PAGO),
+        lista("Entrega", FORMAS_DE_ENTREGA),
+      ),
+      h("p", { clase: "det-garantia" }, iconoDeJuego("sello"), h("span", null, GARANTIA)),
 
       parecidos.length
         ? h(
@@ -287,7 +295,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
                     href: acc.enlace(o),
                     al: { click: (e) => { e.preventDefault(); acc.abrirOtro(o); } },
                   },
-                  src ? h("img", { src, alt: "", loading: "lazy" }) : h("span", { clase: "det-similar-vacio" }),
+                  h("span", { clase: "det-similar-foto" }, src ? conPiso(h("img", { src, alt: "", loading: "lazy", decoding: "async", width: 300, height: 300 })) : null),
                   h("span", { clase: "det-similar-marca" }, o.marca),
                   h("span", { clase: "det-similar-nombre" }, o.nombre),
                   h("span", { clase: "det-similar-precio" }, desde === null ? "" : pesos.format(desde)),

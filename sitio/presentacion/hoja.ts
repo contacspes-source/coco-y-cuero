@@ -4,6 +4,7 @@
  * Esc y bloquear el fondo, que es lo accesible.
  */
 import { h, vaciar } from "../../compartido/dom";
+import { icono } from "./iconos";
 
 let dialogo: HTMLDialogElement | null = null;
 let alCerrarActual: (() => void) | null = null;
@@ -112,7 +113,7 @@ export function abrirHoja(opciones: {
   d.setAttribute("aria-label", opciones.etiqueta);
   vaciar(
     d,
-    h("button", { clase: "hoja-cerrar", type: "button", "aria-label": "Cerrar", al: { click: intentarCerrar } }, "×"),
+    h("button", { clase: "hoja-cerrar", type: "button", "aria-label": "Cerrar", al: { click: intentarCerrar } }, icono("cerrar")),
     cuerpo,
   );
   alCerrarActual = opciones.alCerrar ?? null;

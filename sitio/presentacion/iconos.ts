@@ -29,6 +29,20 @@ function svg(trazo: string): SVGSVGElement {
   return el;
 }
 
+/**
+ * Icono del juego de la página (los <symbol id="i-…"> de index.html).
+ * Todos comparten trazo y tamaño; el color es el del texto.
+ */
+export function icono(nombre: string): SVGSVGElement {
+  const el = document.createElementNS(SVG_NS, "svg");
+  el.setAttribute("aria-hidden", "true");
+  el.classList.add("icono");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", `#i-${nombre}`);
+  el.append(use);
+  return el;
+}
+
 export const iconoFamilia = (clave: string | null) => svg(TRAZOS[clave ?? "notas"] ?? TRAZOS.notas!);
 export const iconoWhatsApp = () => svg(WHATSAPP);
 export const iconoInstagram = () => svg(INSTAGRAM);
