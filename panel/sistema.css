@@ -455,3 +455,6 @@ a.producto-nombre:hover { color: var(--cuero); }
   .tabla-pedidos .celda-estado { flex-direction: column; align-items: flex-start; gap: 2px; }
   .tabla-pedidos .celda-acciones .boton { padding-left: 10px; padding-right: 10px; font-size: 12.5px; }
 }
+
+/* segmento dentro de un formulario: del ancho de sus opciones */
+.campo > .segmento { align-self: flex-start; max-width: 100%; overflow-x: auto; }

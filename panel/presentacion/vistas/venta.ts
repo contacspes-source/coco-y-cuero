@@ -36,8 +36,9 @@ import {
   precioFinalDe,
   type ClienteDeVenta,
 } from "../../negocio/ventas";
+import { precioDecant, tamanosActivos } from "../../negocio/decants";
 import { crearBuscador } from "../buscador";
-import { estado, recargar, recargarClientes, servicios } from "../estado";
+import { estado, recargar, recargarClientes, recargarDecants, servicios } from "../estado";
 import { avisar, campo, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 import { botonCancelar, enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
@@ -66,6 +67,8 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   let presentacion: PresentacionElegible | null = null;
   let cliente: ClienteDeVenta = { tipo: "existente", id: clienteInicial };
   let pagoInicial: PagoInicial = OPCIONES_PAGO[modo][0]!.valor;
+  /** ml del decant cuando el pedido es de un decant; null = frasco completo (solo en «+ Pedido») */
+  let decantMl: number | null = null;
   let formaPago: FormaPago | null = modo === "venta" ? "efectivo" : null;
 
   const clienteActual = (): ClienteAdmin | null => {
@@ -78,9 +81,53 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   const precioFinal = h("strong", { clase: "venta-total-cifra" }, "—");
   const ganancia = h("p", { clase: "venta-ganancia", "aria-live": "polite" });
   const cajaDescuento = h("div", { clase: "campo", dataset: { campo: "descuento" } });
+  // frasco completo o decant: solo al levantar un pedido (el decant que se
+  // lleva en el momento se vende en Decants → Venta rápida)
+  const tamanos = (): number[] => {
+    const activos = tamanosActivos(estado.decants).map((t) => t.ml);
+    return activos.length ? activos : [5, 10];
+  };
+  const cajaTamano = h("div", { clase: "campo", dataset: { campo: "tamano" }, hidden: modo !== "pedido" });
+  const costoActual = (): number | null => {
+    if (!presentacion || presentacion.costo === null) return null;
+    return decantMl && presentacion.ml > 0 ? Math.round(((presentacion.costo * decantMl) / presentacion.ml) * 100) / 100 : presentacion.costo;
+  };
+  function elegirTamano(ml: number | null) {
+    decantMl = ml;
+    if (presentacion) {
+      lista.value = String(ml ? precioDecant(estado.decants, { perfumeId: presentacion.perfumeId, precio: presentacion.precio, ml: presentacion.ml }, ml).precio : presentacion.precio);
+    }
+    // un decant aquí siempre es para entregar después
+    if (ml && (pagoInicial === "venta-directa" || pagoInicial === "fiado")) pagoInicial = "nada";
+    pintarTamano();
+    armarDescuento();
+    elegirPago(pagoInicial);
+  }
+  function pintarTamano() {
+    const boton = (ml: number | null, texto: string) =>
+      h("button", { type: "button", clase: decantMl === ml ? "activo" : "", "aria-pressed": String(decantMl === ml), al: { click: () => elegirTamano(ml) } }, texto);
+    vaciar(
+      cajaTamano,
+      h("label", null, "¿Frasco o decant?"),
+      h("div", { clase: "segmento", role: "group", "aria-label": "Frasco completo o decant" }, boton(null, presentacion ? `Frasco ${presentacion.ml} ml` : "Frasco completo"), ...tamanos().map((ml) => boton(ml, `Decant ${ml} ml`))),
+      decantMl
+        ? h("p", { clase: "campo-ayuda" }, "Se aparta sin tocar el frasco. Los ml se descuentan cuando pulses «Entregar decant» en el pedido. Si se lo lleva ahora, véndelo en Decants → Venta rápida.")
+        : null,
+      h("p", { clase: "campo-error", role: "alert" }),
+    );
+  }
+  pintarTamano();
+  // tamaños, % extra y precios fijos de decants: se piden aquí porque esta pantalla no los trae
+  if (modo === "pedido") {
+    void recargarDecants()
+      .then(() => { if (decantMl) elegirTamano(decantMl); else pintarTamano(); })
+      .catch(() => {});
+  }
+
   const detallePrecio = h(
     "div",
     { clase: "venta-precio", hidden: true },
+    cajaTamano,
     h(
       "div",
       { clase: "campos-3" },
@@ -197,6 +244,8 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     sinResultados: "No está en el catálogo. Dalo de alta primero en Catálogo.",
     alElegir: (o) => {
       presentacion = o?.dato ?? null;
+      decantMl = null;
+      pintarTamano();
       if (presentacion) lista.value = String(presentacion.precio);
       cajaCatalogo.hidden = true;
       abrirCatalogo.hidden = false;
@@ -389,6 +438,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     ciudadEntrega: ciudad.value,
     notas: notas.value,
     notaInterna: notaInterna.value,
+    ...(decantMl ? { decantMl } : {}),
   });
 
   function refrescar() {
@@ -398,12 +448,13 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     precioFinal.textContent = hay ? fmtPesos(final) : "—";
     totalBarra.textContent = hay ? fmtPesos(final) : "";
 
-    const g = presentacion && hay ? gananciaEstimada(final, presentacion.costo) : null;
+    const costo = costoActual();
+    const g = presentacion && hay ? gananciaEstimada(final, costo) : null;
     ganancia.className = `venta-ganancia${g !== null && g < 0 ? " perdida" : ""}`;
     ganancia.textContent =
       !presentacion ? "" :
       g === null ? "Este perfume no tiene costo registrado: no se puede calcular la ganancia." :
-      `Costo ${fmtPesos(presentacion.costo)} · Ganancia ${fmtPesos(g)} (${fmtPorcentaje(g / final)})`;
+      `Costo ${decantMl ? "aproximado " : ""}${fmtPesos(costo)} · Ganancia ${fmtPesos(g)} (${fmtPorcentaje(g / final)})`;
 
     const fiado = pagoInicial === "fiado";
     filaAnticipo.hidden = pagoInicial !== "anticipo" && !fiado;
@@ -415,7 +466,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     }
     ayudaAnticipo.textContent = fiado ? "Si no dejó nada, déjalo vacío." : hay ? `Sugerido: ${fmtPesos(anticipoSugerido(final))}` : "";
     const sinDatos = cliente.tipo === "mostrador";
-    for (const [v, r] of radios) r.disabled = sinDatos && !PAGOS_SIN_DATOS.includes(v);
+    for (const [v, r] of radios) r.disabled = (sinDatos && !PAGOS_SIN_DATOS.includes(v)) || (decantMl !== null && (v === "venta-directa" || v === "fiado"));
 
     const cobro = hay ? pagoInicialDe(d) : 0;
     resumenCobro.textContent =

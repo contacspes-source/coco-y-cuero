@@ -116,6 +116,8 @@ export interface RepositorioVentas {
   pedidosPendientes(): Promise<PedidosPendientes>;
   /** `anticipo` ya trae lo que se cobra al registrar (0, anticipo o el total). */
   crearPedido(p: NuevoPedido): Promise<number>;
+  /** Entrega un pedido de decant: descuenta los ml del frasco abierto y fija su costo (migración 036). */
+  entregarDecant(pedidoId: number, fiado: boolean): Promise<void>;
   registrarPago(pedidoId: number, monto: number, forma: FormaPago, nota: string): Promise<void>;
   eliminarPago(pagoId: number): Promise<void>;
   actualizarPedido(id: number, cambios: CambiosDePedido): Promise<void>;

@@ -81,6 +81,8 @@ function aPedido(f: Record<string, unknown>): PedidoAdmin {
   };
 }
 
+const FALTA_036 = new ErrorDeDatos("desconocido", "Los pedidos de decants se activan al aplicar la migración 036 en Supabase. Mientras tanto, véndelo en Decants → Venta rápida.");
+
 export class RepositorioVentasSupabase implements RepositorioVentas {
   async listarClientes(): Promise<ClienteAdmin[]> {
     // por páginas: con más de 1 000 clientes Supabase cortaba la lista sin avisar
@@ -258,7 +260,30 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
     }
   }
 
+  async entregarDecant(pedidoId: number, fiado: boolean): Promise<void> {
+    const r = await supabase().rpc("entregar_decant", { p_pedido_id: pedidoId, p_fiado: fiado });
+    if (r.error && faltaEnEsquema(r.error)) throw FALTA_036;
+    revisar(r);
+  }
+
   async crearPedido(p: NuevoPedido): Promise<number> {
+    // pedido de un decant: se aparta sin tocar el frasco (migración 036)
+    if (p.decantMl) {
+      const r = await supabase().rpc("apartar_decant", {
+        p_cliente_id: p.clienteId,
+        p_presentacion_id: p.presentacionId,
+        p_ml: p.decantMl,
+        p_precio_lista: p.precioLista,
+        p_descuento: p.descuento,
+        p_pago: p.anticipo,
+        p_forma: p.formaPago,
+        p_ciudad: p.ciudadEntrega || null,
+        p_notas: p.notas || null,
+        p_nota_interna: p.notaInterna.trim() || null,
+      });
+      if (r.error && faltaEnEsquema(r.error)) throw FALTA_036;
+      return num(revisar(r));
+    }
     // una sola transacción en la base: pedido, pago inicial, costo y nota
     const id = revisar(
       await supabase().rpc("crear_pedido_admin", {

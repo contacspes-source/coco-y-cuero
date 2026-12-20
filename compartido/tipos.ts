@@ -272,6 +272,8 @@ export interface NuevoPedido {
   ciudadEntrega: string;
   notas: string;
   notaInterna: string;
+  /** ml del decant si el pedido es de un decant; sin definir o null = frasco completo. */
+  decantMl?: number | null;
 }
 
 export interface CambiosDePedido {

@@ -215,6 +215,8 @@ describe("ServicioVentas", () => {
     creados: NuevoPedido[] = [];
     clientes: ClienteEditable[] = [];
     async listarClientes() { return []; }
+    entregas: [number, boolean][] = [];
+    async entregarDecant(id: number, fiado: boolean) { this.entregas.push([id, fiado]); }
     notasCliente = new Map<number, string>();
     async notaDeCliente(id: number) { return { disponible: true, nota: this.notasCliente.get(id) ?? "", actualizadoEn: null }; }
     async guardarNotaDeCliente(id: number, nota: string) { this.notasCliente.set(id, nota); }

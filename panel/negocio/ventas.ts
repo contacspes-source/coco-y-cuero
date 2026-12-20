@@ -237,8 +237,18 @@ export function validarNuevoPedido(n: NuevoPedido): ProblemaDeCampo[] {
     else if (final > 0 && n.anticipo >= final) p.push({ campo: "anticipo", mensaje: "Eso ya es el precio completo: elige \"Pagó y se lo llevó\"." });
   }
   if (pagoInicialDe(n) > 0 && !n.formaPago) p.push({ campo: "forma", mensaje: "Elige cómo te pagó." });
+  if (n.decantMl !== undefined && n.decantMl !== null) {
+    if (!Number.isInteger(n.decantMl) || n.decantMl <= 0 || n.decantMl > 100) p.push({ campo: "tamano", mensaje: "Elige de cuántos ml es el decant." });
+    // el decant que se lleva en el momento ya tiene su pantalla (descuenta el frasco al instante)
+    if (n.pagoInicial === "venta-directa" || n.pagoInicial === "fiado") {
+      p.push({ campo: "pago", mensaje: "Si se lo lleva ahora, véndelo en Decants → Venta rápida. Aquí es para apartarlo y entregarlo después." });
+    }
+  }
   return p;
 }
+
+/** Pedido de un decant que todavía no se entrega. */
+export const esDecantPorEntregar = (p: Pick<PedidoAdmin, "decantMl" | "estado">): boolean => p.decantMl !== null && esActivo(p.estado);
 
 // ------------------------------------------------------------------
 // Venta rápida: el cliente se elige, se crea ahí mismo o es "mostrador"
@@ -560,7 +570,24 @@ export class ServicioVentas {
     await this.repo.guardarCostoReal(p.id, costo);
   }
 
+  /**
+   * Entrega un pedido de decant. Con saldo pendiente solo sale si se
+   * acepta como fiado. La base descuenta los ml del frasco abierto.
+   */
+  async entregarDecant(p: PedidoAdmin, fiado = false): Promise<void> {
+    const problemas: { campo: string; mensaje: string }[] = [];
+    if (p.decantMl === null) problemas.push({ campo: "estado", mensaje: "Ese pedido no es de un decant." });
+    else if (!esActivo(p.estado)) problemas.push({ campo: "estado", mensaje: `El pedido ya está ${ESTADOS[p.estado].nombre}.` });
+    else if (p.saldo > 0 && !fiado) problemas.push({ campo: "pago", mensaje: `Le faltan ${pesos(p.saldo)}. Registra el pago o entrégalo como fiado.` });
+    if (problemas.length) throw new ErrorDeValidacion(problemas);
+    await this.repo.entregarDecant(p.id, fiado);
+  }
+
   async cambiarEstado(p: PedidoAdmin, a: EstadoPedido): Promise<void> {
+    // un decant no se "compra": al entregarlo hay que descontar el frasco y fijar su costo
+    if (p.decantMl !== null && (a === "comprado" || a === "entregado")) {
+      throw new ErrorDeValidacion([{ campo: "estado", mensaje: "Es un decant: usa «Entregar decant» para que se descuenten los ml del frasco." }]);
+    }
     if (!transicionesDe(p.estado).includes(a)) {
       throw new ErrorDeValidacion([{ campo: "estado", mensaje: `No se puede pasar de ${ESTADOS[p.estado].nombre} a ${ESTADOS[a].nombre}.` }]);
     }

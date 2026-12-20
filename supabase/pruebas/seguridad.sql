@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 258 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 267 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1768,6 +1768,78 @@ begin
   delete from public.cliente where id = otro;
   select count(*)::text into r from public.cliente_nota where cliente_id = otro;
   insert into _p values (259,'la nota se borra con el cliente','0',r);
+end $$;
+
+-- =============================================================
+-- Pedidos de decants: apartar y entregar después (migración 036)
+-- =============================================================
+do $$
+declare r text; cli bigint; pres bigint; f bigint; a bigint; b bigint; c bigint; ml0 numeric;
+begin
+  select pr.id into pres from public.presentacion pr
+   where not exists (select 1 from public.decant_frasco d where d.presentacion_id = pr.id and d.cerrado_en is null)
+   order by pr.id limit 1;
+  insert into public.cliente (nombre) values ('Dora Decant') returning id into cli;
+
+  -- un cliente no puede levantar ni entregar pedidos de decant
+  perform set_config('request.jwt.claims','{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.apartar_decant(cli, pres, 5, 100); r := 'APARTO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (260,'cliente no aparta decants','bloqueado',r);
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.entregar_decant(1); r := 'ENTREGO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (261,'anon no entrega decants','bloqueado',r);
+
+  -- el admin aparta: sin pago queda solicitado; con anticipo, apartado. No toca frascos.
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  a := public.apartar_decant(cli, pres, 5, 120);
+  b := public.apartar_decant(cli, pres, 10, 250, 50, 80, 'efectivo');
+  c := public.apartar_decant(cli, pres, 5, 120, 0, 120, 'transferencia');
+  reset role;
+  select string_agg(estado || ':' || decant_ml || ':' || precio_pactado::int || ':' || anticipo::int || ':' || coalesce(decant_frasco_id::text, '-'), ' ' order by id)
+    into r from public.pedido where id in (a, b, c);
+  insert into _p values (262,'apartar decant: estado, ml, precio y anticipo; sin frasco','consultado:5:120:0:- apartado:10:200:80:- apartado:5:120:120:-',r);
+
+  -- sin frasco abierto no se puede entregar
+  set local role authenticated;
+  begin perform public.entregar_decant(c); r := 'ENTREGO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (263,'sin frasco abierto no se entrega','bloqueado',r);
+
+  insert into public.decant_frasco (presentacion_id, ml_inicial, ml_restante, costo) values (pres, 100, 100, 1000) returning id into f;
+
+  -- con saldo pendiente solo sale como fiado
+  set local role authenticated;
+  begin perform public.entregar_decant(b); r := 'ENTREGO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (264,'con saldo no se entrega si no es fiado','bloqueado',r);
+
+  set local role authenticated;
+  perform public.entregar_decant(c);
+  perform public.entregar_decant(b, true);
+  reset role;
+  -- costo = parte del frasco ($1000 / 100 ml × ml) + envase de ese tamaño
+  select string_agg(p.estado || ':' || (p.decant_frasco_id = f)::text || ':' ||
+           (pc.costo = round(10.0 * p.decant_ml + coalesce((select t.costo_envase from public.decant_tamano t where t.ml = p.decant_ml), 0), 2))::text,
+           ' ' order by p.id)
+    into r from public.pedido p join public.pedido_costo pc on pc.pedido_id = p.id where p.id in (b, c);
+  insert into _p values (265,'entregar: queda entregado, con su frasco y costo de decant (no del frasco entero)','entregado:true:true entregado:true:true',r);
+  select (ml_restante::int || ' ' || ml_vendido::int) into r from public.decant_frasco where id = f;
+  insert into _p values (266,'entregar descuenta los ml del frasco','85 15',r);
+  select count(*)::text into r from public.pedido_evento where pedido_id = c and estado = 'entregado';
+  insert into _p values (267,'la entrega queda en el historial','1',r);
+
+  -- no se entrega dos veces ni se descuenta doble
+  set local role authenticated;
+  begin perform public.entregar_decant(c); r := 'ENTREGO OTRA VEZ';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  select r || ' ' || ml_restante::int into r from public.decant_frasco where id = f;
+  insert into _p values (268,'un decant entregado no se entrega dos veces','bloqueado 85',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

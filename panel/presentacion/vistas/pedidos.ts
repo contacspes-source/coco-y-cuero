@@ -3,6 +3,7 @@ import type { EstadoPedido, FiltroPedidos, FormaPago, OrdenDePedidos, PagoDePedi
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
   esFiado,
+  esDecantPorEntregar,
   ESTADOS,
   advertenciaAlAvanzar,
   enlaceWhatsApp,
@@ -29,6 +30,7 @@ import {
 } from "../../negocio/pedidos-consulta";
 import { cargarPedido, estado, servicios } from "../estado";
 import { avisar, campo, cargando, estadoDeError, icono, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
+import { darBoletoDeVenta } from "../rifa-en-venta";
 import { enlaceVolver } from "../navegacion";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
@@ -47,7 +49,43 @@ function nombrePerfume(p: PedidoAdmin): string {
 }
 
 /** Botón "Avanzar" con confirmación y aviso de anticipo/saldo. */
+/** Pedido de decant: un solo paso, que descuenta los ml del frasco y da su boleto de la rifa. */
+function botonEntregarDecant(p: PedidoAdmin, alTerminar: () => void, alSesionVencida: () => void): HTMLElement {
+  const b = h(
+    "button",
+    {
+      type: "button",
+      clase: "boton boton-primario boton-chico",
+      al: {
+        click: async () => {
+          const fiado = p.saldo > 0;
+          if (
+            fiado &&
+            !(await confirmar({
+              titulo: "¿Entregarlo como fiado?",
+              texto: `Le faltan ${fmtPesos(p.saldo)} por pagar. Si se lo lleva así, queda en «Me deben». Si te va a pagar ahora, cancela y registra primero el pago.`,
+              aceptar: "Sí, entregar fiado",
+            }))
+          ) return;
+          try {
+            await conBotonOcupado(b, "…", () => servicios.ventas.entregarDecant(p, fiado));
+            avisar(`Pedido #${p.id}: decant entregado. Se descontaron ${p.decantMl} ml del frasco.`, "exito");
+            await darBoletoDeVenta(p.id);
+            alTerminar();
+          } catch (e) {
+            avisar(e instanceof ErrorDeValidacion ? (e.problemas[0]?.mensaje ?? mensajeDe(e)) : mensajeDe(e), "error");
+            if (esDeSesion(e)) alSesionVencida();
+          }
+        },
+      },
+    },
+    "Entregar decant",
+  );
+  return b;
+}
+
 export function botonAvanzar(p: PedidoAdmin, alTerminar: () => void, alSesionVencida: () => void): HTMLElement | null {
+  if (esDecantPorEntregar(p)) return botonEntregarDecant(p, alTerminar, alSesionVencida);
   const sig = siguienteEstado(p.estado);
   if (!sig) return null;
   const b = h(
