@@ -14,6 +14,7 @@ import {
   estaEnGrupo,
   ordenarClientes,
   resumenDeCliente,
+  sePuedeUnir,
   ticketPromedio,
   traeDetalle,
   type GrupoDeClientes,
@@ -82,7 +83,7 @@ export function vistaClientes(): HTMLElement {
             c.rol === "admin" ? h("span", { clase: "indicador nivel-neutro" }, "Admin") : null,
             conDetalle && c.activo && esFrecuente(c) ? h("span", { clase: "indicador nivel-sano" }, "Frecuente") : null,
             conDetalle && c.activo && esInactivo(c, hoy) ? h("span", { clase: "indicador nivel-bajo" }, "Inactivo") : null,
-            choca ? h("span", { clase: "indicador nivel-agotado", title: "Mismo WhatsApp: puede ser la misma persona. Revisa y da de baja el que sobre." }, `Posible duplicado de ${choca.join(", ")}`) : null,
+            choca ? h("span", { clase: "indicador nivel-agotado", title: "Mismo WhatsApp: puede ser la misma persona. Abre su ficha y usa «Unir con otro»." }, `Posible duplicado de ${choca.join(", ")}`) : null,
           ),
         ),
       ),
@@ -432,6 +433,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
             c.rol === "admin"
               ? null
               : h("button", { type: "button", clase: c.activo ? "boton boton-peligro" : "boton boton-fantasma", al: { click: () => void cambiarActivo() } }, c.activo ? "Dar de baja" : "Reactivar"),
+            sePuedeUnir(c) ? h("a", { clase: "boton boton-fantasma", href: `#/clientes/${c.id}/unir` }, "Unir con otro") : null,
             sePuedeBorrar ? h("button", { type: "button", clase: "boton boton-peligro", al: { click: () => void borrar() } }, "Borrar para siempre") : null,
             c.activo ? h("a", { clase: "boton boton-fantasma", href: `#/preventa/nueva?cliente=${c.id}` }, "+ Cotización") : null,
             c.activo ? h("a", { clase: "boton boton-primario", href: `#/venta?cliente=${c.id}` }, "+ Venta para este cliente") : null,

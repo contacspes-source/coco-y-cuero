@@ -14,6 +14,7 @@ import { vistaInicio } from "./vistas/inicio";
 import { vistaFormulario } from "./vistas/formulario";
 import { vistaPrecios } from "./vistas/precios";
 import { vistaCliente, vistaClientes } from "./vistas/clientes";
+import { vistaUnirClientes } from "./vistas/unir-clientes";
 import { vistaPedido, vistaPedidos } from "./vistas/pedidos";
 import { vistaVenta } from "./vistas/venta";
 import { vistaDeudores } from "./vistas/deudores";
@@ -262,6 +263,7 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   const nuevoPedido = ruta.match(/^#\/pedidos\/nuevo(?:\?cliente=(\d+))?$/);
   const venta = ruta.match(/^#\/venta(?:\?cliente=(\d+))?$/);
   const cliente = ruta.match(/^#\/clientes\/(nuevo|\d+)$/);
+  const unir = ruta.match(/^#\/clientes\/(\d+)\/unir(?:\?con=(\d+))?$/);
   const rifa = ruta.match(/^#\/rifas(?:\/(nueva|\d+))?$/);
   const preventa = pantallaDePreventa(ruta);
   const inventario = rutaDeInventario(ruta);
@@ -299,6 +301,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaPedido(Number(pedido[1]), navegar, sesionVencida);
   } else if (ruta.startsWith("#/pedidos")) {
     vista = vistaPedidos(sesionVencida);
+  } else if (unir) {
+    vista = vistaUnirClientes(unir[1]!, unir[2], navegar, sesionVencida);
   } else if (cliente) {
     vista = vistaCliente(cliente[1]!, navegar, sesionVencida);
   } else if (ruta.startsWith("#/clientes")) {

@@ -2,6 +2,8 @@
 import type { EstadoPedido, FiltroPedidos, FormaPago, OrdenDePedidos, PagoDePedidos, PedidoAdmin, VistaDePedidos } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
+  esFiado,
+  esDecantPorEntregar,
   ESTADOS,
   advertenciaAlAvanzar,
   enlaceWhatsApp,
@@ -28,6 +30,7 @@ import {
 } from "../../negocio/pedidos-consulta";
 import { cargarPedido, estado, servicios } from "../estado";
 import { avisar, campo, cargando, estadoDeError, icono, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
+import { darBoletoDeVenta } from "../rifa-en-venta";
 import { enlaceVolver } from "../navegacion";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
@@ -46,7 +49,43 @@ function nombrePerfume(p: PedidoAdmin): string {
 }
 
 /** Botón "Avanzar" con confirmación y aviso de anticipo/saldo. */
+/** Pedido de decant: un solo paso, que descuenta los ml del frasco y da su boleto de la rifa. */
+function botonEntregarDecant(p: PedidoAdmin, alTerminar: () => void, alSesionVencida: () => void): HTMLElement {
+  const b = h(
+    "button",
+    {
+      type: "button",
+      clase: "boton boton-primario boton-chico",
+      al: {
+        click: async () => {
+          const fiado = p.saldo > 0;
+          if (
+            fiado &&
+            !(await confirmar({
+              titulo: "¿Entregarlo como fiado?",
+              texto: `Le faltan ${fmtPesos(p.saldo)} por pagar. Si se lo lleva así, queda en «Me deben». Si te va a pagar ahora, cancela y registra primero el pago.`,
+              aceptar: "Sí, entregar fiado",
+            }))
+          ) return;
+          try {
+            await conBotonOcupado(b, "…", () => servicios.ventas.entregarDecant(p, fiado));
+            avisar(`Pedido #${p.id}: decant entregado. Se descontaron ${p.decantMl} ml del frasco.`, "exito");
+            await darBoletoDeVenta(p.id);
+            alTerminar();
+          } catch (e) {
+            avisar(e instanceof ErrorDeValidacion ? (e.problemas[0]?.mensaje ?? mensajeDe(e)) : mensajeDe(e), "error");
+            if (esDeSesion(e)) alSesionVencida();
+          }
+        },
+      },
+    },
+    "Entregar decant",
+  );
+  return b;
+}
+
 export function botonAvanzar(p: PedidoAdmin, alTerminar: () => void, alSesionVencida: () => void): HTMLElement | null {
+  if (esDecantPorEntregar(p)) return botonEntregarDecant(p, alTerminar, alSesionVencida);
   const sig = siguienteEstado(p.estado);
   if (!sig) return null;
   const b = h(
@@ -669,16 +708,18 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
     return h("section", { clase: "vista" }, h("div", { clase: "vacio" }, h("p", null, "Ese pedido no existe."), enlaceVolver("#/pedidos", "boton boton-fantasma")));
   }
   const cerrado = !esActivo(p.estado);
+  // un fiado ya se entregó pero todavía debe: su precio y descuento sí se pueden corregir
+  const precioFijo = cerrado && !esFiado(p);
   const num = (v: string) => (v.trim() === "" ? Number.NaN : Number(v));
 
   // precio de lista = lo que pagó el pedido + lo que se le descontó
-  const lista = h("input", { type: "number", min: 0, step: 10, value: p.precioPactado + p.descuento, disabled: cerrado });
+  const lista = h("input", { type: "number", min: 0, step: 10, value: p.precioPactado + p.descuento, disabled: precioFijo });
   const precioFinal = h("strong", null, fmtPesos(p.precioPactado));
   const descuento = controlDescuento({
     lista: () => num(lista.value) || 0,
     inicial: p.descuento,
     primeraCompra: esPrimeraCompra(p.clienteId, estado.pedidos, p.id),
-    desactivado: cerrado,
+    desactivado: precioFijo,
     alCambiar: () => actualizarPrecio(),
   });
   const final = () => (num(lista.value) || 0) - descuento.valor();
@@ -716,8 +757,10 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
         submit: async (e) => {
           e.preventDefault();
           marcarErrores(form, []);
-          const cambios = cerrado
+          const cambios = precioFijo
             ? { notas: notas.value.trim() || null }
+            : cerrado
+            ? { precioPactado: final(), descuento: descuento.valor(), notas: notas.value.trim() || null }
             : {
                 precioPactado: final(),
                 descuento: descuento.valor(),
@@ -748,6 +791,9 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
       h("div", { clase: "campo", dataset: { campo: "descuento" } }, h("label", null, "Descuento"), descuento.elemento, h("p", { clase: "campo-error", role: "alert" })),
       h("div", { clase: "campo campo-saldo" }, h("label", null, "Precio final"), precioFinal),
     ),
+    cerrado && !precioFijo
+      ? h("p", { clase: "panel-ayuda" }, `Es un fiado: todavía puedes corregir el precio o el descuento y lo que debe se recalcula solo. Ya te pagó ${fmtPesos(p.anticipo)}, así que el precio final no puede quedar por debajo de eso.`)
+      : null,
     h(
       "div",
       { clase: "campos-3 fila-costo" },
