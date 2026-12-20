@@ -11,6 +11,9 @@ import {
   iniciarRotacion,
   siguienteCambio,
   protagonistas,
+  notasConFoto,
+  claveDeNota,
+  NOTAS_CON_FOTO,
 } from "../sitio/negocio/catalogo";
 
 const nota = (n: string, familia: string | null) => ({ nota: n, familia });
@@ -185,4 +188,30 @@ describe("protagonistas (los perfumes que pasan por la portada)", () => {
   test("catálogo vacío: lista vacía", () => {
     expect(protagonistas([], 1)).toEqual([]);
   });
+});
+
+describe("notas con foto (las que estallan alrededor del frasco)", () => {
+  const conNotas = (...notas: string[]) => p({ id: 1, notas: notas.map((n) => nota(n, null)) });
+  test("la clave es el nombre sin acentos ni espacios (el nombre del archivo)", () => {
+    expect(claveDeNota("Ámbar")).toBe("ambar");
+    expect(claveDeNota("flor blanca")).toBe("flor-blanca");
+    expect(claveDeNota("Cítrico")).toBe("citrico");
+  });
+  test("solo salen las notas que tienen foto, en su orden y sin repetir", () => {
+    const perfume = conNotas("amaderado", "ámbar", "vainilla", "Vainilla");
+    expect(notasConFoto(perfume, ["vainilla", "amaderado"])).toEqual(["amaderado", "vainilla"]);
+  });
+  test("sin notas o sin fotos para sus notas: nada", () => {
+    expect(notasConFoto(conNotas())).toEqual([]);
+    expect(notasConFoto(conNotas("cacao", "tabaco"), ["vainilla"])).toEqual([]);
+  });
+  test("la lista de fotos usa claves (sin acentos) y no se repite", () => {
+    expect(NOTAS_CON_FOTO.every((c) => c === claveDeNota(c))).toBe(true);
+    expect(new Set(NOTAS_CON_FOTO).size).toBe(NOTAS_CON_FOTO.length);
+  });
+});
+
+test("cada nota de NOTAS_CON_FOTO tiene su archivo en publico/assets/img/notas", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const clave of NOTAS_CON_FOTO) expect(existsSync(`publico/assets/img/notas/${clave}.webp`), clave).toBe(true);
 });

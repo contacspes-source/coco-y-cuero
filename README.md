@@ -50,7 +50,7 @@ Requiere Node.js 22 o más nuevo.
 npm install          # una sola vez
 npm run dev          # sitio en http://localhost:5174/
 npm run dev:panel    # panel en http://localhost:5173/panel/
-npm test             # 768 pruebas
+npm test             # 773 pruebas
 npm run build        # revisa tipos, corre pruebas, compila y arma dist/
 ```
 
@@ -61,7 +61,7 @@ Fusiona un PR a `main` (con la regla de GitHub activa ya no se puede hacer `git 
 ## Calidad
 
 - **TypeScript estricto**: errores de tipos frenan la compilación.
-- **768 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
+- **773 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
 - **74 pruebas de seguridad en la base** (`supabase/pruebas/seguridad.sql`).
 - **GitHub Actions** corre todo en cada push; si algo falla, el commit sale en rojo.
 
@@ -168,6 +168,7 @@ Tú lo registras en el panel ─┘        (anticipo)   (ya lo tienes)  (saldo c
 | Titular de la portada, franja de beneficios, pasos de "Cómo pedir" y sección "Originales" | `sitio/index.html` |
 | Perfume de la portada: cuáles pasan (primero los que hay en mano) y cuántos | `protagonistas` y `TOPE_PROTAGONISTAS` en `sitio/negocio/catalogo.ts` |
 | Cada cuánto cambia el perfume de la portada (hoy 6 s) | `PERIODO` en `sitio/presentacion/portada.ts` |
+| Fotos de las notas que estallan alrededor del perfume de la portada | `publico/assets/img/notas/<nota>.webp` (fondo transparente, nombre sin acentos: `ambar.webp`, `flor-blanca.webp`) **y** su clave en `NOTAS_CON_FOTO` de `sitio/negocio/catalogo.ts` |
 | Términos y condiciones de compra | `sitio/terminos.html` (cambia también la fecha de "Última actualización") |
 | Porcentaje de bienvenida (hoy 10 %) | `DESCUENTO_BIENVENIDA` en `sitio/negocio/tienda.ts` **y** `privado.porcentaje_bienvenida()` en la base: deben coincidir |
 

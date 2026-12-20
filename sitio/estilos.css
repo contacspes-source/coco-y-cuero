@@ -293,7 +293,7 @@ html.encabezado-oculto .encabezado{transform:translateY(-100%)}
    A la izquierda, qué vende Coco & Cuero. A la derecha, las tres
    casas del catálogo como láminas: cada una lo abre ya filtrado.
    ============================================================ */
-.portada{padding:44px 0 64px}
+.portada{padding:44px 0 64px;overflow-x:clip} /* las notas pueden asomarse más allá de la orilla */
 .portada-caja{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr);gap:40px;align-items:center}
 .portada h1{font-size:clamp(46px,5.1vw,76px);font-weight:400;line-height:.98;letter-spacing:-.015em}
 .portada-entrada{max-width:42ch;margin:28px 0 36px;font-size:16.5px;line-height:1.65;color:var(--tinta-suave)}
@@ -324,6 +324,16 @@ html.encabezado-oculto .encabezado{transform:translateY(-100%)}
   width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;
   transition:opacity .9s ease,transform 1.2s var(--suave),filter .9s ease;
 }
+/* Las notas del perfume estallan alrededor del frasco (presentacion/estallido.ts).
+   Quedan detrás del frasco y de la ficha; cada una flota a su ritmo. */
+.escena-notas{position:absolute;inset:0;pointer-events:none}
+.nota{position:absolute;display:block;aspect-ratio:1;translate:-50% -50%}
+.nota img{
+  display:block;width:100%;height:100%;object-fit:contain;
+  filter:drop-shadow(0 10px 14px rgba(46,31,22,.16));
+  animation:nota-flota var(--flota,6s) ease-in-out var(--retraso,0s) infinite alternate;
+}
+@keyframes nota-flota{from{translate:0 -5px}to{translate:0 6px}}
 /* recortada (sin fondo blanco): el frasco queda sólido encima del círculo */
 .escena-foto img.recortada{mix-blend-mode:normal}
 .escena-foto.con-piso::before{

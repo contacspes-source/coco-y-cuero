@@ -590,6 +590,24 @@ export function vitrina(perfumes: PerfumePublico[], cuantos: number, semilla: nu
   return elegidos;
 }
 
+/**
+ * Notas que ya tienen foto de su ingrediente (publico/assets/img/notas/<clave>.webp).
+ * Al agregar una foto, se agrega aquí su clave.
+ */
+export const NOTAS_CON_FOTO: readonly string[] = ["amaderado", "floral", "vainilla"];
+
+/** "Ámbar" → "ambar", "flor blanca" → "flor-blanca": el nombre del archivo de su foto. */
+export const claveDeNota = (nota: string): string => slug(nota);
+
+/**
+ * Las notas del perfume que tienen foto, en el orden en que vienen y sin
+ * repetir. Son las que "explotan" alrededor del frasco en la portada.
+ */
+export function notasConFoto(p: PerfumePublico, conFoto: readonly string[] = NOTAS_CON_FOTO): string[] {
+  const hay = new Set(conFoto);
+  return [...new Set(p.notas.map((n) => claveDeNota(n.nota)))].filter((c) => hay.has(c));
+}
+
 /** Cuántos perfumes pasan, como mucho, por la portada. */
 export const TOPE_PROTAGONISTAS = 18;
 
