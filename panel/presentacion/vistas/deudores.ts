@@ -9,7 +9,7 @@ import type { FormaPago } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { deudores, diasDesde, enlaceWhatsApp, mensajeRecordatorio, type Deudor } from "../../negocio/ventas";
 import { sinAcentos } from "../../../compartido/texto";
-import { estado, recargarVentas, servicios } from "../estado";
+import { cargarFiados, estado, servicios } from "../estado";
 import { avisar, campo, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, vaciar } from "../ui";
 import { selectorForma } from "./pedidos";
 
@@ -38,7 +38,7 @@ export function vistaDeudores(alSesionVencida: () => void): HTMLElement {
 
   async function recargarYpintar() {
     try {
-      await recargarVentas();
+      await cargarFiados();
       pintar();
     } catch (e) {
       avisar(mensajeDe(e), "error");

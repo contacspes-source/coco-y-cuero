@@ -690,6 +690,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       void conBotonOcupado(abrirLista, "Buscando ventas…", async () => {
         try {
           estado.pedidos = await servicios.ventas.listarPedidos();
+          estado.pedidosCompletos = true;
           pintarLista(ventasSinBoleto(r, estado.pedidos, datos.boletos));
         } catch (err) {
           fallo(err);

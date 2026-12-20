@@ -4,6 +4,7 @@
  * se le puede pasar un repositorio falso en memoria.
  */
 import type {
+  NotaDeCliente,
   CambioDeExistencia,
   CambioDePrecio,
   CambiosDePedido,
@@ -33,6 +34,10 @@ import type {
   BoletoDeVenta,
   MovimientoExistencia,
   NuevoMovimientoExistencia,
+  FiltroPedidos,
+  PaginaDePedidos,
+  PedidosPendientes,
+  VentaLigera,
 } from "../../compartido/tipos";
 import type { CambioDeEstado, Cotizacion, CotizacionEditable, FormaPagoPreventa } from "../../compartido/preventa";
 
@@ -96,9 +101,19 @@ export interface RepositorioVentas {
   reactivarCliente(clienteId: number): Promise<void>;
   /** Para siempre, con su cuenta de acceso. Solo dados de baja y sin pedidos. */
   borrarCliente(clienteId: number): Promise<void>;
+  /** Nota interna (solo admin). Si la tabla no existe, `disponible` va en false. */
+  notaDeCliente(clienteId: number): Promise<NotaDeCliente>;
+  guardarNotaDeCliente(clienteId: number, nota: string): Promise<void>;
   /** Código de un solo uso (7 días) para el QR con que el cliente crea o enlaza su cuenta. */
   crearEnlaceCuenta(clienteId: number): Promise<{ codigo: string; venceEn: string }>;
+  /** TODOS los pedidos con historial y pagos. Pesado: solo para lo que de verdad necesita todo. */
   listarPedidos(): Promise<PedidoAdmin[]>;
+  /** Una página de pedidos ya filtrada y ordenada en la base. `desde` empieza en 0. */
+  buscarPedidos(filtro: FiltroPedidos, desde: number, cuantos: number): Promise<PaginaDePedidos>;
+  /** Un pedido con historial y pagos. null si no existe. */
+  pedido(id: number): Promise<PedidoAdmin | null>;
+  /** Los contadores de Pedidos sin bajar la lista: solo lo que sigue abierto. */
+  pedidosPendientes(): Promise<PedidosPendientes>;
   /** `anticipo` ya trae lo que se cobra al registrar (0, anticipo o el total). */
   crearPedido(p: NuevoPedido): Promise<number>;
   registrarPago(pedidoId: number, monto: number, forma: FormaPago, nota: string): Promise<void>;
@@ -113,6 +128,8 @@ export interface RepositorioReportes {
   /** Fechas "AAAA-MM-DD", hora de México. Solo admin. */
   /** tipo: todo, solo frascos (perfumes completos) o solo decants. */
   reporte(desde: string, hasta: string, tipo?: TipoReporte): Promise<Reporte>;
+  /** Las ventas entregadas en esos días, una por renglón y con lo mínimo. Solo admin. */
+  ventasEntregadas(desde: string, hasta: string): Promise<VentaLigera[]>;
 }
 
 export interface RepositorioGastos {

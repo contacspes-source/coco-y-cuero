@@ -77,6 +77,10 @@ function cliente(c: Partial<ClienteAdmin> & { id: number }): ClienteAdmin {
     pedidos: 0,
     pedidosActivos: 0,
     totalEntregado: 0,
+    entregados: null,
+    primeraCompra: null,
+    ultimaCompra: null,
+    saldo: null,
     ...c,
   };
 }
@@ -211,6 +215,9 @@ describe("ServicioVentas", () => {
     creados: NuevoPedido[] = [];
     clientes: ClienteEditable[] = [];
     async listarClientes() { return []; }
+    notasCliente = new Map<number, string>();
+    async notaDeCliente(id: number) { return { disponible: true, nota: this.notasCliente.get(id) ?? "", actualizadoEn: null }; }
+    async guardarNotaDeCliente(id: number, nota: string) { this.notasCliente.set(id, nota); }
     async guardarCliente(c: ClienteEditable) { this.clientes.push(c); return 9; }
     async canales() { return []; }
     bajas: number[] = [];
@@ -219,6 +226,9 @@ describe("ServicioVentas", () => {
     async borrarCliente(id: number) { this.bajas = this.bajas.filter((x) => x !== id); }
     async crearEnlaceCuenta() { return { codigo: "0".repeat(32), venceEn: "2026-12-18T00:00:00Z" }; }
     async listarPedidos() { return []; }
+    async buscarPedidos() { return { filas: [], total: 0, parcial: false }; }
+    async pedido() { return null; }
+    async pedidosPendientes() { return { abiertos: [], entregados: 0, cancelados: 0 }; }
     async crearPedido(p: NuevoPedido) { this.creados.push(p); return 1; }
     pagos: [number, number, string, string][] = [];
     async registrarPago(id: number, monto: number, forma: string, nota: string) { this.pagos.push([id, monto, forma, nota]); }

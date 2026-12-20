@@ -37,7 +37,7 @@ import {
   type SinEquilibrio,
 } from "../../negocio/tablero";
 import { estado, servicios } from "../estado";
-import { cargando, fmtPesos, fmtPorcentaje, h, vaciar } from "../ui";
+import { avisar, cargando, fmtPesos, fmtPorcentaje, h, vaciar } from "../ui";
 import { renglones } from "./decants-resumen";
 import type { PedidoAdmin } from "../../../compartido/tipos";
 import type { ResumenCobrado } from "../../negocio/cobrado";
@@ -415,7 +415,12 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
 
   // los pedidos (con sus pagos) se piden una vez por visita; cambiar de periodo solo recalcula
   let pedidos: Promise<PedidoAdmin[] | null> | null = null;
-  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch(() => ((pedidos = null), null)));
+  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch((e) => {
+    // se dice: antes fallaba en silencio y la parte de "cobrado" simplemente no salía
+    avisar(`No se pudo calcular lo cobrado: ${mensajeDe(e)}`, "error");
+    pedidos = null;
+    return null;
+  }));
 
   let turno = 0;
   async function cargar() {
@@ -430,9 +435,10 @@ export function seccionResumenCompras(alSesionVencida: () => void): HTMLElement 
       const [r, g, gAnt, listaGastos, listaCompras, lista] = await Promise.all([
         servicios.reportes.obtener(rango, "todo"),
         servicios.gastos.resumen(rango.desde, rango.hasta),
-        servicios.gastos.resumen(anterior.desde, anterior.hasta).catch(() => null),
-        servicios.gastos.listarGastos(inicioDeMeses(meses), rango.hasta).catch(() => []),
-        servicios.gastos.listarCompras(inicioDeMeses(meses), rango.hasta).catch(() => []),
+        servicios.gastos.resumen(anterior.desde, anterior.hasta),
+        // sin .catch: si fallan, el tablero lo dice (antes se pintaba con gastos en $0, una ganancia falsa)
+        servicios.gastos.listarGastos(inicioDeMeses(meses), rango.hasta),
+        servicios.gastos.listarCompras(inicioDeMeses(meses), rango.hasta),
         pedidosConPagos(),
       ]);
       if (mio !== turno) return;

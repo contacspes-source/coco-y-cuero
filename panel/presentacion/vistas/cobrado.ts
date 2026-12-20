@@ -28,6 +28,7 @@ function nombreDia(fecha: string): string {
 export async function cargarPedidosParaCobros(): Promise<PedidoAdmin[]> {
   const [pedidos] = await Promise.all([servicios.ventas.listarPedidos(), estado.perfumes.length ? Promise.resolve() : recargar().catch(() => undefined)]);
   estado.pedidos = pedidos;
+  estado.pedidosCompletos = true;
   return pedidos;
 }
 

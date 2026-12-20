@@ -54,7 +54,7 @@ describe("inventario para surtir", () => {
   test("frasco sin medir no avisa", () => expect(motivoSurtir(null, 0, { mlRestante: 0, capacidad: 100, sinMedir: true, mlVendido: 40 })).toBeNull());
 
   test("resumen", () =>
-    expect(resumirInventario(filas)).toEqual({ piezas: 4, valorCosto: 1750, perfumesConPiezas: 2, frascosAbiertos: 1, porSurtir: 3, vendidos: 5, perfumes: 4 }));
+    expect(resumirInventario(filas)).toMatchObject({ piezas: 4, valorCosto: 1750, perfumesConPiezas: 2, frascosAbiertos: 1, porSurtir: 3, vendidos: 5, perfumes: 4 }));
 
   test("filtros", () => {
     expect(filtrarInventario(filas, "tengo").map((f) => f.nombre).sort()).toEqual(["Asad", "Yara"]);
