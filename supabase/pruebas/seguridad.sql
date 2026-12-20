@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 267 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 281 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1840,6 +1840,109 @@ begin
   reset role;
   select r || ' ' || ml_restante::int into r from public.decant_frasco where id = f;
   insert into _p values (268,'un decant entregado no se entrega dos veces','bloqueado 85',r);
+end $$;
+
+-- =============================================================
+-- 037 · Unir dos clientes que son la misma persona
+-- =============================================================
+do $$
+declare r text; j jsonb; pres bigint; sobra bigint; queda bigint; x bigint; y bigint; most bigint; adm bigint;
+        p1 bigint; p2 bigint; cot bigint; rf bigint; nsobra integer;
+begin
+  select pr.id into pres from public.presentacion pr order by pr.id limit 1;
+  insert into public.cliente (nombre, telefono, ciudad) values ('david garcia villa', '3311112222', 'Zamora') returning id, numero_cliente into sobra, nsobra;
+  insert into public.cliente (nombre) values ('David García Primo') returning id into queda;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (sobra, pres, 'entregado', 900) returning id into p1;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (queda, pres, 'entregado', 500) returning id into p2;
+  insert into public.pedido_pago (pedido_id, monto, forma) values (p1, 300, 'efectivo');
+  insert into public.cotizacion (cliente_id) values (sobra) returning id into cot;
+  insert into public.rifa (nombre, premio, precio_boleto, boletos) values ('Rifa de unir', 'Un perfume', 50, 20) returning id into rf;
+  insert into public.rifa_boleto (rifa_id, numero, nombre, telefono, pagado, pedido_id) values (rf, 4, 'david garcia villa', '3311112222', true, p1);
+  insert into public.rifa_boleto (rifa_id, numero, nombre, pagado) values (rf, 9, 'david garcia villa', false);
+  if to_regclass('public.cliente_nota') is not null then
+    insert into public.cliente_nota (cliente_id, nota) values (sobra, 'Le gustan los dulces'), (queda, 'Paga por transferencia');
+  end if;
+
+  -- un cliente y un visitante no pueden unir a nadie
+  perform set_config('request.jwt.claims','{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.unir_clientes(sobra, queda); r := 'UNIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (269,'cliente no une clientes','bloqueado',r);
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.unir_clientes(sobra, queda); r := 'UNIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (270,'anon no une clientes','bloqueado',r);
+
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+
+  -- el mismo cliente consigo mismo, un admin o «Venta de mostrador»: no
+  set local role authenticated;
+  begin perform public.unir_clientes(sobra, sobra); r := 'UNIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (271,'no se une un cliente consigo mismo','bloqueado',r);
+  select id into adm from public.cliente where auth_user_id = 'cccccccc-0000-0000-0000-000000000003';
+  select id into most from public.cliente where lower(btrim(nombre)) = 'venta de mostrador' limit 1;
+  if most is null then insert into public.cliente (nombre) values ('Venta de mostrador') returning id into most; end if;
+  set local role authenticated;
+  begin perform public.unir_clientes(adm, queda); r := 'UNIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  begin perform public.unir_clientes(sobra, most); r := r || ' UNIO';
+  exception when raise_exception then r := r || ' bloqueado'; end;
+  reset role; insert into _p values (272,'no se une a un admin ni a «Venta de mostrador»','bloqueado bloqueado',r);
+
+  -- dos cuentas de la página: no se unen (no se le borra el acceso a nadie)
+  select id into x from public.cliente where auth_user_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+  select id into y from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  set local role authenticated;
+  begin perform public.unir_clientes(x, y); r := 'UNIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  select r || ' ' || count(*) into r from public.cliente where id in (x, y);
+  insert into _p values (273,'dos clientes con cuenta no se unen y siguen los dos','bloqueado 2',r);
+
+  -- la unión de verdad
+  set local role authenticated;
+  j := public.unir_clientes(sobra, queda);
+  reset role;
+  insert into _p values (274,'unir avisa cuántos pedidos, cotizaciones y boletos pasó','1 1 1',
+    (j->>'pedidos') || ' ' || (j->>'cotizaciones') || ' ' || (j->>'boletos'));
+  select count(*)::text into r from public.cliente where id = sobra;
+  insert into _p values (275,'el expediente que sobra se borra','0',r);
+  select count(*) || ' ' || sum(precio_pactado)::int into r from public.pedido where cliente_id = queda;
+  insert into _p values (276,'los pedidos de los dos quedan en uno','2 1400',r);
+  select (select anticipo::int from public.pedido where id = p1) || ' ' || (select count(*) from public.pedido_pago where pedido_id = p1)
+    into r;
+  insert into _p values (277,'los abonos siguen con su pedido','300 1',r);
+  select count(*)::text into r from public.cotizacion where id = cot and cliente_id = queda;
+  insert into _p values (278,'la cotización pasa al que queda (no se borra en cascada)','1',r);
+  select coalesce(telefono, '-') || ' ' || coalesce(ciudad, '-') || ' ' || nombre into r from public.cliente where id = queda;
+  insert into _p values (279,'al que queda se le completan teléfono y ciudad; su nombre no cambia','3311112222 Zamora David García Primo',r);
+  select string_agg(numero || ':' || nombre, ' ' order by numero) into r from public.rifa_boleto where rifa_id = rf;
+  insert into _p values (280,'el boleto de la venta queda a su nombre; el apartado a mano no se toca','4:David García Primo 9:david garcia villa',r);
+  if to_regclass('public.cliente_nota') is not null then
+    select nota into r from public.cliente_nota where cliente_id = queda;
+    insert into _p values (281,'las notas internas se juntan', E'Paga por transferencia\nLe gustan los dulces', r);
+  end if;
+end $$;
+
+-- la cuenta de la página pasa al que queda cuando solo la tenía el que sobra
+do $$
+declare r text; j jsonb; con bigint; sin bigint;
+begin
+  insert into auth.users (id, email, raw_user_meta_data)
+  values ('dddddddd-0000-0000-0000-000000000037', 'unir@prueba.mx', jsonb_build_object('nombre', 'Uma Unida'));
+  select id into con from public.cliente where auth_user_id = 'dddddddd-0000-0000-0000-000000000037';
+  insert into public.cliente (nombre) values ('Uma del panel') returning id into sin;
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  j := public.unir_clientes(con, sin);
+  reset role;
+  select (j->>'paso_cuenta') || ' ' || (auth_user_id = 'dddddddd-0000-0000-0000-000000000037')::text || ' ' ||
+         (select count(*) from auth.users where id = 'dddddddd-0000-0000-0000-000000000037')
+    into r from public.cliente where id = sin;
+  insert into _p values (282,'la cuenta de la página pasa al que queda y no se borra','true true 1',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

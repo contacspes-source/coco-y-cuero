@@ -5,6 +5,7 @@
  */
 import type {
   NotaDeCliente,
+  UnionDeClientes,
   CambioDeExistencia,
   CambioDePrecio,
   CambiosDePedido,
@@ -101,6 +102,8 @@ export interface RepositorioVentas {
   reactivarCliente(clienteId: number): Promise<void>;
   /** Para siempre, con su cuenta de acceso. Solo dados de baja y sin pedidos. */
   borrarCliente(clienteId: number): Promise<void>;
+  /** Une dos expedientes de la misma persona: lo de `sobra` pasa a `queda` y `sobra` se borra (migración 037). */
+  unirClientes(sobraId: number, quedaId: number): Promise<UnionDeClientes>;
   /** Nota interna (solo admin). Si la tabla no existe, `disponible` va en false. */
   notaDeCliente(clienteId: number): Promise<NotaDeCliente>;
   guardarNotaDeCliente(clienteId: number, nota: string): Promise<void>;

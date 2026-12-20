@@ -458,3 +458,22 @@ a.producto-nombre:hover { color: var(--cuero); }
 
 /* segmento dentro de un formulario: del ancho de sus opciones */
 .campo > .segmento { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+
+/* ------------------------------------------------------------ unir clientes */
+.vista-unir { max-width: 860px; }
+.vista-unir > .panel, .vista-unir > div > .panel { margin-bottom: var(--e-4); }
+.unir-parecidos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); margin-top: var(--e-3); }
+.unir-par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-3); margin-top: var(--e-3); }
+.unir-tarjeta { display: flex; flex-direction: column; gap: 2px; padding: var(--e-4); border: 1.5px solid var(--linea-fuerte); border-radius: var(--radio); background: #fff; cursor: pointer; min-width: 0; transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease; }
+.unir-tarjeta:not(.elegida) { opacity: 0.72; }
+.unir-tarjeta.elegida { border-color: var(--ebano, #2e1f16); background: var(--crema); }
+.unir-tarjeta:focus-within { outline: 2px solid var(--caramelo, #c9a888); outline-offset: 2px; }
+.unir-cabeza { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--e-2); }
+.unir-cabeza input { width: 18px; height: 18px; accent-color: #2e1f16; }
+.unir-nombre { font-size: 17px; overflow-wrap: anywhere; }
+.unir-datos { margin: var(--e-3) 0 0; display: flex; flex-direction: column; gap: 6px; }
+.unir-dato { display: flex; justify-content: space-between; gap: var(--e-3); font-size: 13.5px; }
+.unir-dato dt { color: var(--tinta-suave); }
+.unir-dato dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.unir-resumen { margin: 0 0 var(--e-4); padding-left: 20px; display: flex; flex-direction: column; gap: var(--e-2); line-height: 1.5; }
+@media (max-width: 640px) { .unir-par { grid-template-columns: 1fr; } }

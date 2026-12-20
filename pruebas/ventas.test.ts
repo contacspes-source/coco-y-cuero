@@ -18,6 +18,7 @@ import {
   siguienteEstado,
   transicionesDe,
   validarCliente,
+  esDecantPorEntregar,
   validarNuevoPedido,
   gananciaDe,
   descuentoBienvenida,
@@ -152,6 +153,13 @@ describe("validación", () => {
     expect(campos(nuevo({ pagoInicial: "anticipo", anticipo: 900, descuento: 100, formaPago: "efectivo" }))).toEqual(["anticipo"]));
   test("anticipo sin monto", () => expect(campos(nuevo({ pagoInicial: "anticipo", formaPago: "efectivo" }))).toEqual(["anticipo"]));
   test("con pago hay que decir cómo pagó", () => expect(campos(nuevo({ pagoInicial: "completo" }))).toEqual(["forma"]));
+  test("decant: se aparta con tamaño; si se lo lleva ahora va por Venta rápida", () => {
+    expect(campos(nuevo({ decantMl: 10, pagoInicial: "anticipo", anticipo: 50, precioLista: 120, formaPago: "efectivo" }))).toEqual([]);
+    expect(campos(nuevo({ decantMl: 5 }))).toEqual([]);
+    expect(campos(nuevo({ decantMl: 0 }))).toEqual(["tamano"]);
+    expect(campos(nuevo({ decantMl: 5, pagoInicial: "venta-directa", formaPago: "efectivo" }))).toEqual(["pago"]);
+    expect(campos(nuevo({ decantMl: 5, pagoInicial: "fiado" }))).toEqual(["pago"]);
+  });
   test("precio cero", () => expect(campos(nuevo({ precioLista: 0 }))).toEqual(["precio"]));
   test("descuento del tamaño del precio", () => expect(campos(nuevo({ descuento: 1000 }))).toEqual(["descuento"]));
   test("lo que se cobra al registrar", () => {
@@ -226,6 +234,8 @@ describe("ServicioVentas", () => {
     async darDeBajaCliente(id: number) { this.bajas.push(id); }
     async reactivarCliente(id: number) { this.bajas = this.bajas.filter((x) => x !== id); }
     async borrarCliente(id: number) { this.bajas = this.bajas.filter((x) => x !== id); }
+    uniones: [number, number][] = [];
+    async unirClientes(sobra: number, queda: number) { this.uniones.push([sobra, queda]); return { pedidos: 2, cotizaciones: 0, boletos: 1, pasoCuenta: false }; }
     async crearEnlaceCuenta() { return { codigo: "0".repeat(32), venceEn: "2026-12-18T00:00:00Z" }; }
     async listarPedidos() { return []; }
     async buscarPedidos() { return { filas: [], total: 0, parcial: false }; }
@@ -307,6 +317,38 @@ describe("ServicioVentas", () => {
     await s.crearPedido(base);
     await s.crearPedido({ ...base, pagoInicial: "nada" });
     expect(repo.creados.map((n) => [n.anticipo, n.formaPago, n.ciudadEntrega])).toEqual([[900, "tarjeta", "Zamora"], [0, null, "Zamora"]]);
+  });
+
+  test("decant apartado: se entrega con su botón, no con «comprado» ni «entregado»", async () => {
+    const repo = new Falso();
+    const s = new ServicioVentas(repo);
+    const pagado = pedido({ id: 5, decantMl: 10, estado: "apartado", precioPactado: 120, anticipo: 120, saldo: 0 });
+    const debe = pedido({ id: 6, decantMl: 5, estado: "apartado", precioPactado: 70, anticipo: 20, saldo: 50 });
+    expect(esDecantPorEntregar(pagado)).toBe(true);
+    expect(esDecantPorEntregar(pedido({ id: 7, decantMl: 5, estado: "entregado" }))).toBe(false);
+    expect(esDecantPorEntregar(pedido({ id: 8, estado: "apartado" }))).toBe(false);
+    await expect(s.cambiarEstado(pagado, "entregado")).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.cambiarEstado(pagado, "comprado")).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await s.cambiarEstado(pagado, "cancelado");
+    await expect(s.entregarDecant(debe)).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.entregarDecant(pedido({ id: 8, estado: "apartado" }))).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await s.entregarDecant(pagado);
+    await s.entregarDecant(debe, true);
+    expect(repo.entregas).toEqual([[5, false], [6, true]]);
+  });
+
+  test("unir clientes: revisa antes de pedirlo a la base", async () => {
+    const repo = new Falso();
+    const s = new ServicioVentas(repo);
+    const a = cliente({ id: 1, nombre: "david garcia villa" });
+    const b = cliente({ id: 2, nombre: "David García Primo" });
+    await expect(s.unirClientes(a, a)).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.unirClientes(a, cliente({ id: 3, rol: "admin" }))).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.unirClientes(cliente({ id: 4, nombre: "Venta de mostrador" }), b)).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.unirClientes(cliente({ id: 5, conCuenta: true }), cliente({ id: 6, conCuenta: true }))).rejects.toBeInstanceOf(ErrorDeValidacion);
+    expect(repo.uniones).toEqual([]);
+    expect(await s.unirClientes(a, b)).toMatchObject({ pedidos: 2 });
+    expect(repo.uniones).toEqual([[1, 2]]);
   });
 
   const venta: NuevoPedido = { clienteId: null, presentacionId: 10, precioLista: 1000, descuento: 0, pagoInicial: "venta-directa", anticipo: Number.NaN, formaPago: "efectivo", ciudadEntrega: "", notas: "", notaInterna: "" };

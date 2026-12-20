@@ -1,5 +1,6 @@
 import type {
   NotaDeCliente,
+  UnionDeClientes,
   CambiosDePedido,
   ClienteAdmin,
   ClienteEditable,
@@ -160,6 +161,15 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
 
   async borrarCliente(clienteId: number): Promise<void> {
     revisar(await supabase().rpc("borrar_cliente", { p_cliente_id: clienteId }));
+  }
+
+  async unirClientes(sobraId: number, quedaId: number): Promise<UnionDeClientes> {
+    const r = await supabase().rpc("unir_clientes", { p_sobra: sobraId, p_queda: quedaId });
+    if (r.error && faltaEnEsquema(r.error)) {
+      throw new ErrorDeDatos("desconocido", "Unir clientes se activa al aplicar la migración 037 en Supabase. Mientras tanto no se cambió nada.");
+    }
+    const j = (revisar(r) ?? {}) as Record<string, unknown>;
+    return { pedidos: num(j.pedidos), cotizaciones: num(j.cotizaciones), boletos: num(j.boletos), pasoCuenta: j.paso_cuenta === true };
   }
 
   async crearEnlaceCuenta(clienteId: number): Promise<{ codigo: string; venceEn: string }> {

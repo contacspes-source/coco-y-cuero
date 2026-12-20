@@ -163,6 +163,15 @@ export interface PerfumePublico {
 
 export type EstadoPedido = "consultado" | "apartado" | "comprado" | "entregado" | "cancelado";
 
+/** Lo que pasó al unir dos expedientes de la misma persona. */
+export interface UnionDeClientes {
+  pedidos: number;
+  cotizaciones: number;
+  boletos: number;
+  /** la cuenta de la página pasó al expediente que queda */
+  pasoCuenta: boolean;
+}
+
 export interface ClienteAdmin {
   id: number;
   numeroCliente: number;

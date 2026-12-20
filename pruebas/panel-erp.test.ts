@@ -26,7 +26,7 @@ import {
   ventasPorProducto,
 } from "../panel/negocio/analisis";
 import { costosDeCatalogo } from "../panel/negocio/cobrado";
-import { cuentasPorGrupo, diasDesde, estaEnGrupo, ordenarClientes, resumenDeCliente, ticketPromedio, traeDetalle } from "../panel/negocio/clientes";
+import { cuentasPorGrupo, diasDesde, estaEnGrupo, ordenarClientes, posiblesDuplicados, problemaAlUnir, resumenDeCliente, sePuedeUnir, sugerirElQueQueda, ticketPromedio, traeDetalle } from "../panel/negocio/clientes";
 import { estaParado, filtrarInventario, resumirInventario, type FilaInventario } from "../panel/negocio/inventario";
 import { perfume } from "./fabrica";
 
@@ -323,5 +323,44 @@ describe("clientes: cifras y grupos", () => {
     expect(r.primeraCompra).toBe("2026-11-01T18:00:00Z");
     expect(r.ultimaCompra).toBe("2026-11-21T18:00:00Z");
     expect(resumenDeCliente([]).ticketPromedio).toBeNull();
+  });
+});
+
+describe("unir clientes duplicados", () => {
+  const c = (x: Partial<ClienteAdmin> & { id: number }): ClienteAdmin =>
+    ({ numeroCliente: 1000 + x.id, nombre: "Cliente " + x.id, telefono: null, rol: "cliente", conCuenta: false, activo: true, pedidos: 0, creadoEn: "2026-01-01T00:00:00Z", ...x }) as ClienteAdmin;
+
+  test("se queda el que tiene cuenta; si no, el de más pedidos; si empatan, el más antiguo", () => {
+    const conCuenta = c({ id: 1, conCuenta: true });
+    const conPedidos = c({ id: 2, pedidos: 9 });
+    expect(sugerirElQueQueda(conCuenta, conPedidos).id).toBe(1);
+    expect(sugerirElQueQueda(conPedidos, conCuenta).id).toBe(1);
+    expect(sugerirElQueQueda(c({ id: 3, pedidos: 1 }), conPedidos).id).toBe(2);
+    expect(sugerirElQueQueda(c({ id: 4, creadoEn: "2026-05-01T00:00:00Z" }), c({ id: 5, creadoEn: "2026-02-01T00:00:00Z" })).id).toBe(5);
+  });
+
+  test("qué no se puede unir", () => {
+    expect(problemaAlUnir(c({ id: 1 }), c({ id: 2 }))).toBeNull();
+    expect(problemaAlUnir(c({ id: 1, conCuenta: true }), c({ id: 2 }))).toBeNull();
+    expect(problemaAlUnir(c({ id: 1 }), c({ id: 1 }))).toMatch(/distintos/);
+    expect(problemaAlUnir(c({ id: 1, rol: "admin" }), c({ id: 2 }))).toMatch(/administrador/);
+    expect(problemaAlUnir(c({ id: 1 }), c({ id: 2, nombre: " venta de Mostrador " }))).toMatch(/mostrador/i);
+    expect(problemaAlUnir(c({ id: 1, conCuenta: true }), c({ id: 2, conCuenta: true }))).toMatch(/cuenta/);
+    expect(sePuedeUnir(c({ id: 1 }))).toBe(true);
+    expect(sePuedeUnir(c({ id: 1, rol: "admin" }))).toBe(false);
+  });
+
+  test("pistas de duplicado: mismo nombre y apellido (sin acentos) o mismo WhatsApp", () => {
+    const yo = c({ id: 1, nombre: "david garcia villa", telefono: "3311112222" });
+    const lista = [
+      yo,
+      c({ id: 2, nombre: "David García Primo" }),
+      c({ id: 3, nombre: "Otra Persona", telefono: "33 1111 2222" }),
+      c({ id: 4, nombre: "David Gómez" }),
+      c({ id: 5, nombre: "David Garcia", rol: "admin" }),
+    ];
+    expect(posiblesDuplicados(yo, lista).map((x) => x.id)).toEqual([2, 3]);
+    // un solo nombre no alcanza para sospechar
+    expect(posiblesDuplicados(c({ id: 9, nombre: "David" }), [c({ id: 10, nombre: "David" })])).toEqual([]);
   });
 });

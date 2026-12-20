@@ -6,6 +6,7 @@
  * igual que en Reportes.
  */
 import type { ClienteAdmin, PedidoAdmin } from "../../compartido/tipos";
+import { sinAcentos } from "../../compartido/texto";
 
 /** Desde cuántas compras entregadas un cliente cuenta como frecuente. */
 export const COMPRAS_PARA_FRECUENTE = 3;
@@ -137,3 +138,49 @@ export function resumenDeCliente(pedidos: readonly PedidoAdmin[]): ResumenDeClie
 }
 
 export const LARGO_DE_NOTA_DE_CLIENTE = 1000;
+
+// ------------------------------------------------------------ unir duplicados
+type ParaUnir = Pick<ClienteAdmin, "id" | "nombre" | "rol" | "conCuenta" | "pedidos" | "creadoEn">;
+const esDeMostrador = (c: Pick<ClienteAdmin, "nombre">) => c.nombre.trim().toLowerCase() === "venta de mostrador";
+
+/** ¿Se puede unir a este cliente con otro? (ni administradores ni «Venta de mostrador») */
+export const sePuedeUnir = (c: Pick<ClienteAdmin, "nombre" | "rol">): boolean => c.rol !== "admin" && !esDeMostrador(c);
+
+/**
+ * Por qué NO se pueden unir estos dos, o null si sí. Son las mismas
+ * reglas que revisa la base (unir_clientes, migración 037): aquí solo
+ * se adelanta el aviso para no hacer el viaje en balde.
+ */
+export function problemaAlUnir(sobra: ParaUnir, queda: ParaUnir): string | null {
+  if (sobra.id === queda.id) return "Elige dos clientes distintos.";
+  if (sobra.rol === "admin" || queda.rol === "admin") return "No se puede unir a un administrador.";
+  if (esDeMostrador(sobra) || esDeMostrador(queda)) return "«Venta de mostrador» junta las ventas sin datos: no se une con nadie.";
+  if (sobra.conCuenta && queda.conCuenta) return "Los dos tienen cuenta en la página: no se unen para no borrarle su acceso a nadie.";
+  return null;
+}
+
+/**
+ * Cuál conviene conservar: el que tiene cuenta en la página; si no, el
+ * que tiene más pedidos; si empatan, el más antiguo. Solo es la
+ * sugerencia inicial: la pantalla deja cambiarlo.
+ */
+export function sugerirElQueQueda<T extends ParaUnir>(a: T, b: T): T {
+  if (a.conCuenta !== b.conCuenta) return a.conCuenta ? a : b;
+  if (a.pedidos !== b.pedidos) return a.pedidos > b.pedidos ? a : b;
+  return a.creadoEn <= b.creadoEn ? a : b;
+}
+
+/**
+ * Clientes que podrían ser la misma persona que `c`: mismo WhatsApp, o
+ * mismo primer nombre y primer apellido (sin acentos ni mayúsculas).
+ * Solo es una pista para no tener que buscarlo: nada se une solo.
+ */
+export function posiblesDuplicados<T extends Pick<ClienteAdmin, "id" | "nombre" | "telefono" | "rol">>(c: T, clientes: readonly T[]): T[] {
+  const clave = (x: Pick<ClienteAdmin, "nombre">) => sinAcentos(x.nombre).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 2).join(" ");
+  const tel = (x: Pick<ClienteAdmin, "telefono">) => (x.telefono ?? "").replace(/\D/g, "").slice(-10);
+  const miClave = clave(c);
+  const miTel = tel(c);
+  return clientes.filter(
+    (o) => o.id !== c.id && sePuedeUnir(o) && ((miTel.length === 10 && tel(o) === miTel) || (miClave.includes(" ") && clave(o) === miClave)),
+  );
+}

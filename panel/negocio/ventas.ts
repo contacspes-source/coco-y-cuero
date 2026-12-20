@@ -4,7 +4,7 @@
  * deciden qué botones mostrar; allá, qué se permite de verdad.
  * Pruebas en pruebas/ventas.test.ts.
  */
-import type { FiltroPedidos, PaginaDePedidos } from "../../compartido/tipos";
+import type { FiltroPedidos, PaginaDePedidos, UnionDeClientes } from "../../compartido/tipos";
 import { PEDIDOS_POR_PAGINA, normalizarFiltro, resumenDePendientes } from "./pedidos-consulta";
 import type {
   CambiosDePedido,
@@ -447,7 +447,7 @@ export function validarCostoReal(costo: number | null, precio: number): Problema
 export function gananciaDe(p: Pick<PedidoAdmin, "precioPactado" | "costoReal">): number | null {
   return p.costoReal === null ? null : p.precioPactado - p.costoReal;
 }
-import { LARGO_DE_NOTA_DE_CLIENTE } from "./clientes";
+import { LARGO_DE_NOTA_DE_CLIENTE, problemaAlUnir } from "./clientes";
 
 export class ServicioVentas {
   constructor(private readonly repo: RepositorioVentas) {}
@@ -456,6 +456,12 @@ export class ServicioVentas {
   darDeBajaCliente = (id: number) => this.repo.darDeBajaCliente(id);
   reactivarCliente = (id: number) => this.repo.reactivarCliente(id);
   borrarCliente = (id: number) => this.repo.borrarCliente(id);
+  /** Une dos expedientes de la misma persona. No se puede deshacer: la pantalla confirma antes. */
+  async unirClientes(sobra: ClienteAdmin, queda: ClienteAdmin): Promise<UnionDeClientes> {
+    const problema = problemaAlUnir(sobra, queda);
+    if (problema) throw new ErrorDeValidacion([{ campo: "cliente", mensaje: problema }]);
+    return this.repo.unirClientes(sobra.id, queda.id);
+  }
   notaDeCliente = (id: number) => this.repo.notaDeCliente(id);
   /** Nota interna del cliente: solo la ve el admin. Vacía = se borra. */
   async guardarNotaDeCliente(id: number, nota: string): Promise<void> {
