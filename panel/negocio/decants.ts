@@ -25,6 +25,7 @@ import { RepositorioDecantsSupabase } from "../datos/repositorio-decants";
 import { NOMBRE_MOSTRADOR } from "./busqueda";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
 import { redondearADecenas } from "./precios";
+import { sinAcentos } from "../../compartido/texto";
 import type { ClienteDeVenta, ServicioVentas } from "./ventas";
 import { validarCliente } from "./ventas";
 
@@ -267,6 +268,16 @@ export function fmtMl(n: number): string {
 // Casos de uso
 // ------------------------------------------------------------------
 
+/** Frascos cuyo perfume coincide con lo escrito (sin acentos ni mayúsculas; todas las palabras). */
+export function filtrarFrascos<T>(frascos: readonly T[], nombreDe: (f: T) => string, texto: string): T[] {
+  const palabras = sinAcentos(texto).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return [...frascos];
+  return frascos.filter((f) => {
+    const pajar = sinAcentos(nombreDe(f));
+    return palabras.every((p) => pajar.includes(p));
+  });
+}
+
 export class ServicioDecants {
   constructor(
     private readonly repo: RepositorioDecants,
@@ -318,6 +329,17 @@ export class ServicioDecants {
       throw new ErrorDeValidacion([{ campo: "ml", mensaje: `Le pueden quedar entre 0 y ${fmtMl(f.mlInicial)}.` }]);
     }
     await this.repo.ajustarFrasco(f.id, Math.round(mlRestante * 10) / 10, false);
+  }
+
+  /**
+   * Corrige lo que costó el frasco completo. La base recalcula el costo
+   * de los decants ya vendidos de ese frasco (no los corregidos a mano).
+   */
+  async corregirCostoDeFrasco(f: FrascoDecant, costo: number): Promise<number> {
+    if (!Number.isFinite(costo) || costo < 0 || costo > 1_000_000) {
+      throw new ErrorDeValidacion([{ campo: "costo", mensaje: "Escribe lo que te costó el frasco completo (0 o más)." }]);
+    }
+    return this.repo.corregirCostoDeFrasco(f.id, Math.round(costo * 100) / 100);
   }
 
   cerrarFrasco = (f: FrascoDecant) => this.repo.ajustarFrasco(f.id, null, true);

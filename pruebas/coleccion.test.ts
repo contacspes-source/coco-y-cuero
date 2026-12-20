@@ -101,6 +101,7 @@ describe("ServicioDecants · colección", () => {
         guardarNombreEtiqueta: async (...a) => { llamadas.nombre.push(a); },
         abrirFrasco: async () => 1,
         ajustarFrasco: async () => {},
+        corregirCostoDeFrasco: async () => 0,
         venderDecant: async () => 1,
         venderDecants: async () => [1],
         borrarVenta: async () => {},

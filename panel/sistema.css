@@ -477,3 +477,13 @@ a.producto-nombre:hover { color: var(--cuero); }
 .unir-dato dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .unir-resumen { margin: 0 0 var(--e-4); padding-left: 20px; display: flex; flex-direction: column; gap: var(--e-2); line-height: 1.5; }
 @media (max-width: 640px) { .unir-par { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ frascos abiertos: buscador y costo */
+.decant-frascos-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e-3); }
+.decant-frascos-cabeza h2 { margin-bottom: 0; }
+.vista-decants input.decant-buscar-frasco { width: 100%; margin: var(--e-3) 0 var(--e-2); }
+.decant-sin-resultados { color: var(--tinta-suave); }
+.decant-costo-editar { font-size: inherit; margin-left: 2px; }
+.vista-decants .decant-costo-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.vista-decants .decant-costo-form label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; color: var(--tinta); white-space: nowrap; margin: 0; }
+.vista-decants .decant-costo-form input.decant-costo-input { width: 104px; flex: none; }

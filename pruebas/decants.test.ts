@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { DatosDecants, FrascoDecant, LineaDecant, NuevaVentaDecant, NuevaVentaDecants, PedidoAdmin } from "../compartido/tipos";
 import type { RepositorioDecants } from "../panel/datos/contratos";
 import {
+  filtrarFrascos,
   ServicioDecants,
   capacidadFrasco,
   nivelFrasco,
@@ -137,6 +138,7 @@ describe("resumen del día", () => {
 describe("ServicioDecants", () => {
   function repoFalso() {
     const llamadas: { vender: NuevaVentaDecant[]; varios: NuevaVentaDecants[]; abrir: unknown[][]; borrar: number[]; nombres: unknown[][] } = { vender: [], varios: [], abrir: [], borrar: [], nombres: [] };
+    const costosCorregidos: number[] = [];
     const repo: RepositorioDecants = {
       cargar: async () => datos,
       guardarTamano: async () => {},
@@ -147,11 +149,12 @@ describe("ServicioDecants", () => {
       guardarNombreEtiqueta: async (...a) => { llamadas.nombres.push(a); },
       abrirFrasco: async (...a) => { llamadas.abrir.push(a); return 2; },
       ajustarFrasco: async () => {},
+      corregirCostoDeFrasco: async (_id: number, costo: number) => { costosCorregidos.push(costo); return 2; },
       venderDecant: async (v) => { llamadas.vender.push(v); return 55; },
       venderDecants: async (v) => { llamadas.varios.push(v); return v.lineas.map((_, i) => 60 + i); },
       borrarVenta: async (id) => { llamadas.borrar.push(id); },
     };
-    return { repo, llamadas };
+    return { repo, costosCorregidos, llamadas };
   }
 
   test("venta de mostrador: crea el cliente genérico si no existe y manda lo cobrado", async () => {
@@ -222,6 +225,17 @@ describe("ServicioDecants", () => {
     const { repo } = repoFalso();
     const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
     await expect(s.ajustarFrasco(frasco as FrascoDecant, 120)).rejects.toBeInstanceOf(ErrorDeValidacion);
+  });
+
+  test("corregir el costo de un frasco: valida y manda centavos redondeados", async () => {
+    const { repo, costosCorregidos } = repoFalso();
+    const s = new ServicioDecants(repo, { guardarCliente: async () => 1 });
+    await expect(s.corregirCostoDeFrasco(frasco as FrascoDecant, -1)).rejects.toBeInstanceOf(ErrorDeValidacion);
+    await expect(s.corregirCostoDeFrasco(frasco as FrascoDecant, Number.NaN)).rejects.toBeInstanceOf(ErrorDeValidacion);
+    expect(costosCorregidos).toEqual([]);
+    expect(await s.corregirCostoDeFrasco(frasco as FrascoDecant, 761.456)).toBe(2);
+    await s.corregirCostoDeFrasco(frasco as FrascoDecant, 0);
+    expect(costosCorregidos).toEqual([761.46, 0]);
   });
 });
 
@@ -298,4 +312,17 @@ describe("frasco de tu colección más grande que lo que le queda", () => {
     expect(capacidadFrasco({ mlInicial: 100 }, null)).toBe(100);
     expect(nivelFrasco({ mlInicial: 100, mlRestante: 25 })).toBe(0.25);
   });
+
+});
+
+describe("buscar entre los frascos abiertos", () => {
+  const frascos = ["Lattafa Asad Elixir · 100 ml", "Lattafa Khamrah Qahwa · 100 ml", "Afnan 9pm Elixir Parfum Intense · 100 ml", "Rasasi Hawas for Him · 100 ml"];
+  const buscar = (t: string) => filtrarFrascos(frascos, (f) => f, t);
+  test("sin texto salen todos", () => expect(buscar("  ")).toHaveLength(4));
+  test("por marca o por nombre, sin importar acentos ni mayúsculas", () => {
+    expect(buscar("LATTAFA")).toHaveLength(2);
+    expect(buscar("elíxir")).toEqual([frascos[0], frascos[2]]);
+  });
+  test("varias palabras: deben estar todas", () => expect(buscar("9pm elixir")).toEqual([frascos[2]]));
+  test("sin coincidencias", () => expect(buscar("oud")).toEqual([]));
 });
