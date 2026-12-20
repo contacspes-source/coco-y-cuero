@@ -9,6 +9,7 @@ import type {
   ProductoCotizado,
 } from "../../compartido/preventa";
 import type { RepositorioPreventa } from "./contratos";
+import { todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
@@ -81,16 +82,22 @@ function porCotizacion(filas: Fila[]): Map<number, Fila[]> {
 export class RepositorioPreventaSupabase implements RepositorioPreventa {
   async listar(): Promise<Cotizacion[]> {
     const db = supabase();
+    // por páginas: productos, pagos e historial crecen más rápido que las
+    // cotizaciones y Supabase corta en 1 000 renglones sin avisar
+    const leer = (tabla: string, orden: string, ascendente = true) =>
+      todasLasFilas<Fila>((desde, hasta) => db.from(tabla).select("*").order(orden, { ascending: ascendente }).order("id").range(desde, hasta)).catch((error) =>
+        revisar<Fila[]>({ data: null, error }),
+      );
     const [c, p, g, e] = await Promise.all([
-      db.from("cotizacion").select("*").order("creada_en", { ascending: false }),
-      db.from("cotizacion_producto").select("*").order("orden"),
-      db.from("cotizacion_pago").select("*").order("creado_en"),
-      db.from("cotizacion_evento").select("*").order("creado_en"),
+      leer("cotizacion", "creada_en", false),
+      leer("cotizacion_producto", "orden"),
+      leer("cotizacion_pago", "creado_en"),
+      leer("cotizacion_evento", "creado_en"),
     ]);
-    const productos = porCotizacion(revisar(p) as Fila[]);
-    const pagos = porCotizacion(revisar(g) as Fila[]);
-    const eventos = porCotizacion(revisar(e) as Fila[]);
-    return (revisar(c) as Fila[]).map((x) => {
+    const productos = porCotizacion(p);
+    const pagos = porCotizacion(g);
+    const eventos = porCotizacion(e);
+    return c.map((x) => {
       const id = num(x.id);
       return aCotizacion(x, productos.get(id) ?? [], pagos.get(id) ?? [], eventos.get(id) ?? []);
     });

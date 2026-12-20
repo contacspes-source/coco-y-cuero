@@ -1,5 +1,6 @@
 import type { BoletoDeVenta, BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
 import type { RepositorioRifas } from "./contratos";
+import { todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
@@ -71,14 +72,16 @@ export function aBoletoDeVenta(x: Record<string, unknown>): BoletoDeVenta {
 export class RepositorioRifasSupabase implements RepositorioRifas {
   async cargar(): Promise<DatosRifas> {
     const db = supabase();
-    const [r, b] = await Promise.all([
-      db.from("rifa").select("*").order("creada_en", { ascending: false }),
-      db.from("rifa_boleto").select("*").order("numero"),
-    ]);
-    return {
-      rifas: (revisar(r) as Record<string, unknown>[]).map(aRifa),
-      boletos: (revisar(b) as Record<string, unknown>[]).map(aBoleto),
-    };
+    // por páginas: con varias rifas los boletos pasan de 1 000 y Supabase
+    // cortaba la lista sin avisar (un boleto apartado se veía libre)
+    const leer = (tabla: string, orden: string[]) =>
+      todasLasFilas<Record<string, unknown>>((desde, hasta) => {
+        let q = db.from(tabla).select("*");
+        for (const columna of orden) q = q.order(columna, { ascending: columna !== "creada_en" });
+        return q.range(desde, hasta);
+      }).catch((e) => revisar<Record<string, unknown>[]>({ data: null, error: e }));
+    const [r, b] = await Promise.all([leer("rifa", ["creada_en", "id"]), leer("rifa_boleto", ["rifa_id", "numero"])]);
+    return { rifas: r.map(aRifa), boletos: b.map(aBoleto) };
   }
 
   async guardar(rifa: RifaEditable): Promise<number> {

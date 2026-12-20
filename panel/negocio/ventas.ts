@@ -4,6 +4,8 @@
  * deciden qué botones mostrar; allá, qué se permite de verdad.
  * Pruebas en pruebas/ventas.test.ts.
  */
+import type { FiltroPedidos, PaginaDePedidos } from "../../compartido/tipos";
+import { PEDIDOS_POR_PAGINA, normalizarFiltro, resumenDePendientes } from "./pedidos-consulta";
 import type {
   CambiosDePedido,
   ClienteAdmin,
@@ -84,6 +86,14 @@ export function descuentoBienvenida(precioLista: number): number {
 export function esPrimeraCompra(clienteId: number | null, pedidos: PedidoAdmin[], salvo?: number): boolean {
   if (!clienteId) return false;
   return !pedidos.some((p) => p.clienteId === clienteId && p.id !== salvo && p.estado !== "cancelado");
+}
+
+/**
+ * ¿Ya tiene algún pedido que no esté cancelado? Sale de las cuentas que
+ * ya trae la lista de clientes (en curso o entregado), sin recorrer pedidos.
+ */
+export function yaCompro(c: Pick<ClienteAdmin, "pedidosActivos" | "totalEntregado"> | null | undefined): boolean {
+  return Boolean(c && (c.pedidosActivos > 0 || c.totalEntregado > 0));
 }
 
 export const FORMAS_PAGO: Record<FormaPago, string> = {
@@ -427,6 +437,7 @@ export function validarCostoReal(costo: number | null, precio: number): Problema
 export function gananciaDe(p: Pick<PedidoAdmin, "precioPactado" | "costoReal">): number | null {
   return p.costoReal === null ? null : p.precioPactado - p.costoReal;
 }
+import { LARGO_DE_NOTA_DE_CLIENTE } from "./clientes";
 
 export class ServicioVentas {
   constructor(private readonly repo: RepositorioVentas) {}
@@ -435,9 +446,24 @@ export class ServicioVentas {
   darDeBajaCliente = (id: number) => this.repo.darDeBajaCliente(id);
   reactivarCliente = (id: number) => this.repo.reactivarCliente(id);
   borrarCliente = (id: number) => this.repo.borrarCliente(id);
+  notaDeCliente = (id: number) => this.repo.notaDeCliente(id);
+  /** Nota interna del cliente: solo la ve el admin. Vacía = se borra. */
+  async guardarNotaDeCliente(id: number, nota: string): Promise<void> {
+    const limpia = nota.trim();
+    if (limpia.length > LARGO_DE_NOTA_DE_CLIENTE) {
+      throw new ErrorDeValidacion([{ campo: "nota", mensaje: `La nota no puede pasar de ${LARGO_DE_NOTA_DE_CLIENTE} caracteres` }]);
+    }
+    await this.repo.guardarNotaDeCliente(id, limpia);
+  }
   /** Genera el código del QR (anula los anteriores de ese cliente). */
   crearEnlaceCuenta = (id: number) => this.repo.crearEnlaceCuenta(id);
   listarPedidos = () => this.repo.listarPedidos();
+  /** Una página de la lista, filtrada y ordenada en la base. `pagina` empieza en 1. */
+  buscarPedidos = (f: FiltroPedidos, pagina: number, porPagina = PEDIDOS_POR_PAGINA): Promise<PaginaDePedidos> =>
+    this.repo.buscarPedidos(normalizarFiltro(f), (Math.max(1, Math.floor(pagina)) - 1) * porPagina, porPagina);
+  pedido = (id: number) => this.repo.pedido(id);
+  /** Los contadores de arriba de Pedidos, sin bajar la lista completa. */
+  resumenDePendientes = async () => resumenDePendientes(await this.repo.pedidosPendientes());
   canales = () => this.repo.canales();
 
   async guardarCliente(c: ClienteEditable): Promise<number> {

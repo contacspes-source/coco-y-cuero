@@ -24,11 +24,13 @@ import {
   type Rango,
 } from "../../negocio/reportes";
 import { gananciaNeta, nombreCategoria } from "../../negocio/gastos";
-import { servicios } from "../estado";
+import { estado, servicios } from "../estado";
+import { menosVendidos, ventasPorMarca, ventasPorProducto } from "../../negocio/analisis";
+import type { VentaLigera } from "../../../compartido/tipos";
 import type { PedidoAdmin } from "../../../compartido/tipos";
 import type { ResumenCobrado } from "../../negocio/cobrado";
 import { calcularCobrado, cargarPedidosParaCobros, panelCobrado, panelPorDia } from "./cobrado";
-import { campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
+import { avisar, campo, cargando, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
 
 // se recuerda mientras el panel esté abierto
 let periodo: Periodo = "mes";
@@ -296,7 +298,12 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
   let rangoActual: Rango | null = null;
   // los pedidos (con sus pagos) se piden una vez por visita; cambiar de periodo solo recalcula
   let pedidos: Promise<PedidoAdmin[] | null> | null = null;
-  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch(() => ((pedidos = null), null)));
+  const pedidosConPagos = () => (pedidos ??= cargarPedidosParaCobros().catch((e) => {
+    // se dice: antes fallaba en silencio y la parte de "cobrado" simplemente no salía
+    avisar(`No se pudo calcular lo cobrado: ${mensajeDe(e)}`, "error");
+    pedidos = null;
+    return null;
+  }));
 
   descargar.addEventListener("click", () => {
     if (!actual || !rangoActual) return;
@@ -383,18 +390,29 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
     vaciar(cuerpo, cargando("Calculando…"));
     try {
       // los gastos son aparte: si falla (p. ej. falta la migración 022), el reporte sale igual
-      const [r, g, lista] = await Promise.all([
+      const [r, g, lista, ligeras] = await Promise.all([
         servicios.reportes.obtener(rango, tipo),
         // los gastos son del negocio entero: solo en "Todo"
-        tipo === "todo" ? servicios.gastos.resumen(rango.desde, rango.hasta).catch(() => null) : Promise.resolve(null),
+        tipo === "todo"
+          ? servicios.gastos.resumen(rango.desde, rango.hasta).catch((e) => {
+              avisar(`No se pudieron sumar los gastos: ${mensajeDe(e)} La ganancia neta no se muestra.`, "error");
+              return null;
+            })
+          : Promise.resolve(null),
         // lo cobrado y el por día: si falla, el reporte sale igual
         pedidosConPagos(),
+        // por marca y lo que menos se vende: si falla, el resto del reporte sale igual
+        servicios.reportes.ventas(rango).catch((e) => {
+          avisar(`No se pudo armar «Por marca» ni «Lo que menos se vende»: ${mensajeDe(e)}`, "error");
+          return null;
+        }),
       ]);
       if (mio !== turno) return; // llegó tarde: ya se pidió otro periodo
       actual = r;
       actualCobrado = lista ? calcularCobrado(lista, rango, tipo) : null;
       rangoActual = rango;
       descargar.disabled = false;
+      ventasDelRango = ligeras ? ligeras.filter((v) => tipo === "todo" || (tipo === "decants") === (v.decantMl !== null)) : null;
       pintar(r, g, actualCobrado);
     } catch (e) {
       if (mio !== turno) return;
@@ -410,6 +428,8 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
       if (esDeSesion(e)) alSesionVencida();
     }
   }
+
+  let ventasDelRango: VentaLigera[] | null = null;
 
   function pintar(r: Reporte, g: ResumenGastos | null, cob: ResumenCobrado | null) {
     const s = r.resumen;
@@ -479,6 +499,36 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
         "Cuando entregues pedidos, aquí verás qué se vende más.",
       ),
     );
+
+    // por marca y lo que menos se vende, con las mismas ventas entregadas del periodo
+    const productos = ventasDelRango && rangoActual ? ventasPorProducto(ventasDelRango, estado.perfumes, rangoActual) : null;
+    const porMarca = productos
+      ? h(
+          "section",
+          { clase: "panel" },
+          h("h2", null, "Por marca"),
+          h("p", { clase: "panel-ayuda" }, "Ingresos y ganancia de cada marca en el periodo."),
+          tablaConBarras(
+            ["Marca", "Ventas", "Ingresos", "Ganancia"],
+            ventasPorMarca(productos).slice(0, 12).map((m) => ({ valor: m.ingresos, celdas: [m.marca, enteros.format(m.ventas), fmtPesos(m.ingresos), fmtPesos(m.ganancia)] })),
+            "Cuando entregues pedidos, aquí verás qué marcas dejan más.",
+          ),
+        )
+      : null;
+    const lentos = productos && r.tipo !== "decants" ? menosVendidos(estado.perfumes, productos, 10) : null;
+    const menos = lentos
+      ? h(
+          "section",
+          { clase: "panel" },
+          h("div", { clase: "panel-cabecera" }, h("h2", null, "Lo que menos se vende"), h("a", { clase: "enlace", href: "#/inventario" }, "Ver inventario →")),
+          h("p", { clase: "panel-ayuda" }, "De lo que tienes en existencia hoy, lo que menos salió en el periodo. Es dinero parado: considera promoción o decants."),
+          tablaConBarras(
+            ["Perfume", "Piezas que tienes", "Ventas", "Ingresos"],
+            lentos.map((t) => ({ valor: t.piezas, celdas: [h("span", null, h("small", { clase: "celda-marca" }, t.marca), t.nombre), enteros.format(t.piezas), enteros.format(t.ventas), fmtPesos(t.ingresos)] })),
+            "No tienes piezas en existencia registradas en Inventario.",
+          ),
+        )
+      : null;
 
     const canales = h(
       "section",
@@ -621,6 +671,7 @@ export function vistaReportes(alSesionVencida: () => void): HTMLElement {
             h("div", { clase: "reporte-3" }, mini("Por categoría", r.porCategoria, true), mini("Por género", r.porGenero, true), mini("Por ciudad", r.porCiudad, false)),
             h("div", { clase: "reporte-2" }, embudo, hoy),
           ]),
+      ...(porMarca ? [menos ? h("div", { clase: "reporte-2" }, porMarca, menos) : porMarca] : []),
     );
   }
 

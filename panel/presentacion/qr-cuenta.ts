@@ -12,7 +12,7 @@ import { enlaceParaCuenta } from "../../compartido/enlace-cuenta";
 import type { ClienteAdmin } from "../../compartido/tipos";
 import { esDeSesion, mensajeDe } from "../negocio/errores";
 import { enlaceWhatsApp, mensajeEnlaceCuenta, origenParaQr, puedeEnlazarCuenta } from "../negocio/ventas";
-import { estado, recargarVentas, servicios } from "./estado";
+import { estado, recargarClientes, servicios } from "./estado";
 import { svgQr } from "./qr";
 import { avisar, conBotonOcupado, h, iconoWhatsApp, vaciar } from "./ui";
 
@@ -57,7 +57,7 @@ export async function abrirQrCuenta(c: ClienteAdmin, opciones: { alSesionVencida
   dialogo.addEventListener("close", () => {
     dialogo.remove();
     // si ya se registró, en la lista aparece "Con cuenta"
-    void recargarVentas()
+    void recargarClientes()
       .catch(() => {})
       .then(() => opciones.alCerrar?.());
   });
@@ -100,7 +100,7 @@ export async function abrirQrCuenta(c: ClienteAdmin, opciones: { alSesionVencida
     const revisar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "¿Ya se registró?");
     revisar.addEventListener("click", () =>
       void conBotonOcupado(revisar, "Revisando…", async () => {
-        await recargarVentas();
+        await recargarClientes();
         const ahora = estado.clientes.find((x) => x.id === c.id);
         if (ahora?.conCuenta) {
           vaciar(

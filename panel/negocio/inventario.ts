@@ -56,6 +56,12 @@ export interface ResumenInventario {
   piezas: number;
   /** piezas × costo (solo las que tienen costo) */
   valorCosto: number;
+  /** piezas × precio de venta: lo que entraría si se vende todo */
+  valorVenta: number;
+  /** renglones con piezas que no vendieron nada (ni botella ni decant) en el periodo */
+  sinMovimiento: number;
+  /** lo que esas piezas paradas valen a costo */
+  valorParado: number;
   perfumesConPiezas: number;
   frascosAbiertos: number;
   porSurtir: number;
@@ -136,20 +142,34 @@ export function motivoSurtir(piezas: number | null, botellas: number, frasco: Fr
   return razones.length ? razones.join(" · ") : null;
 }
 
+/** Tiene piezas y no se vendió nada de él (ni botella ni decant) en el periodo. */
+export const estaParado = (f: FilaInventario): boolean => f.piezas !== null && f.piezas > 0 && f.botellas + f.decants === 0;
+
 export function resumirInventario(filas: FilaInventario[]): ResumenInventario {
   let piezas = 0;
   let valorCosto = 0;
   let perfumesConPiezas = 0;
+  let valorVenta = 0;
+  let sinMovimiento = 0;
+  let valorParado = 0;
   for (const f of filas) {
     if (f.piezas && f.piezas > 0) {
       piezas += f.piezas;
       perfumesConPiezas++;
+      valorVenta += f.piezas * f.precio;
       if (f.costo) valorCosto += f.piezas * f.costo;
+      if (estaParado(f)) {
+        sinMovimiento++;
+        if (f.costo) valorParado += f.piezas * f.costo;
+      }
     }
   }
   return {
     piezas,
     valorCosto: Math.round(valorCosto * 100) / 100,
+    valorVenta: Math.round(valorVenta * 100) / 100,
+    sinMovimiento,
+    valorParado: Math.round(valorParado * 100) / 100,
     perfumesConPiezas,
     frascosAbiertos: filas.filter((f) => f.frasco).length,
     porSurtir: filas.filter((f) => f.surtir).length,
@@ -158,7 +178,7 @@ export function resumirInventario(filas: FilaInventario[]): ResumenInventario {
   };
 }
 
-export type VistaInventario = "surtir" | "tengo" | "abiertos" | "vendido" | "todos";
+export type VistaInventario = "surtir" | "tengo" | "abiertos" | "vendido" | "parado" | "todos";
 
 export function filtrarInventario(filas: FilaInventario[], vista: VistaInventario, texto = ""): FilaInventario[] {
   const q = texto.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -167,6 +187,7 @@ export function filtrarInventario(filas: FilaInventario[], vista: VistaInventari
     if (vista === "tengo" && !(f.piezas !== null && f.piezas > 0)) return false;
     if (vista === "abiertos" && !f.frasco) return false;
     if (vista === "vendido" && f.botellas + f.decants === 0) return false;
+    if (vista === "parado" && !estaParado(f)) return false;
     if (!q) return true;
     return `${f.marca} ${f.nombre} ${f.ml}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q);
   });

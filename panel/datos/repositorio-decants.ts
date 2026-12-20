@@ -1,17 +1,20 @@
 import type { DatosDecants, NuevaVentaDecant, NuevaVentaDecants, TamanoDecant } from "../../compartido/tipos";
 import type { RepositorioDecants } from "./contratos";
+import { filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
-function revisar<T>(r: { data: T | null; error: unknown }): T {
-  if (r.error) {
-    const code = (r.error as { code?: string }).code;
-    // la tabla no existe: falta aplicar la migración 021
-    if (code === "PGRST205" || code === "42P01") {
-      throw new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de decants (021, ver el PR).", "falta_migracion");
-    }
-    throw traducirError(r.error);
+/** La tabla no existe: falta aplicar la migración 021. */
+function aErrorDeDecants(error: unknown): ErrorDeDatos {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === "PGRST205" || code === "42P01") {
+    return new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de decants (021, ver el PR).", "falta_migracion");
   }
+  return traducirError(error);
+}
+
+function revisar<T>(r: { data: T | null; error: unknown }): T {
+  if (r.error) throw aErrorDeDecants(r.error);
   return r.data as T;
 }
 
@@ -21,14 +24,19 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
   async cargar(): Promise<DatosDecants> {
     const db = supabase();
     const frascos = (columnas: string) => db.from("decant_frasco").select(columnas).is("cerrado_en", null).order("abierto_en");
-    const [t, p, f0, c] = await Promise.all([
+    const [t, precios, f0, filasPanel] = await Promise.all([
       db.from("decant_tamano").select("ml, recargo, costo_envase, activo").order("ml"),
-      db.from("decant_precio").select("perfume_id, ml, precio"),
+      // por páginas: un renglón por perfume y tamaño, pasa de 1 000 pronto
+      todasLasFilas<Record<string, unknown>>((desde, hasta) =>
+        db.from("decant_precio").select("perfume_id, ml, precio").order("perfume_id").order("ml").range(desde, hasta),
+      ).catch((e) => { throw aErrorDeDecants(e); }),
       frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en, sin_medir, ml_vendido"),
-      // sin la migración 028 la tabla no existe: Decants funciona igual, sin colección compartida
-      db.from("perfume_panel").select("perfume_id, de_coleccion, nombre_etiqueta"),
+      // sin la migración 028 la tabla no existe (null): Decants funciona igual, sin
+      // colección compartida. Cualquier otro error se muestra.
+      filasSiExiste<Record<string, unknown>>((desde, hasta) =>
+        db.from("perfume_panel").select("perfume_id, de_coleccion, nombre_etiqueta").order("perfume_id").range(desde, hasta),
+      ).catch((e) => { throw traducirError(e); }),
     ]);
-    const filasPanel = c.error ? [] : ((c.data ?? []) as Record<string, unknown>[]);
     // sin la migración 023 no existen sin_medir ni ml_vendido: se leen sin ellas
     const f = f0.error && ["42703", "PGRST204"].includes((f0.error as { code?: string }).code ?? "")
       ? await frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en")
@@ -40,7 +48,7 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
         costoEnvase: num(x.costo_envase),
         activo: x.activo !== false,
       })),
-      precios: (revisar(p) as Record<string, unknown>[]).map((x) => ({ perfumeId: num(x.perfume_id), ml: num(x.ml), precio: num(x.precio) })),
+      precios: precios.map((x) => ({ perfumeId: num(x.perfume_id), ml: num(x.ml), precio: num(x.precio) })),
       frascos: (revisar(f) as unknown as Record<string, unknown>[]).map((x) => ({
         id: num(x.id),
         presentacionId: num(x.presentacion_id),
@@ -51,11 +59,11 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
         sinMedir: x.sin_medir === true,
         mlVendido: num(x.ml_vendido),
       })),
-      coleccion: filasPanel.filter((x) => x.de_coleccion === true).map((x) => num(x.perfume_id)),
+      coleccion: (filasPanel ?? []).filter((x) => x.de_coleccion === true).map((x) => num(x.perfume_id)),
       nombresEtiqueta: Object.fromEntries(
-        filasPanel.filter((x) => typeof x.nombre_etiqueta === "string" && x.nombre_etiqueta.trim()).map((x) => [String(num(x.perfume_id)), String(x.nombre_etiqueta).trim()]),
+        (filasPanel ?? []).filter((x) => typeof x.nombre_etiqueta === "string" && x.nombre_etiqueta.trim()).map((x) => [String(num(x.perfume_id)), String(x.nombre_etiqueta).trim()]),
       ),
-      conColeccion: !c.error,
+      conColeccion: filasPanel !== null,
     };
   }
 
