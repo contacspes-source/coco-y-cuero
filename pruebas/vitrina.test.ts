@@ -10,6 +10,7 @@ import {
   vitrina,
   iniciarRotacion,
   siguienteCambio,
+  protagonistas,
 } from "../sitio/negocio/catalogo";
 
 const nota = (n: string, familia: string | null) => ({ nota: n, familia });
@@ -136,5 +137,52 @@ describe("vitrina que rota", () => {
 
   test("con pocos perfumes no rota", () => {
     expect(siguienteCambio(iniciarRotacion(muchos.slice(0, 5), 7, 3))).toBeNull();
+  });
+});
+
+describe("protagonistas (los perfumes que pasan por la portada)", () => {
+  const conPiezas = (id: number, piezas: number | null, extra: Partial<PerfumePublico> = {}) =>
+    p({ id, presentaciones: [{ id, ml: 100, precio: 1000, piezas }], ...extra });
+  const mixto = [
+    ...Array.from({ length: 8 }, (_, i) => conPiezas(i + 1, i + 1)),
+    ...Array.from({ length: 12 }, (_, i) => conPiezas(i + 20, null)),
+    conPiezas(40, 0),
+  ];
+
+  test("si hay suficientes en mano, solo salen los que hay en mano", () => {
+    const lista = protagonistas(mixto, 5);
+    expect(lista).toHaveLength(8);
+    expect(lista.every((x) => x.presentaciones.some((y) => (y.piezas ?? 0) > 0))).toBe(true);
+  });
+  test("no pasa del tope", () => {
+    const muchos = Array.from({ length: 30 }, (_, i) => conPiezas(i + 1, 3));
+    expect(protagonistas(muchos, 5)).toHaveLength(18);
+    expect(protagonistas(muchos, 5, 4)).toHaveLength(4);
+  });
+  test("con pocos en mano se completa con otros del catálogo, y los de en mano van primero", () => {
+    const pocos = [conPiezas(1, 2), conPiezas(2, 1), ...Array.from({ length: 12 }, (_, i) => conPiezas(i + 20, null))];
+    const lista = protagonistas(pocos, 5);
+    expect(lista).toHaveLength(6);
+    expect(lista.slice(0, 2).map((x) => x.id).sort()).toEqual([1, 2]);
+    expect(new Set(lista.map((x) => x.id)).size).toBe(6);
+  });
+  test("sin existencia registrada salen perfumes del catálogo (sin inventar disponibilidad)", () => {
+    const sobrePedido = Array.from({ length: 10 }, (_, i) => conPiezas(i + 1, null));
+    const lista = protagonistas(sobrePedido, 5);
+    expect(lista).toHaveLength(6);
+    expect(lista.some((x) => x.presentaciones.some((y) => (y.piezas ?? 0) > 0))).toBe(false);
+  });
+  test("nunca salen perfumes sin foto ni los que solo se venden en decant", () => {
+    const lista = protagonistas([conPiezas(1, 3, { imagenUrl: null }), conPiezas(2, 3, { soloDecant: true }), conPiezas(3, 3)], 5);
+    expect(lista.map((x) => x.id)).toEqual([3]);
+  });
+  test("el mismo día sale el mismo orden; otro día cambia", () => {
+    const hoy = semillaDelDia(new Date(2026, 11, 19));
+    expect(protagonistas(mixto, hoy).map((x) => x.id)).toEqual(protagonistas(mixto, hoy).map((x) => x.id));
+    const dias = [0, 1, 2, 3, 4].map((d) => protagonistas(mixto, hoy + d).map((x) => x.id).join());
+    expect(new Set(dias).size).toBeGreaterThan(1);
+  });
+  test("catálogo vacío: lista vacía", () => {
+    expect(protagonistas([], 1)).toEqual([]);
   });
 });

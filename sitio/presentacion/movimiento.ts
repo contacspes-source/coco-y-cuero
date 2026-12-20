@@ -69,7 +69,12 @@ const conTransiciones = () => typeof (document as ConTransicion).startViewTransi
 const LADO_RECORTE = 720;
 const recortes = new Map<string, Promise<string | null>>();
 
-function recortar(img: HTMLImageElement): Promise<string | null> {
+/**
+ * El frasco sin su cuadro blanco (una dirección blob: de PNG con fondo
+ * transparente), o null si la foto no se puede leer (otro dominio).
+ * También lo usa la portada para poner el frasco sólido sobre su círculo.
+ */
+export function recortar(img: HTMLImageElement): Promise<string | null> {
   const src = img.currentSrc || img.src;
   const guardado = recortes.get(src);
   if (guardado) return guardado;
