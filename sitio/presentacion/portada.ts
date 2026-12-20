@@ -13,7 +13,8 @@
 import { h } from "../../compartido/dom";
 import { urlDeFoto } from "../../compartido/texto";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
-import { letreroExistencia, precioDesde } from "../negocio/catalogo";
+import { letreroExistencia, notasConFoto, precioDesde } from "../negocio/catalogo";
+import { crearEstallido, fotoDeNota } from "./estallido";
 import { icono } from "./iconos";
 import { recortar, sinMovimiento } from "./movimiento";
 import { conPiso } from "./piso";
@@ -83,6 +84,8 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
 
   const halo = escena.querySelector<HTMLElement>(".escena-halo");
   const onda = h("span", { clase: "escena-onda", "aria-hidden": "true" });
+  // las notas del perfume, alrededor del frasco
+  const notas = crearEstallido();
 
   const sello = h("span", { clase: "sello sello-mano escena-dato" });
   const marca = h("span", { clase: "escena-marca escena-dato" });
@@ -162,6 +165,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     }
     capa.classList.remove("entra");
     actual = n;
+    notas.mostrar(notasConFoto(p));
     if (primera || sinMovimiento()) escribir(p, n);
     else {
       // los datos se apagan un instante, cambian y vuelven uno tras otro
@@ -181,6 +185,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       const previa = new Image();
       previa.addEventListener("load", () => void recortar(previa), { once: true });
       previa.src = sigue;
+      for (const clave of notasConFoto(lista[(n + 1) % lista.length]!)) new Image().src = fotoDeNota(clave);
     }
   }
 
@@ -318,7 +323,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       if (!lista.length) return;
       if (!montada) {
         montada = true;
-        escena.append(onda, ficha, pasos);
+        escena.append(onda, notas.capa, ficha, pasos);
       }
       pasos.hidden = lista.length < 2;
       actual = -1;
