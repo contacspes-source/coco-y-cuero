@@ -594,7 +594,7 @@ export function vitrina(perfumes: PerfumePublico[], cuantos: number, semilla: nu
  * Notas que ya tienen foto de su ingrediente (publico/assets/img/notas/<clave>.webp).
  * Al agregar una foto, se agrega aquí su clave.
  */
-export const NOTAS_CON_FOTO: readonly string[] = ["amaderado", "floral", "vainilla"];
+export const NOTAS_CON_FOTO: readonly string[] = ["amaderado", "aromatico", "floral", "vainilla"];
 
 /** "Ámbar" → "ambar", "flor blanca" → "flor-blanca": el nombre del archivo de su foto. */
 export const claveDeNota = (nota: string): string => slug(nota);
