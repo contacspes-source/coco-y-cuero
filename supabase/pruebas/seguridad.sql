@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 281 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 287 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1943,6 +1943,54 @@ begin
          (select count(*) from auth.users where id = 'dddddddd-0000-0000-0000-000000000037')
     into r from public.cliente where id = sin;
   insert into _p values (282,'la cuenta de la página pasa al que queda y no se borra','true true 1',r);
+end $$;
+
+-- =============================================================
+-- 038 · Corregir lo que costó un frasco de decants
+-- =============================================================
+do $$
+declare r text; n integer; pres bigint; cli bigint; f bigint; v1 bigint; v2 bigint; v3 bigint; env numeric;
+begin
+  select pr.id into pres from public.presentacion pr
+   where not exists (select 1 from public.decant_frasco d where d.presentacion_id = pr.id and d.cerrado_en is null)
+   order by pr.id limit 1;
+  insert into public.cliente (nombre) values ('Carla Costo') returning id into cli;
+  insert into public.decant_frasco (presentacion_id, ml_inicial, ml_restante, costo, ml_vendido) values (pres, 100, 80, 1000, 20) returning id into f;
+  select coalesce((select costo_envase from public.decant_tamano where ml = 10), 0) into env;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml, decant_frasco_id) values (cli, pres, 'entregado', 200, 10, f) returning id into v1;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml, decant_frasco_id) values (cli, pres, 'entregado', 200, 10, f) returning id into v2;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (cli, pres, 'entregado', 900) returning id into v3;
+  insert into public.pedido_costo (pedido_id, costo, origen) values (v1, 100 + env, 'catalogo'), (v2, 55, 'manual')
+    on conflict (pedido_id) do update set costo = excluded.costo, origen = excluded.origen;
+  insert into public.pedido_costo (pedido_id, costo, origen) values (v3, 700, 'catalogo')
+    on conflict (pedido_id) do update set costo = excluded.costo, origen = excluded.origen;
+
+  perform set_config('request.jwt.claims','{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.corregir_costo_frasco(f, 1); r := 'CORRIGIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (283,'cliente no corrige el costo de un frasco','bloqueado',r);
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.corregir_costo_frasco(f, 1); r := 'CORRIGIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (284,'anon no corrige el costo de un frasco','bloqueado',r);
+
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.corregir_costo_frasco(f, -5); r := 'CORRIGIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (285,'no acepta un costo negativo','bloqueado',r);
+
+  set local role authenticated;
+  n := public.corregir_costo_frasco(f, 600);
+  reset role;
+  select n || ' ' || costo::int into r from public.decant_frasco where id = f;
+  insert into _p values (286,'corrige el costo del frasco y avisa cuántas ventas recalculó','1 600',r);
+  select (costo = round(600.0 / 100 * 10 + env, 2))::text into r from public.pedido_costo where pedido_id = v1;
+  insert into _p values (287,'la venta ya hecha queda con el costo nuevo (parte del frasco + envase)','true',r);
+  select (select costo::int from public.pedido_costo where pedido_id = v2) || ' ' || (select costo::int from public.pedido_costo where pedido_id = v3) into r;
+  insert into _p values (288,'no toca el costo corregido a mano ni el de un frasco completo','55 700',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

@@ -167,6 +167,8 @@ export interface RepositorioDecants {
   abrirFrasco(presentacionId: number, ml: number, costo: number, descontar: boolean, sinMedir: boolean): Promise<number>;
   /** mlRestante null = no cambiarlo. */
   ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void>;
+  /** Corrige lo que costó el frasco y recalcula el costo de sus ventas (migración 038). Devuelve cuántas ventas recalculó. */
+  corregirCostoDeFrasco(frascoId: number, costo: number): Promise<number>;
   /** `abono` ya trae lo que se cobra al registrar. Devuelve el id del pedido. */
   venderDecant(v: NuevaVentaDecant): Promise<number>;
   /** Varios decants en una sola transacción. `abono` ya trae lo que se cobra. Devuelve los ids, en orden. */

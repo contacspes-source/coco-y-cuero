@@ -14,7 +14,7 @@
  */
 import type { FrascoDecant } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
-import { RECARGO_POR_OMISION, fmtMl, frascoAbierto, capacidadFrasco } from "../../negocio/decants";
+import { RECARGO_POR_OMISION, filtrarFrascos, fmtMl, frascoAbierto, capacidadFrasco } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { crearBuscador } from "../buscador";
 import { cargarLogosDeMarca, subirNombresDeEsteAparato } from "../etiqueta";
@@ -65,6 +65,8 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
   let zonaRapida: HTMLElement | null = null;
   /** lo que buscabas en la venta rápida al tocar "Abrir frasco" */
   let buscarFrasco = "";
+  /** lo escrito en el buscador de frascos abiertos: sobrevive a los repintados */
+  let filtroFrascos = "";
   const pestanas = h("div", { clase: "pestanas pestanas-decants", role: "tablist", "aria-label": "Secciones de decants" });
   const cuerpo = h("div", { clase: "decant-cuerpo" });
 
@@ -166,58 +168,116 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       }
       return "Perfume";
     };
+    const repintar = () => {
+      raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
+      frascosCambiaron();
+    };
+
+    function renglon(f: FrascoDecant): HTMLElement {
+      const ml = h("input", { type: "number", min: 0, max: f.mlInicial, step: 0.5, inputmode: "decimal", value: String(f.mlRestante), clase: "decant-ml-input", "aria-label": "ml que le quedan" });
+      const guardar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "Corregir");
+      const cerrar = h("button", { type: "button", clase: `boton ${f.sinMedir ? "boton-primario" : "boton-fantasma"} boton-chico` }, f.sinMedir ? "Se acabó" : "Cerrar");
+      guardar.addEventListener("click", () =>
+        void conBotonOcupado(guardar, "…", async () => {
+          try {
+            await servicios.decants.ajustarFrasco(f, leer(ml.value));
+            await recargarDecants();
+            avisar("ml del frasco corregidos.", "exito");
+            repintar();
+          } catch (e) {
+            fallo(e);
+          }
+        }),
+      );
+      cerrar.addEventListener("click", async () => {
+        if (!(await confirmar(
+          f.sinMedir
+            ? { titulo: "¿Se acabó este frasco?", texto: `${nombreDe(f)}: salieron ${fmtMl(f.mlVendido)} en decants. Ya no saldrán más de él.`, aceptar: "Sí, se acabó" }
+            : { titulo: "¿Cerrar este frasco?", texto: `${nombreDe(f)}: ya no saldrán decants de él. Si le quedan ml, se pierden de la cuenta.`, aceptar: "Cerrar frasco" },
+        ))) return;
+        try {
+          await servicios.decants.cerrarFrasco(f);
+          await recargarDecants();
+          repintar();
+        } catch (e) {
+          fallo(e);
+        }
+      });
+
+      // costo del frasco: se lee en el renglón y se corrige ahí mismo
+      const cajaCosto = h("span", { clase: "decant-costo" });
+      const verCosto = () => {
+        const texto = f.sinMedir ? `costo ${fmtPesos(Math.round((f.costo / f.mlInicial) * 100) / 100)} por ml` : `costo ${fmtPesos(f.costo)}`;
+        vaciar(cajaCosto, h("span", null, `${texto} `), h("button", { type: "button", clase: "enlace decant-costo-editar", "aria-label": `Corregir el costo de ${nombreDe(f)}`, al: { click: editarCosto } }, "Corregir costo"));
+      };
+      function editarCosto() {
+        const entrada = h("input", { type: "number", min: 0, step: 1, inputmode: "decimal", value: String(f.costo), clase: "decant-costo-input", "aria-label": "Lo que te costó el frasco completo" });
+        const ok = h("button", { type: "submit", clase: "boton boton-primario boton-chico" }, "Guardar");
+        const form = h(
+          "form",
+          {
+            clase: "decant-costo-form",
+            novalidate: true,
+            al: {
+              submit: (e: Event) => {
+                e.preventDefault();
+                void conBotonOcupado(ok, "…", async () => {
+                  try {
+                    const ventas = await servicios.decants.corregirCostoDeFrasco(f, leer(entrada.value));
+                    await recargarDecants();
+                    avisar(ventas ? `Costo corregido. Se recalculó la ganancia de ${ventas} ${ventas === 1 ? "venta" : "ventas"} de este frasco.` : "Costo corregido.", "exito");
+                    repintar();
+                  } catch (err) {
+                    fallo(err);
+                  }
+                });
+              },
+            },
+          },
+          h("label", null, "Costo del frasco completo $", entrada),
+          ok,
+          h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: verCosto } }, "Cancelar"),
+        );
+        vaciar(cajaCosto, form);
+        entrada.focus();
+        entrada.select();
+      }
+      verCosto();
+
+      const detalle = f.sinMedir
+        ? h("span", { clase: "ac-detalle" }, `De tu colección, sin medir · llevas ${fmtMl(f.mlVendido)} vendidos · `, cajaCosto)
+        : h("span", { clase: "ac-detalle" }, `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(capacidadFrasco(f, mlBotella(f)))}${f.mlVendido ? ` · vendidos ${fmtMl(f.mlVendido)}` : ""} · `, cajaCosto);
+      return h(
+        "li",
+        { clase: "decant-frasco-renglon" },
+        h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), f.sinMedir ? null : barraFrasco(f, mlBotella(f)), detalle),
+        h("div", { clase: "decant-frasco-acciones" }, f.sinMedir ? null : ml, f.sinMedir ? null : guardar, cerrar),
+      );
+    }
+
+    // buscador: con 40 frascos abiertos ya no se encuentra uno a ojo
+    const lista = h("ul", { clase: "decant-lista" });
+    const cuenta = h("span", { clase: "campo-ayuda", "aria-live": "polite" });
+    const pintarLista = () => {
+      const visibles = filtrarFrascos(frascos, nombreDe, filtroFrascos);
+      vaciar(lista, ...(visibles.length ? visibles.map(renglon) : [h("li", { clase: "decant-sin-resultados" }, `Ningún frasco abierto coincide con «${filtroFrascos.trim()}».`)]));
+      cuenta.textContent = filtroFrascos.trim() ? `${visibles.length} de ${frascos.length}` : `${frascos.length} ${frascos.length === 1 ? "frasco" : "frascos"}`;
+    };
+    const buscador = h("input", { type: "search", clase: "decant-buscar-frasco", placeholder: "Buscar un frasco abierto: asad, lattafa…", autocomplete: "off", spellcheck: false, "aria-label": "Buscar entre los frascos abiertos" });
+    buscador.value = filtroFrascos;
+    buscador.addEventListener("input", () => {
+      filtroFrascos = buscador.value;
+      pintarLista();
+    });
+    if (frascos.length) pintarLista();
+
     return h(
       "section",
       { clase: "panel panel-angosto decant-frascos" },
       abrirUnFrasco(),
-      h("h2", null, "Frascos abiertos"),
-      frascos.length
-        ? h(
-            "ul",
-            { clase: "decant-lista" },
-            frascos.map((f) => {
-              const ml = h("input", { type: "number", min: 0, max: f.mlInicial, step: 0.5, inputmode: "decimal", value: String(f.mlRestante), clase: "decant-ml-input", "aria-label": "ml que le quedan" });
-              const guardar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "Corregir");
-              const cerrar = h("button", { type: "button", clase: `boton ${f.sinMedir ? "boton-primario" : "boton-fantasma"} boton-chico` }, f.sinMedir ? "Se acabó" : "Cerrar");
-              guardar.addEventListener("click", () =>
-                void conBotonOcupado(guardar, "…", async () => {
-                  try {
-                    await servicios.decants.ajustarFrasco(f, leer(ml.value));
-                    await recargarDecants();
-                    avisar("ml del frasco corregidos.", "exito");
-                    raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
-                    frascosCambiaron();
-                  } catch (e) {
-                    fallo(e);
-                  }
-                }),
-              );
-              cerrar.addEventListener("click", async () => {
-                if (!(await confirmar(
-                  f.sinMedir
-                    ? { titulo: "¿Se acabó este frasco?", texto: `${nombreDe(f)}: salieron ${fmtMl(f.mlVendido)} en decants. Ya no saldrán más de él.`, aceptar: "Sí, se acabó" }
-                    : { titulo: "¿Cerrar este frasco?", texto: `${nombreDe(f)}: ya no saldrán decants de él. Si le quedan ml, se pierden de la cuenta.`, aceptar: "Cerrar frasco" },
-                ))) return;
-                try {
-                  await servicios.decants.cerrarFrasco(f);
-                  await recargarDecants();
-                  raiz.querySelector(".decant-frascos")?.replaceWith(seccionFrascos());
-                    frascosCambiaron();
-                } catch (e) {
-                  fallo(e);
-                }
-              });
-              return h(
-                "li",
-                { clase: "decant-frasco-renglon" },
-                f.sinMedir
-                  ? h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), h("span", { clase: "ac-detalle" }, `De tu colección, sin medir · llevas ${fmtMl(f.mlVendido)} vendidos · costo ${fmtPesos(Math.round((f.costo / f.mlInicial) * 100) / 100)} por ml`))
-                  : h("div", { clase: "decant-frasco-info" }, h("strong", null, nombreDe(f)), barraFrasco(f, mlBotella(f)), h("span", { clase: "ac-detalle" }, `Quedan ${fmtMl(f.mlRestante)} de ${fmtMl(capacidadFrasco(f, mlBotella(f)))}${f.mlVendido ? ` · vendidos ${fmtMl(f.mlVendido)}` : ""} · costo ${fmtPesos(f.costo)}`)),
-                h("div", { clase: "decant-frasco-acciones" }, f.sinMedir ? null : ml, f.sinMedir ? null : guardar, cerrar),
-              );
-            }),
-          )
-        : h("p", { clase: "campo-ayuda" }, "Ninguno todavía. Ábrelo arriba (o al elegir un perfume en la venta)."),
+      h("div", { clase: "decant-frascos-cabeza" }, h("h2", null, "Frascos abiertos"), frascos.length ? cuenta : null),
+      frascos.length ? buscador : null,
+      frascos.length ? lista : h("p", { clase: "campo-ayuda" }, "Ninguno todavía. Ábrelo arriba (o al elegir un perfume en la venta)."),
     );
   }
 

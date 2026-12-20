@@ -1,6 +1,6 @@
 import type { DatosDecants, NuevaVentaDecant, NuevaVentaDecants, TamanoDecant } from "../../compartido/tipos";
 import type { RepositorioDecants } from "./contratos";
-import { filasSiExiste, todasLasFilas } from "./consulta";
+import { faltaEnEsquema, filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
@@ -129,6 +129,14 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
 
   async ajustarFrasco(frascoId: number, mlRestante: number | null, cerrar: boolean): Promise<void> {
     revisar(await supabase().rpc("ajustar_frasco_decant", { p_frasco_id: frascoId, p_ml_restante: mlRestante, p_cerrar: cerrar }));
+  }
+
+  async corregirCostoDeFrasco(frascoId: number, costo: number): Promise<number> {
+    const r = await supabase().rpc("corregir_costo_frasco", { p_frasco_id: frascoId, p_costo: costo });
+    if (r.error && faltaEnEsquema(r.error)) {
+      throw new ErrorDeDatos("desconocido", "Corregir el costo de un frasco se activa al aplicar la migración 038 en Supabase. No se cambió nada.", "falta_migracion");
+    }
+    return Number(revisar(r) ?? 0);
   }
 
   async borrarVenta(pedidoId: number): Promise<void> {
