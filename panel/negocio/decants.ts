@@ -4,10 +4,11 @@
  * (vender_decant); aquí sirven para avisar antes de guardar.
  * Pruebas en pruebas/decants.test.ts.
  *
- * Cómo se calcula (lo pidió Jorge):
- *   precio = precio del frasco ÷ sus ml × ml del decant × (1 + % extra)
- *            redondeado a decenas. Ej. frasco de 100 ml a $900:
- *            10 ml → 90 × 1.20 = 108 → $110;  5 ml → 45 × 1.25 = 56 → $60
+ * Cómo se calcula (lo pidió Jorge; la cuenta vive en compartido/decants.ts):
+ *   precio = precio del frasco ÷ sus ml × ml del decant + $ extra del
+ *            tamaño ($10), redondeado a decenas. Ej. frasco de 100 ml a
+ *            $1,200: 10 ml → 120 + 10 = $130;  5 ml → 60 + 10 = $70
+ *            (antes era +20 % / +25 % y los caros subían demasiado)
  *   costo  = lo que te costó el frasco ÷ sus ml × ml + atomizador
  */
 import type {
@@ -24,7 +25,7 @@ import type { RepositorioDecants } from "../datos/contratos";
 import { RepositorioDecantsSupabase } from "../datos/repositorio-decants";
 import { NOMBRE_MOSTRADOR } from "./busqueda";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
-import { redondearADecenas } from "./precios";
+import { EXTRA_POR_OMISION, precioSugeridoDecant } from "../../compartido/decants";
 import { sinAcentos } from "../../compartido/texto";
 import type { ClienteDeVenta, ServicioVentas } from "./ventas";
 import { validarCliente } from "./ventas";
@@ -32,15 +33,7 @@ import { validarCliente } from "./ventas";
 /** Formas de pago que se ofrecen en la venta de decants (Jorge: efectivo y transferencia). */
 export const FORMAS_DECANT: readonly FormaPago[] = ["efectivo", "transferencia"];
 
-/** % extra si el tamaño no está en la tabla de tamaños. */
-export const RECARGO_POR_OMISION = 25;
-
 const centavos = (n: number) => Math.round(n * 100) / 100;
-
-export function precioSugeridoDecant(precioFrasco: number, mlFrasco: number, ml: number, recargo: number): number {
-  if (!(precioFrasco > 0) || !(mlFrasco > 0) || !(ml > 0)) return 0;
-  return redondearADecenas((precioFrasco / mlFrasco) * ml * (1 + Math.max(0, recargo) / 100));
-}
 
 export function costoDecant(frasco: Pick<FrascoDecant, "costo" | "mlInicial">, ml: number, costoEnvase = 0): number {
   if (!(frasco.mlInicial > 0) || !(ml > 0)) return 0;
@@ -69,7 +62,7 @@ export function precioDecant(
   ml: number,
 ): { precio: number; fijo: boolean; sugerido: number } {
   const t = tamanoDe(datos, ml);
-  const sugerido = precioSugeridoDecant(p.precio, p.ml, ml, t?.recargo ?? RECARGO_POR_OMISION);
+  const sugerido = precioSugeridoDecant(p.precio, p.ml, ml, t?.extra ?? EXTRA_POR_OMISION);
   const fijo = datos.precios.find((x) => x.perfumeId === p.perfumeId && x.ml === ml);
   return fijo ? { precio: fijo.precio, fijo: true, sugerido } : { precio: sugerido, fijo: false, sugerido };
 }
@@ -195,7 +188,7 @@ export function validarVentaDecants(
 export function validarTamano(t: TamanoDecant): ProblemaDeCampo[] {
   const p: ProblemaDeCampo[] = [];
   if (!Number.isInteger(t.ml) || t.ml <= 0 || t.ml > 100) p.push({ campo: "ml", mensaje: "Los ml van de 1 a 100, enteros." });
-  if (!Number.isFinite(t.recargo) || t.recargo < 0 || t.recargo > 500) p.push({ campo: "recargo", mensaje: "El % extra va de 0 a 500." });
+  if (!Number.isFinite(t.extra) || t.extra < 0 || t.extra > 1000) p.push({ campo: "extra", mensaje: "Los pesos extra van de $0 a $1,000." });
   if (!Number.isFinite(t.costoEnvase) || t.costoEnvase < 0) p.push({ campo: "envase", mensaje: "El costo del atomizador no puede ser negativo." });
   return p;
 }
@@ -289,7 +282,7 @@ export class ServicioDecants {
   async guardarTamano(t: TamanoDecant): Promise<void> {
     const problemas = validarTamano(t);
     if (problemas.length) throw new ErrorDeValidacion(problemas);
-    await this.repo.guardarTamano({ ...t, recargo: centavos(t.recargo), costoEnvase: centavos(t.costoEnvase) });
+    await this.repo.guardarTamano({ ...t, extra: centavos(t.extra), costoEnvase: centavos(t.costoEnvase) });
   }
 
   borrarTamano = (ml: number) => this.repo.borrarTamano(ml);

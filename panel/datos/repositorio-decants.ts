@@ -1,4 +1,5 @@
 import type { DatosDecants, NuevaVentaDecant, NuevaVentaDecants, TamanoDecant } from "../../compartido/tipos";
+import { EXTRA_POR_OMISION } from "../../compartido/decants";
 import type { RepositorioDecants } from "./contratos";
 import { faltaEnEsquema, filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
@@ -24,8 +25,9 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
   async cargar(): Promise<DatosDecants> {
     const db = supabase();
     const frascos = (columnas: string) => db.from("decant_frasco").select(columnas).is("cerrado_en", null).order("abierto_en");
-    const [t, precios, f0, filasPanel] = await Promise.all([
-      db.from("decant_tamano").select("ml, recargo, costo_envase, activo").order("ml"),
+    const tamanos = (columnas: string) => db.from("decant_tamano").select(columnas).order("ml");
+    const [t0, precios, f0, filasPanel] = await Promise.all([
+      tamanos("ml, extra, costo_envase, activo"),
       // por páginas: un renglón por perfume y tamaño, pasa de 1 000 pronto
       todasLasFilas<Record<string, unknown>>((desde, hasta) =>
         db.from("decant_precio").select("perfume_id, ml, precio").order("perfume_id").order("ml").range(desde, hasta),
@@ -37,14 +39,16 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
         db.from("perfume_panel").select("perfume_id, de_coleccion, nombre_etiqueta").order("perfume_id").range(desde, hasta),
       ).catch((e) => { throw traducirError(e); }),
     ]);
+    // sin la migración 039 no existe la columna extra: todos con los $10 de siempre
+    const t = t0.error && faltaEnEsquema(t0.error) ? await tamanos("ml, costo_envase, activo") : t0;
     // sin la migración 023 no existen sin_medir ni ml_vendido: se leen sin ellas
     const f = f0.error && ["42703", "PGRST204"].includes((f0.error as { code?: string }).code ?? "")
       ? await frascos("id, presentacion_id, ml_inicial, ml_restante, costo, abierto_en")
       : f0;
     return {
-      tamanos: (revisar(t) as Record<string, unknown>[]).map((x) => ({
+      tamanos: (revisar(t) as unknown as Record<string, unknown>[]).map((x) => ({
         ml: num(x.ml),
-        recargo: num(x.recargo),
+        extra: x.extra == null ? EXTRA_POR_OMISION : num(x.extra),
         costoEnvase: num(x.costo_envase),
         activo: x.activo !== false,
       })),
@@ -96,12 +100,14 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
   }
 
   async guardarTamano(t: TamanoDecant): Promise<void> {
-    revisar(
-      await supabase()
-        .from("decant_tamano")
-        .upsert({ ml: t.ml, recargo: t.recargo, costo_envase: t.costoEnvase, activo: t.activo })
-        .select("ml"),
-    );
+    const r = await supabase()
+      .from("decant_tamano")
+      .upsert({ ml: t.ml, extra: t.extra, costo_envase: t.costoEnvase, activo: t.activo })
+      .select("ml");
+    if (r.error && ["42703", "PGRST204"].includes((r.error as { code?: string }).code ?? "")) {
+      throw new ErrorDeDatos("desconocido", "Cambiar los tamaños se activa al aplicar la migración 039 en Supabase. No se cambió nada.", "falta_migracion");
+    }
+    revisar(r);
   }
 
   async borrarTamano(ml: number): Promise<void> {

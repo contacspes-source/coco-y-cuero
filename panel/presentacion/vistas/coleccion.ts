@@ -710,7 +710,7 @@ export function seccionColeccion(op: {
               { clase: "campos-3" },
               ...decants.map((d) => campo(`${d.ml} ml`, d.entrada, { nombre: `decant-${d.ml}` })),
             ),
-            h("p", { clase: "campo-ayuda" }, "Vacío = el sugerido (precio de la botella ÷ ml × ml + % extra). * en la lista = precio fijo."),
+            h("p", { clase: "campo-ayuda" }, "Vacío = el sugerido (precio de la botella ÷ ml × ml + los pesos extra). * en la lista = precio fijo."),
           )]
         : []),
       h(
