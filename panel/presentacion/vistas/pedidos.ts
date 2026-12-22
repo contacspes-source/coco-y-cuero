@@ -33,6 +33,7 @@ import { cargarPedido, estado, servicios } from "../estado";
 import { avisar, campo, cargando, estadoDeError, icono, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { darBoletoDeVenta } from "../rifa-en-venta";
 import { enlaceVolver } from "../navegacion";
+import { formularioCambiarCliente } from "../cambiar-cliente";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
@@ -461,6 +462,7 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
 export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: () => void; alSesionVencida: () => void }): void {
   const cajon = h("dialog", { clase: "cajon", "aria-label": `Pedido #${inicial.id}` });
   let cambio = false;
+  let cambiandoCliente = false;
 
   async function refrescar() {
     cambio = true;
@@ -526,7 +528,16 @@ export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: ()
             { clase: "cajon-acciones" },
             wa ? h("a", { clase: "boton boton-fantasma boton-chico", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "WhatsApp") : h("span", { clase: "producto-detalle" }, "Sin teléfono"),
             h("a", { clase: "boton boton-fantasma boton-chico", href: `#/clientes/${p.clienteId}`, al: { click: () => cajon.close() } }, "Ver cliente"),
+            p.estado === "cancelado" ? null : h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cambiandoCliente = true; pintar(p); } } }, "Cambiar cliente"),
           ),
+          cambiandoCliente
+            ? formularioCambiarCliente({
+                pedidos: [p],
+                alTerminar: async () => { cambiandoCliente = false; await refrescar(); },
+                alCancelar: () => { cambiandoCliente = false; pintar(p); },
+                alSesionVencida: opciones.alSesionVencida,
+              })
+            : null,
         ),
         panelPagos(p, refrescar, opciones.alSesionVencida),
         p.notaInterna ? h("section", { clase: "cajon-seccion" }, h("h3", null, "Nota interna"), h("p", { clase: "cajon-nota" }, p.notaInterna)) : null,

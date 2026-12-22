@@ -246,6 +246,8 @@ describe("ServicioVentas", () => {
     async registrarPago(id: number, monto: number, forma: string, nota: string) { this.pagos.push([id, monto, forma, nota]); }
     async eliminarPago() {}
     async actualizarPedido(id: number, c: CambiosDePedido) { this.cambios.push([id, c]); }
+    async cambiarClienteDePedidos() {}
+    async renombrarBoletosDePedidos() {}
     async guardarNotaInterna(id: number, n: string | null) { this.notas.push([id, n]); }
     costos: [number, number | null][] = [];
     async guardarCostoReal(id: number, c: number | null) { this.costos.push([id, c]); }
