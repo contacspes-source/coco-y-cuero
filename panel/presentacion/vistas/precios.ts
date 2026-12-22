@@ -7,6 +7,7 @@ import {
   type RenglonDeAjuste,
 } from "../../negocio/catalogo";
 import { esDeSesion, mensajeDe } from "../../negocio/errores";
+import { CLASES, type ClasePerfume } from "../../negocio/tester";
 import { AJUSTES } from "../../negocio/precios";
 import { estado, recargar, servicios } from "../estado";
 import { avisar, confirmar, conBotonOcupado, fmtPesos, h, selector, vaciar } from "../ui";
@@ -15,7 +16,7 @@ import { chipMargen } from "./catalogo";
 
 export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
   const catalogos = estado.catalogos!;
-  const alcance: AlcanceDeAjuste = { categoriaId: null, generoId: null, soloPublicados: true };
+  const alcance: AlcanceDeAjuste = { categoriaId: null, generoId: null, soloPublicados: true, clase: "todos" };
   let regla: ReglaDeAjuste = { modo: "porcentaje", porcentaje: 5 };
   let plan: RenglonDeAjuste[] = [];
 
@@ -43,6 +44,13 @@ export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
     type: "radio", name: "modo",
     al: { change: () => { regla = { modo: "formula" }; recalcular(); } },
   });
+
+  const enVenta = selector(
+    [{ valor: "si", texto: "Solo los que están en venta" }, { valor: "no", texto: "Incluir los de baja" }],
+    "si",
+    (v) => { alcance.soloPublicados = v === "si"; recalcular(); },
+    { "aria-label": "Estado" },
+  );
 
   function recalcular() {
     plan = planearAjuste(estado.perfumes, catalogos, alcance, regla);
@@ -134,7 +142,7 @@ export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
         h("h2", null, "¿A cuáles?"),
         h(
           "div",
-          { clase: "campos-3" },
+          { clase: "campos-2" },
           selector(
             [{ valor: "", texto: "Todas las categorías" }, ...catalogos.categorias.map((c) => ({ valor: String(c.id), texto: c.nombre }))],
             "",
@@ -148,11 +156,20 @@ export function vistaPrecios(alSesionVencida: () => void): HTMLElement {
             { "aria-label": "Género" },
           ),
           selector(
-            [{ valor: "si", texto: "Solo los que están en venta" }, { valor: "no", texto: "Incluir los de baja" }],
-            "si",
-            (v) => { alcance.soloPublicados = v === "si"; recalcular(); },
-            { "aria-label": "Estado" },
+            (Object.entries(CLASES) as [ClasePerfume, string][]).map(([valor, texto]) => ({ valor, texto: valor === "todos" ? "Normales y tester" : `Solo ${texto.toLowerCase()}` })),
+            "todos",
+            (v) => {
+              alcance.clase = v as ClasePerfume;
+              // los tester casi siempre están ocultos en la página: si no, no saldría ninguno
+              if (v === "tester") {
+                alcance.soloPublicados = false;
+                enVenta.value = "no";
+              }
+              recalcular();
+            },
+            { "aria-label": "Normales o tester" },
           ),
+          enVenta,
         ),
       ),
       h(

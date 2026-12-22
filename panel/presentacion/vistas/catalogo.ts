@@ -1,5 +1,6 @@
 /** Consulta del catálogo: resumen, filtros, lista y baja/alta rápida. */
 import type { Perfume } from "../../../compartido/tipos";
+import { CLASES, type ClasePerfume } from "../../negocio/tester";
 import { filtrarPerfumes, FILTROS_INICIALES, resumir, semaforoDe, type FiltrosCatalogo } from "../../negocio/catalogo";
 import { esDeSesion, mensajeDe } from "../../negocio/errores";
 import { margen, semaforo, type Semaforo } from "../../negocio/precios";
@@ -381,6 +382,12 @@ function vistaConCostos(alSesionVencida: () => void, interruptor: HTMLElement): 
         f.estado,
         (v) => filtrar({ estado: v as FiltrosCatalogo["estado"] }),
         { "aria-label": "Estado" },
+      ),
+      selector(
+        (Object.entries(CLASES) as [ClasePerfume, string][]).map(([valor, texto]) => ({ valor, texto: valor === "todos" ? "Normales y tester" : `Solo ${texto.toLowerCase()}` })),
+        f.clase,
+        (v) => filtrar({ clase: v as ClasePerfume }),
+        { "aria-label": "Normales o tester" },
       ),
       selector(
         [

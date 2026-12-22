@@ -2,6 +2,7 @@
 import { TIPOS_PERFUME, type PerfumeEditable, type PresentacionEditable } from "../../../compartido/tipos";
 import { aEditable, claveDeCategoria, hayCambios, perfumeNuevo } from "../../negocio/catalogo";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
+import { esTester, marcarTester } from "../../negocio/tester";
 import { ganancia, precioSugerido } from "../../negocio/precios";
 import { LARGO_DESCRIPCION } from "../../negocio/validacion";
 import { estado, recargar, servicios } from "../estado";
@@ -51,7 +52,13 @@ export function vistaFormulario(
     value: actual.nombre,
     maxlength: 120,
     autocomplete: "off",
-    al: { input: () => { actual.nombre = nombre.value; tocar(); } },
+    al: { input: () => { actual.nombre = nombre.value; tester.checked = esTester(nombre.value); tocar(); } },
+  });
+  // el tester se reconoce por el nombre: la casilla solo le pone o quita la palabra
+  const tester = h("input", {
+    type: "checkbox",
+    checked: esTester(actual.nombre),
+    al: { change: () => { nombre.value = marcarTester(nombre.value, tester.checked); actual.nombre = nombre.value; tocar(); } },
   });
   const descripcion = h(
     "textarea",
@@ -352,6 +359,7 @@ export function vistaFormulario(
             campo("Marca", marca, { nombre: "marca", ayuda: "Si es nueva, se crea al guardar." }),
             campo("Nombre", nombre, { nombre: "nombre" }),
           ),
+          h("label", { clase: "opcion opcion-tester" }, tester, h("span", null, "Es tester ", h("small", null, "(se agrega al nombre; lleva su propio precio y su etiqueta dice TESTER)"))),
           h(
             "div",
             { clase: "campos-3" },

@@ -6,11 +6,12 @@
  * costo_proveedor: el historial de costos no se pierde.
  * Pruebas en pruebas/precios-costos.test.ts.
  */
-import type { CambioDeExistencia, Perfume, PerfumeEditable } from "../../compartido/tipos";
+import type { CambioDeExistencia, Perfume, PerfumeEditable, TipoPerfume } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
 import { aEditable } from "./catalogo";
 import type { ProblemaDeCampo } from "./errores";
 import { semaforo, type Semaforo } from "./precios";
+import { esDeClase, esTester, type ClasePerfume } from "./tester";
 import { PRECIO_MAXIMO } from "./validacion";
 
 /** Un renglón de la tabla: un tamaño de un perfume. */
@@ -19,6 +20,7 @@ export interface RenglonPrecio {
   perfumeId: number;
   marca: string;
   nombre: string;
+  tipo: TipoPerfume;
   ml: number;
   imagenUrl: string | null;
   publicado: boolean;
@@ -39,6 +41,7 @@ export function renglonesDePrecio(perfumes: Perfume[]): RenglonPrecio[] {
           perfumeId: p.id,
           marca: p.marca,
           nombre: p.nombre,
+          tipo: p.tipo,
           ml: pr.ml,
           imagenUrl: p.imagenUrl,
           publicado: p.publicado,
@@ -77,15 +80,16 @@ export function semaforoDeRenglon(r: RenglonPrecio, ed: Ediciones): Semaforo {
   return semaforo(v.precio, v.costo);
 }
 
-export function filtrarRenglones(renglones: RenglonPrecio[], texto: string, filtro: FiltroPrecio, ed: Ediciones): RenglonPrecio[] {
+export function filtrarRenglones(renglones: RenglonPrecio[], texto: string, filtro: FiltroPrecio, ed: Ediciones, clase: ClasePerfume = "todos"): RenglonPrecio[] {
   const palabras = sinAcentos(texto).split(/\s+/).filter(Boolean);
   return renglones.filter((r) => {
+    if (!esDeClase(r.nombre, clase)) return false;
     if (filtro === "editados" && !ed.has(r.presentacionId)) return false;
     if (filtro === "sin-costo" && valoresDe(r, ed).costo !== null) return false;
     if (filtro === "bajo" && !["bajo", "perdida"].includes(semaforoDeRenglon(r, ed))) return false;
     if (filtro === "en-existencia" && !((valoresDe(r, ed).piezas ?? 0) > 0)) return false;
     if (!palabras.length) return true;
-    const pajar = sinAcentos(`${r.marca} ${r.nombre} ${r.ml}ml ${r.ml} ml`);
+    const pajar = sinAcentos(`${r.marca} ${r.nombre} ${r.ml}ml ${r.ml} ml${esTester(r.nombre) ? " tester" : ""}`);
     return palabras.every((w) => pajar.includes(w));
   });
 }
