@@ -12,6 +12,7 @@ import type {
   TipoPerfume,
 } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
+import { esDeClase, type ClasePerfume } from "./tester";
 import { aplicarPorcentaje, margen, precioSugerido, semaforo, type Semaforo } from "./precios";
 
 // ------------------------------------------------------------------
@@ -23,6 +24,8 @@ export interface FiltrosCatalogo {
   generoId: number | null;
   categoriaId: number | null;
   estado: "todos" | "publicados" | "baja";
+  /** perfumes normales o tester */
+  clase: ClasePerfume;
   alerta: "todas" | "margen-bajo" | "sin-costo" | "sin-foto";
 }
 
@@ -31,6 +34,7 @@ export const FILTROS_INICIALES: FiltrosCatalogo = {
   generoId: null,
   categoriaId: null,
   estado: "todos",
+  clase: "todos",
   alerta: "todas",
 };
 
@@ -53,6 +57,7 @@ export function filtrarPerfumes(perfumes: Perfume[], f: FiltrosCatalogo): Perfum
     if (f.categoriaId !== null && p.categoriaId !== f.categoriaId) return false;
     if (f.estado === "publicados" && !p.publicado) return false;
     if (f.estado === "baja" && p.publicado) return false;
+    if (!esDeClase(p.nombre, f.clase)) return false;
     if (f.alerta === "margen-bajo" && !["perdida", "bajo"].includes(semaforoDe(p))) return false;
     if (f.alerta === "sin-costo" && !p.presentaciones.some((pr) => pr.costo === null)) return false;
     if (f.alerta === "sin-foto" && p.imagenUrl) return false;
@@ -110,6 +115,8 @@ export interface AlcanceDeAjuste {
   categoriaId: number | null;
   generoId: number | null;
   soloPublicados: boolean;
+  /** sin definir = normales y tester */
+  clase?: ClasePerfume;
 }
 
 export interface RenglonDeAjuste {
@@ -140,6 +147,7 @@ export function planearAjuste(
     if (alcance.categoriaId !== null && p.categoriaId !== alcance.categoriaId) continue;
     if (alcance.generoId !== null && p.generoId !== alcance.generoId) continue;
     if (alcance.soloPublicados && !p.publicado) continue;
+    if (!esDeClase(p.nombre, alcance.clase ?? "todos")) continue;
 
     for (const pr of p.presentaciones) {
       const base = {

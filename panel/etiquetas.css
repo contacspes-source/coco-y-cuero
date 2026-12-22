@@ -159,3 +159,6 @@
   .vista-etiquetas > .vista-cabecera { display: none; }
   .pestanas-etiquetas .pestana { flex: 1; text-align: center; }
 }
+
+/* ---------------------------------------------------------- normales y tester */
+.etq-clases { margin: 0 0 8px; }

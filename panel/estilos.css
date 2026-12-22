@@ -217,7 +217,7 @@ button.tarjeta-resumen:hover { border-color: var(--caramelo); transform: transla
 
 /* ---------------------------------------------------------- filtros */
 .barra { display: grid; grid-template-columns: minmax(220px, 1.4fr) 3fr; gap: 10px; margin-bottom: 10px; }
-.filtros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .buscador {
   padding-left: 38px !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239a8676' stroke-width='1.6'%3E%3Ccircle cx='7' cy='7' r='5.2'/%3E%3Cpath d='m11 11 3.5 3.5'/%3E%3C/svg%3E");
@@ -272,6 +272,11 @@ button.tarjeta-resumen:hover { border-color: var(--caramelo); transform: transla
   display: inline-block; padding: 2px 9px; border-radius: 999px;
   font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+.chip-tester {
+  display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--ebano); color: var(--crema);
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 1px;
+}
+.opcion-tester { margin: 2px 0 12px; }
 .m-sano { background: var(--sano-fondo); color: var(--sano); }
 .m-justo { background: var(--justo-fondo); color: var(--justo); }
 .m-bajo { background: var(--bajo-fondo); color: var(--bajo); }

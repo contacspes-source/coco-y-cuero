@@ -190,3 +190,24 @@
   .inv-mov { gap: 10px; padding: 10px 12px; }
   .pc-ayuda-fila { flex-direction: column; gap: 4px; margin-bottom: 10px; }
 }
+
+/* ---------------------------------------------------------- normales y tester (Precios) */
+.pc-barra { grid-template-columns: minmax(0, 520px) auto; align-items: center; }
+.vista-inventario .pc-clases, .pc-clases { margin: 0; }
+.pc-tester { display: inline-flex; align-items: center; padding: 6px 0; font-size: 13px; }
+.pc-alta-tester {
+  grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px 80px auto; gap: 8px 14px; align-items: end;
+  margin-top: 4px; padding: 12px 14px; border-radius: var(--radio-chico); background: var(--arena);
+}
+.pc-alta-titulo { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 14px; }
+.pc-alta-titulo span { font-size: 12.5px; color: var(--tinta-suave); }
+.pc-alta-tester label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pc-alta-tester label span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tinta-suave); }
+.pc-alta-tester input { width: 100%; padding: 8px 10px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.pc-tester-error { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--bajo); }
+.pc-tester-error:empty { display: none; }
+@media (max-width: 900px) {
+  .pc-barra { grid-template-columns: minmax(0, 1fr); }
+  .pc-alta-tester { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pc-alta-titulo, .pc-alta-tester .boton { grid-column: 1 / -1; }
+}
