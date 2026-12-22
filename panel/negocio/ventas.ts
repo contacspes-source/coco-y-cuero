@@ -289,6 +289,20 @@ export function validarCambios(p: Pick<PedidoAdmin, "precioPactado" | "anticipo"
   return r;
 }
 
+/** El precio se puede cambiar mientras el pedido siga abierto o, ya entregado, mientras deba (fiado). */
+export const puedeCambiarPrecio = (p: Pick<PedidoAdmin, "estado" | "saldo">): boolean => esActivo(p.estado) || esFiado(p);
+
+/**
+ * "Le di otro precio": lo que cambia en el pedido si queda en `nuevo`.
+ * Por debajo del precio de lista, la diferencia queda como descuento;
+ * igual o por encima, es el precio nuevo sin descuento.
+ */
+export function cambioDePrecio(p: Pick<PedidoAdmin, "precioPactado" | "descuento">, nuevo: number): { precioPactado: number; descuento: number } {
+  const lista = p.precioPactado + p.descuento;
+  const descuento = nuevo < lista ? Math.round((lista - nuevo) * 100) / 100 : 0;
+  return { precioPactado: nuevo, descuento };
+}
+
 // ------------------------------------------------------------------
 // Listas
 // ------------------------------------------------------------------
