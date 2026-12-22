@@ -304,3 +304,8 @@ describe("etiqueta de botella sellada", () => {
     expect(totalLote(l)).toBe(5);
   });
 });
+
+test("solo nombre: nada más el nombre, aunque tengas prendidos los demás campos", () => {
+  const todo = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true, sitio: true, logo: true, logoMarca: true };
+  expect(armarEtiqueta({ nombre: " Bad Boy  Cobalt ", marca: "Carolina Herrera", tipo: "EDP", ml: 100, precio: 2000, soloNombre: true }, todo)).toEqual({ nombre: "Bad Boy Cobalt", detalle: "" });
+});

@@ -141,6 +141,8 @@ export interface DatosDeEtiqueta {
   logoMarca?: string | null;
   /** si viene, es etiqueta de precios (un precio por tamaño de decant) y no lleva ml ni fecha */
   precios?: PrecioEnEtiqueta[];
+  /** nada más el nombre: ni marca, ni ml, ni fecha, ni precio, ni logo */
+  soloNombre?: boolean;
 }
 
 export interface PrecioEnEtiqueta {
@@ -159,6 +161,9 @@ export const ML_PRECIOS = 0;
  * precio del frasco completo (para los perfumes en existencia).
  */
 export const ML_BOTELLA = -1;
+
+/** Y con este, la que lleva SOLO el nombre del perfume, sin importar los campos elegidos. */
+export const ML_NOMBRE = -2;
 
 /** El precio de la botella como una sola columna: "100 ml · EDP" / "$950". Si es tester, lo dice ahí mismo. */
 export function precioDeBotella(ml: number, precio: number, tipo?: string | null, tester = false): PrecioEnEtiqueta[] {
@@ -180,6 +185,7 @@ const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDi
 /** Arma la etiqueta con los campos elegidos. `fecha` como Date o "AAAA-MM-DD". */
 export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date | string = new Date()): TextoEtiqueta {
   const limpio = (t: string) => t.trim().replace(/\s+/g, " ");
+  if (d.soloNombre) return { nombre: limpio(d.nombre), detalle: "" };
   const nombre = limpio(`${d.nombre}${c.concentracion && d.tipo ? ` ${d.tipo}` : ""}`);
   const detalle = d.precios?.length ? "" : [
     c.ml ? fmtMl(d.ml) : null,

@@ -2,7 +2,7 @@
  * Etiquetas: módulo propio del panel (antes eran dos pestañas de Decants).
  *
  *   #/etiquetas          Imprimir: buscar perfumes, armar la lista e imprimir
- *                        (decants 5/10 ml, precios y botellas; etiquetas-lote.ts)
+ *                        (decants 5/10 ml, precios, botellas y solo nombre; etiquetas-lote.ts)
  *   #/etiquetas/ajustes  Impresora: tamaño de etiqueta, conectar, prueba e
  *                        "imprimir al vender"
  *
