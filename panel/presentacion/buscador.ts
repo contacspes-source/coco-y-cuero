@@ -154,7 +154,8 @@ export function crearBuscador<T>(opciones: {
   entrada.addEventListener("input", () => { activo = -1; if (entrada.value.trim()) pintar(); else cerrar(); });
   // con el cuadro vacío no se abre la lista: no tapa el resto de la pantalla
   entrada.addEventListener("focus", () => { if (entrada.value.trim()) pintar(); });
-  entrada.addEventListener("blur", () => setTimeout(cerrar, 120));
+  // si en ese rato se volvió al cuadro, la lista recién abierta se queda
+  entrada.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== entrada) cerrar(); }, 120));
   entrada.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

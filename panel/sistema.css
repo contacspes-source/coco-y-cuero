@@ -487,3 +487,17 @@ a.producto-nombre:hover { color: var(--cuero); }
 .vista-decants .decant-costo-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .vista-decants .decant-costo-form label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; color: var(--tinta); white-space: nowrap; margin: 0; }
 .vista-decants .decant-costo-form input.decant-costo-input { width: 104px; flex: none; }
+
+/* ------------------------------------------------------------ varios artículos en una venta */
+.venta-carrito { margin-bottom: var(--e-4); padding: var(--e-3) var(--e-4); border: 1px solid var(--linea); border-radius: var(--radio); background: var(--crema); }
+.venta-carrito[hidden] { display: none; }
+.venta-carrito .campo-error:empty { display: none; }
+.venta-articulos { list-style: none; margin: 0; padding: 0; }
+.venta-articulos li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 40px; gap: var(--e-2); align-items: center; padding: var(--e-2) 0; }
+.venta-articulos li + li { border-top: 1px solid var(--linea); }
+.venta-articulo-nombre { display: flex; flex-direction: column; min-width: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.venta-articulo-nombre strong { font-weight: 500; }
+.venta-articulos input { width: 100%; text-align: right; }
+.venta-articulo-quitar { width: 40px; height: 40px; border: 0; border-radius: var(--radio-boton); background: transparent; color: var(--tinta-suave); font-size: 20px; cursor: pointer; }
+.venta-articulo-quitar:hover { background: var(--arena); color: var(--bajo); }
+.campo[data-campo="tamano"] { margin-bottom: var(--e-3); }
