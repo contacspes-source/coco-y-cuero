@@ -142,6 +142,7 @@
 .etq-tam-precios .rapida-tam-ml { font-size: 13px; white-space: nowrap; }
 /* con Precios y Botella: dos filas parejas (5 ml · 10 ml / Precios · Botella) */
 .etq-tams:has(.etq-tam-precios) { grid-template-columns: repeat(2, 1fr); }
+.etq-tam-nombre { grid-column: 1 / -1; min-height: 40px; }
 
 /* ---------------------------------------------------------- módulo Etiquetas (#/etiquetas) */
 .vista-etiquetas > .vista-cabecera { margin-bottom: 12px; }
