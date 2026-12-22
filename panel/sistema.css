@@ -501,3 +501,9 @@ a.producto-nombre:hover { color: var(--cuero); }
 .venta-articulo-quitar { width: 40px; height: 40px; border: 0; border-radius: var(--radio-boton); background: transparent; color: var(--tinta-suave); font-size: 20px; cursor: pointer; }
 .venta-articulo-quitar:hover { background: var(--arena); color: var(--bajo); }
 .campo[data-campo="tamano"] { margin-bottom: var(--e-3); }
+
+/* ------------------------------------------------------------ cambiar precio desde el cajón del pedido */
+.cajon-precio { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-3) var(--e-4); border: 1px solid var(--linea); border-radius: var(--radio); background: var(--crema); }
+.cajon-precio[hidden] { display: none; }
+.cajon-precio p { margin: 0; }
+.cajon-precio .campo { margin: 0; }

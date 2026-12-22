@@ -5,14 +5,17 @@ import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
   ServicioVentas,
   advertenciaAlAvanzar,
+  cambioDePrecio,
   deudores,
   diasDesde,
   esFiado,
   mensajeRecordatorio,
   pagoInicialDe,
+  puedeCambiarPrecio,
   repartirAbono,
   resumirPedidos,
   validarAbono,
+  validarCambios,
   validarNuevoPedido,
   validarVentaRapida,
 } from "../panel/negocio/ventas";
@@ -134,3 +137,23 @@ describe("abonos", () => {
   });
 });
 
+
+describe("cambiar el precio de un pedido", () => {
+  test("se puede en abiertos y fiados; no en pagados ni cancelados", () => {
+    expect(puedeCambiarPrecio({ estado: "entregado", saldo: 899 })).toBe(true);
+    expect(puedeCambiarPrecio({ estado: "apartado", saldo: 0 })).toBe(true);
+    expect(puedeCambiarPrecio({ estado: "entregado", saldo: 0 })).toBe(false);
+    expect(puedeCambiarPrecio({ estado: "cancelado", saldo: 500 })).toBe(false);
+  });
+  test("más barato queda como descuento; más caro, como precio nuevo", () => {
+    expect(cambioDePrecio({ precioPactado: 1149, descuento: 0 }, 1000)).toEqual({ precioPactado: 1000, descuento: 149 });
+    expect(cambioDePrecio({ precioPactado: 1000, descuento: 149 }, 1149)).toEqual({ precioPactado: 1149, descuento: 0 });
+    expect(cambioDePrecio({ precioPactado: 1000, descuento: 149 }, 1300)).toEqual({ precioPactado: 1300, descuento: 0 });
+  });
+  test("nunca por debajo de lo que ya pagó", () => {
+    const p = { precioPactado: 1149, descuento: 0, anticipo: 250 };
+    expect(validarCambios(p, cambioDePrecio(p, 200)).map((x) => x.campo)).toEqual(["precio"]);
+    expect(validarCambios(p, cambioDePrecio(p, Number.NaN)).map((x) => x.campo)).toContain("precio");
+    expect(validarCambios(p, cambioDePrecio(p, 250))).toEqual([]);
+  });
+});
