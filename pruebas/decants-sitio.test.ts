@@ -36,25 +36,25 @@ function perfume(presentaciones: { ml: number; precio: number; piezas?: number |
 }
 
 describe("precios de decants en el sitio", () => {
-  test("misma cuenta que el panel: frasco 100 ml a $900 → 5 ml $60 y 10 ml $110", () => {
+  test("misma cuenta que el panel: frasco 100 ml a $900 → 5 ml $60 y 10 ml $100", () => {
     expect(preciosDecant(perfume([{ ml: 100, precio: 900 }]))).toEqual([
       { ml: 5, precio: 60 },
-      { ml: 10, precio: 110 },
+      { ml: 10, precio: 100 },
     ]);
   });
 
   test("se calcula con el frasco más grande", () => {
     // 50 ml a $800 (16/ml) y 100 ml a $1,200 (12/ml): usa el de 100
     expect(preciosDecant(perfume([{ ml: 50, precio: 800 }, { ml: 100, precio: 1200 }]))).toEqual([
-      { ml: 5, precio: 80 },
-      { ml: 10, precio: 140 },
+      { ml: 5, precio: 70 },
+      { ml: 10, precio: 130 },
     ]);
   });
 
   test("body mist, estuches y frascos chicos no dan decant", () => {
     expect(preciosDecant(perfume([{ ml: 250, precio: 500 }], { tipo: "Body mist" }))).toEqual([]);
     expect(preciosDecant(perfume([{ ml: 100, precio: 1500 }], { nombre: "Estuche Khamrah" }))).toEqual([]);
-    expect(preciosDecant(perfume([{ ml: 10, precio: 300 }]))).toEqual([{ ml: 5, precio: 190 }]);
+    expect(preciosDecant(perfume([{ ml: 10, precio: 300 }]))).toEqual([{ ml: 5, precio: 160 }]);
     expect(preciosDecant(perfume([]))).toEqual([]);
   });
 

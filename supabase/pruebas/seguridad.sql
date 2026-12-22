@@ -1671,7 +1671,7 @@ begin
   set local role anon;
   select (precios_decant -> 1 ->> 'precio') into r from public.catalogo_publico where id = perf;
   reset role; insert into _p values (247,'precio sugerido del decant de 10 ml',
-    (round(precio0 / ml0 * 10 * 1.2 / 10) * 10)::numeric::text, (r::numeric)::text);
+    (round((precio0 / ml0 * 10 + 10) / 10) * 10)::numeric::text, (r::numeric)::text);
 
   perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
   set local role authenticated;

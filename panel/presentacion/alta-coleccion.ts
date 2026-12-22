@@ -5,7 +5,7 @@
  * para abrir su frasco y vender decants.
  *
  * El precio del frasco completo hace falta para calcular el precio del
- * decant (precio ÷ ml × ml + % extra). Después lo puedes completar
+ * decant (precio ÷ ml × ml + pesos extra). Después lo puedes completar
  * (foto, notas, publicarlo) en Catálogo.
  */
 import { TIPOS_PERFUME, type TipoPerfume } from "../../compartido/tipos";

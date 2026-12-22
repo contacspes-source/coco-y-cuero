@@ -6,6 +6,7 @@
  * filtros por aroma (familia olfativa) y búsqueda libre. "Más filtros"
  * agrega presentación (estuches), rango de precio, concentración y marca.
  */
+import { EXTRA_POR_OMISION, precioSugeridoDecant } from "../../compartido/decants";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { capitalizar, sinAcentos, slug } from "../../compartido/texto";
 
@@ -172,13 +173,12 @@ export function textoDisponibilidad(piezas: number | null | undefined): string {
 // ------------------------------------------------------------------
 
 /**
- * Tamaños de decant y su % extra (regla de Jorge): precio del frasco ÷
- * sus ml × ml del decant, +25 % en 5 ml y +20 % en 10 ml, redondeado a
- * decenas. Es la misma cuenta que el panel (panel/negocio/decants.ts).
+ * Tamaños de decant y sus pesos extra (regla de Jorge): precio del
+ * frasco ÷ sus ml × ml del decant, + $10 por decant, redondeado a decenas. Es la misma cuenta que el panel (panel/negocio/decants.ts).
  */
 export const DECANTS = [
-  { ml: 5, recargo: 25 },
-  { ml: 10, recargo: 20 },
+  { ml: 5, extra: EXTRA_POR_OMISION },
+  { ml: 10, extra: EXTRA_POR_OMISION },
 ] as const;
 
 export interface PrecioDecant {
@@ -199,7 +199,7 @@ export function preciosDecant(p: PerfumePublico): PrecioDecant[] {
   const base = frascos.reduce((a, b) => (b.ml > a.ml || (b.ml === a.ml && b.precio < a.precio) ? b : a));
   return DECANTS.filter((d) => base.ml > d.ml).map((d) => ({
     ml: d.ml,
-    precio: Math.round(((base.precio / base.ml) * d.ml * (1 + d.recargo / 100)) / 10 + 1e-9) * 10,
+    precio: precioSugeridoDecant(base.precio, base.ml, d.ml, d.extra),
   }));
 }
 

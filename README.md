@@ -89,6 +89,12 @@ Las ventas fiadas y el inventario necesitan dos archivos SQL. Sin ellos el panel
 
 Requiere aplicar una vez `supabase/migrations/20261201010000_022_compras_y_gastos.sql` en el SQL Editor (igual que arriba). Funciona aplicada antes o después de la 021 (decants).
 
+## Precio de los decants
+
+Precio sugerido = precio del frasco ÷ sus ml × ml del decant **+ $10**, redondeado a decenas. Ej. frasco de 100 ml a $1,200: 10 ml = 120 + 10 = $130. La cuenta vive en `compartido/decants.ts` (panel y sitio). Un precio fijo guardado para un perfume siempre manda.
+
+Requiere aplicar una vez `supabase/migrations/20261222000000_039_decant_pesos_extra.sql` en el SQL Editor. Sin ella el panel y la página ya usan los $10, pero los perfumes que en la página solo se venden en decant siguen con el precio anterior y no se pueden editar los tamaños (Panel → Decants → Ajustes). Si cambias el extra de un tamaño en Ajustes, cambia también `DECANTS` en `sitio/negocio/catalogo.ts`: la página usa $10 fijos para los perfumes publicados.
+
 ## Varios decants en una venta (Panel → Decants → Vender)
 
 Si un cliente se lleva varios decants, elige el primero (perfume, ml y precio) y toca **＋ Agregar otro perfume**. Ese decant pasa a la lista "En esta venta" y eliges el siguiente. El cliente y el pago se capturan una sola vez, por el total, y al registrar se guardan todos juntos: si uno no se puede (por ejemplo, al frasco ya no le alcanza), no se guarda ninguno. Al final puedes imprimir todas las etiquetas de una vez. Cada decant sigue siendo su propia venta, así que Ventas, Frascos, Reportes y "borrar venta" funcionan igual. La rifa automática da un boleto por compra.

@@ -409,8 +409,8 @@ export interface ResumenGastos {
 
 export interface TamanoDecant {
   ml: number;
-  /** % extra sobre el precio por ml del frasco (25 = +25 %) */
-  recargo: number;
+  /** pesos que se suman al precio por ml del frasco (10 = +$10 por decant) */
+  extra: number;
   /** lo que te cuesta el atomizador vacío */
   costoEnvase: number;
   activo: boolean;
