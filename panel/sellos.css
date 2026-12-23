@@ -27,6 +27,7 @@
 .sellos-opcion.activa { background: var(--ebano); border-color: var(--ebano); color: var(--crema); }
 .sellos-opcion:disabled { opacity: 0.45; cursor: not-allowed; }
 
+.sellos-aviso p { margin: 0; text-align: left; }
 .sellos-aviso { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
 .sellos-aviso-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
