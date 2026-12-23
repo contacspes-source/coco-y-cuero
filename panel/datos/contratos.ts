@@ -124,6 +124,10 @@ export interface RepositorioVentas {
   registrarPago(pedidoId: number, monto: number, forma: FormaPago, nota: string): Promise<void>;
   eliminarPago(pagoId: number): Promise<void>;
   actualizarPedido(id: number, cambios: CambiosDePedido): Promise<void>;
+  /** Pasa pedidos a otro cliente, todos o ninguno. */
+  cambiarClienteDePedidos(ids: number[], clienteId: number): Promise<void>;
+  /** Boletos de esas ventas en rifas abiertas, a nombre del cliente nuevo. Las sorteadas no cambian. */
+  renombrarBoletosDePedidos(ids: number[], nombre: string, telefono: string | null): Promise<void>;
   guardarNotaInterna(pedidoId: number, nota: string | null): Promise<void>;
   /** null borra el costo registrado. */
   guardarCostoReal(pedidoId: number, costo: number | null): Promise<void>;

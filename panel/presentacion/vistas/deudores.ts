@@ -1,7 +1,9 @@
 /**
  * "Me deben": quién se llevó algo fiado, cuánto debe, desde cuándo y su
  * último abono. Desde aquí se registra un abono (se reparte del fiado más
- * viejo al más nuevo) o se le manda un recordatorio por WhatsApp.
+ * viejo al más nuevo) o se le manda un recordatorio por WhatsApp. Y se
+ * corrige: "Modificar" abre el pedido (precio, abonos) y "Cambiar quién
+ * debe" lo pasa a otra persona.
  *
  * No necesita datos nuevos: sale de los pedidos entregados con saldo.
  */
@@ -11,7 +13,8 @@ import { deudores, diasDesde, enlaceWhatsApp, mensajeRecordatorio, type Deudor }
 import { sinAcentos } from "../../../compartido/texto";
 import { cargarFiados, estado, servicios } from "../estado";
 import { avisar, campo, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, vaciar } from "../ui";
-import { selectorForma } from "./pedidos";
+import { formularioCambiarCliente } from "../cambiar-cliente";
+import { abrirVistaRapida, selectorForma } from "./pedidos";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 
@@ -26,6 +29,7 @@ export function vistaDeudores(alSesionVencida: () => void): HTMLElement {
   const resumen = h("div", { clase: "tarjetas-resumen tarjetas-2" });
   const lista = h("div", { clase: "lista", role: "list" });
   let abierto: number | null = null;
+  let cambiando: number | null = null;
 
   const buscador = h("input", {
     type: "search",
@@ -127,18 +131,36 @@ export function vistaDeudores(alSesionVencida: () => void): HTMLElement {
             null,
             h("a", { href: `#/pedidos/${p.id}` }, `${p.marca ?? ""} ${p.perfume ?? "Perfume"}${p.ml ? ` ${p.ml} ml` : ""}`.trim()),
             h("span", null, `${fmtPesos(p.saldo)} de ${fmtPesos(p.precioPactado)}`),
+            h(
+              "button",
+              {
+                type: "button",
+                clase: "boton boton-fantasma boton-chico",
+                "aria-label": `Modificar el precio o los abonos de ${p.perfume ?? "este perfume"}`,
+                al: { click: () => abrirVistaRapida(p, { alCambiar: () => void recargarYpintar(), alSesionVencida }) },
+              },
+              "Modificar",
+            ),
           ),
         ),
       ),
       abierto === d.clienteId
         ? formAbono(d)
+        : cambiando === d.clienteId
+        ? formularioCambiarCliente({
+            pedidos: d.pedidos,
+            alTerminar: async () => { cambiando = null; await recargarYpintar(); },
+            alCancelar: () => { cambiando = null; pintar(); },
+            alSesionVencida,
+          })
         : h(
             "div",
             { clase: "deudor-acciones" },
             wa
               ? h("a", { clase: "boton boton-fantasma boton-chico boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Recordarle")
               : h("a", { clase: "boton boton-fantasma boton-chico", href: `#/clientes/${d.clienteId}`, title: "Agrega su WhatsApp para poder recordarle" }, "Agregar WhatsApp"),
-            h("button", { type: "button", clase: "boton boton-primario boton-chico", al: { click: () => { abierto = d.clienteId; pintar(); } } }, "Registrar abono"),
+            h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cambiando = d.clienteId; abierto = null; pintar(); } } }, "Cambiar quién debe"),
+            h("button", { type: "button", clase: "boton boton-primario boton-chico", al: { click: () => { abierto = d.clienteId; cambiando = null; pintar(); } } }, "Registrar abono"),
           ),
     );
   }
