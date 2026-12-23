@@ -59,6 +59,8 @@ const rifa = (parcial: Partial<Rifa> = {}): Rifa => ({
   canceladaEn: null,
   cancelacionMotivo: null,
   archivadaEn: null,
+  ganadorAvisadoEn: null,
+  premioEntregadoEn: null,
   ...parcial,
 });
 
@@ -115,6 +117,9 @@ class RepoFalso implements RepositorioRifas {
   }
   async archivar(...args: unknown[]) {
     this.llamadas.push({ metodo: "archivar", args });
+  }
+  async marcarGanador(...args: unknown[]) {
+    this.llamadas.push({ metodo: "marcarGanador", args });
   }
   async acta() {
     return null;

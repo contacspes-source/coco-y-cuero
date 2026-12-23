@@ -1,5 +1,5 @@
 import type { ActaSorteo, BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, EventoRifa, Rifa, RifaEditable } from "../../compartido/tipos";
-import type { RepositorioRifas } from "./contratos";
+import type { PasoDelGanador, RepositorioRifas } from "./contratos";
 import { faltaEnEsquema, filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
@@ -9,6 +9,8 @@ const FALTA_025 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la 
 const FALTA_043 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de la rifa de body mist (043, ver el PR).", "falta_migracion");
 
 const FALTA_045 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración del acta del sorteo (045, ver el PR).", "falta_migracion");
+
+const FALTA_048 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración del seguimiento del ganador (048, ver el PR).", "falta_migracion");
 
 /** Para lo que nació con la 045: si no está, lo dice con su número. */
 function revisar045<T>(r: { data: T | null; error: unknown }): T {
@@ -51,6 +53,8 @@ export function aRifa(x: Record<string, unknown>): Rifa {
     canceladaEn: texto(x.cancelada_en),
     cancelacionMotivo: texto(x.cancelacion_motivo),
     archivadaEn: texto(x.archivada_en),
+    ganadorAvisadoEn: texto(x.ganador_avisado_en),
+    premioEntregadoEn: texto(x.premio_entregado_en),
   };
 }
 
@@ -71,6 +75,7 @@ export function aCompraDeBoleto(x: Record<string, unknown>): CompraDeBoleto {
   const numero = (v: unknown) => (v === null || v === undefined ? null : num(v));
   return {
     id: num(x.id),
+    clienteId: num(x.cliente_id),
     estado: x.estado as CompraDeBoleto["estado"],
     precioPactado: num(x.precio_pactado),
     saldo: num(x.saldo),
@@ -149,7 +154,7 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
     const filas = await Promise.all(
       grupos.map(async (ids) =>
         revisar(
-          await supabase().from("pedido_detalle").select("id, estado, precio_pactado, saldo, marca, perfume, ml, decant_ml, imagen_url, creado_en").in("id", ids),
+          await supabase().from("pedido_detalle").select("id, cliente_id, estado, precio_pactado, saldo, marca, perfume, ml, decant_ml, imagen_url, creado_en").in("id", ids),
         ) as Record<string, unknown>[],
       ),
     );
@@ -185,6 +190,12 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
 
   async archivar(rifaId: number, archivar: boolean): Promise<void> {
     revisar045(await supabase().rpc("archivar_rifa", { p_rifa_id: rifaId, p_archivar: archivar }));
+  }
+
+  async marcarGanador(rifaId: number, paso: PasoDelGanador, hecho: boolean): Promise<void> {
+    const r = await supabase().rpc("marcar_ganador", { p_rifa_id: rifaId, p_paso: paso, p_hecho: hecho });
+    if (r.error && faltaEnEsquema(r.error)) throw FALTA_048;
+    revisar(r);
   }
 
   async acta(rifaId: number): Promise<ActaSorteo | null> {
