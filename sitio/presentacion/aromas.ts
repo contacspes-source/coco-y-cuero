@@ -13,15 +13,15 @@ import { galeriaDeNotas } from "./nota-visual";
 
 /** Cómo se ve cada familia: luz de fondo, una frase y sus ingredientes (del protagonista al detalle). */
 const ESCENAS: Record<string, { luz: string; frase: string; fotos: readonly string[] }> = {
-  floral: { luz: "#f0ddd6", frase: "Pétalos recién abiertos, de lo luminoso a lo envolvente.", fotos: ["peonia-1", "flor-blanca-1", "flor-blanca-2"] },
+  floral: { luz: "#f0ddd6", frase: "Pétalos recién abiertos, de lo luminoso a lo envolvente.", fotos: ["peonia-1", "rosa-1", "flor-blanca-2"] },
   gourmand: { luz: "#efdcc0", frase: "Postre, crema y vainilla. Calidez que se antoja.", fotos: ["vainilla-1", "caramelo-1", "cacao-1"] },
   ambar: { luz: "#ecd3b0", frase: "Resina tibia, profunda y dorada. También se le llama oriental.", fotos: ["ambar-1", "ambar-2", "miel-1"] },
-  amaderado: { luz: "#e6d8c5", frase: "Maderas secas, tierra y musgo. Serenidad con carácter.", fotos: ["sandalo-1", "pachuli-1", "sandalo-2"] },
+  amaderado: { luz: "#e6d8c5", frase: "Maderas secas, tierra y musgo. Serenidad con carácter.", fotos: ["sandalo-1", "pachuli-1", "musgoso-1"] },
   especiado: { luz: "#ead2c0", frase: "Pimienta, canela y cardamomo. Un pulso que despierta.", fotos: ["canela-1", "anis-1", "pimienta-1"] },
   aromatico: { luz: "#e0e0d3", frase: "Lavanda, romero y hojas verdes. Limpio, clásico y fresco.", fotos: ["lavanda-1", "romero-1", "hojas-1"] },
-  frutal: { luz: "#f3d9c6", frase: "Fruta madura y jugosa, del durazno al trópico.", fotos: ["durazno-1", "tropical-1", "durazno-2"] },
+  frutal: { luz: "#f3d9c6", frase: "Fruta madura y jugosa, del durazno al trópico.", fotos: ["durazno-1", "tropical-1", "cereza-1"] },
   citrico: { luz: "#f0e2bd", frase: "Cáscara de limón y mandarina. Energía inmediata.", fotos: ["citricos-1", "citricos-2", "menta-1"] },
-  acuatico: { luz: "#d9e4e4", frase: "Brisa, sal y agua fría. Aire abierto.", fotos: ["agua-1", "hielo-1", "agua-2"] },
+  acuatico: { luz: "#d9e4e4", frase: "Brisa, sal y agua fría. Aire abierto.", fotos: ["agua-1", "hielo-1", "salado-1"] },
   atalcado: { luz: "#e6dfe6", frase: "Talco, iris y piel limpia. Suavidad que se queda cerca.", fotos: ["iris-1", "polvo-1", "algodon-1"] },
   cuero: { luz: "#dccab6", frase: "Piel curtida, hoja seca y humo. Presencia.", fotos: ["cuero-1", "tabaco-1", "ambar-2"] },
 };
