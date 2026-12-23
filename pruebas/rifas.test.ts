@@ -408,6 +408,17 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
     expect(textoVentasAnteriores(auto, { dados: 1, sinLugar: 0 }).texto).toBe("1 cliente entró a la Rifa navideña.");
   });
 
+  test("al entregar un pedido: da su boleto solo si esa venta no tenía ya uno, en ninguna rifa", async () => {
+    const repo = new RepoConVentas([dado]);
+    // el pedido 7 ya dio boleto en una rifa anterior, ya sorteada
+    repo.cargar = async () => ({ rifas: [rifa({ id: 5, estado: "sorteada", automatica: "frasco" }), rifa({ automatica: "frasco" })], boletos: [boleto(3, { rifaId: 5, pedidoId: 7 })] });
+    const servicio = new ServicioRifas(repo);
+    expect(await servicio.boletoAlEntregar(7)).toBeNull();
+    expect(repo.llamadas).toEqual([]);
+    expect(await servicio.boletoAlEntregar(189)).toEqual(dado);
+    expect(repo.llamadas.map((l) => l.args[0])).toEqual([189]);
+  });
+
   test("sin elegir nadie o sin la migración 026 avisa", async () => {
     await expect(new ServicioRifas(new RepoFalso()).boletosPorVentasAnteriores([])).rejects.toBeInstanceOf(ErrorDeValidacion);
     await expect(new ServicioRifas(new RepoFalso()).boletosPorVentasAnteriores([1])).rejects.toBeInstanceOf(ErrorDeValidacion);

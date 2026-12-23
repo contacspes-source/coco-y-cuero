@@ -31,7 +31,7 @@ import {
 } from "../../negocio/pedidos-consulta";
 import { cargarPedido, estado, servicios } from "../estado";
 import { avisar, campo, cargando, estadoDeError, icono, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
-import { darBoletoDeVenta } from "../rifa-en-venta";
+import { darBoletoAlEntregar } from "../rifa-en-venta";
 import { enlaceVolver } from "../navegacion";
 import { formularioCambiarCliente } from "../cambiar-cliente";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
@@ -72,7 +72,7 @@ function botonEntregarDecant(p: PedidoAdmin, alTerminar: () => void, alSesionVen
           try {
             await conBotonOcupado(b, "…", () => servicios.ventas.entregarDecant(p, fiado));
             avisar(`Pedido #${p.id}: decant entregado. Se descontaron ${p.decantMl} ml del frasco.`, "exito");
-            await darBoletoDeVenta(p.id);
+            await darBoletoAlEntregar(p.id);
             alTerminar();
           } catch (e) {
             avisar(e instanceof ErrorDeValidacion ? (e.problemas[0]?.mensaje ?? mensajeDe(e)) : mensajeDe(e), "error");
@@ -102,6 +102,7 @@ export function botonAvanzar(p: PedidoAdmin, alTerminar: () => void, alSesionVen
           try {
             await conBotonOcupado(b, "…", () => servicios.ventas.cambiarEstado(p, sig));
             avisar(`Pedido #${p.id}: ${ESTADOS[sig].nombre}.`, "exito");
+            if (sig === "entregado") await darBoletoAlEntregar(p.id);
             alTerminar();
           } catch (e) {
             avisar(mensajeDe(e), "error");

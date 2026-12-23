@@ -58,6 +58,16 @@ export async function darBoletoDeVenta(pedidoIds: number | number[], despuesDe?:
   }
 }
 
+/** Después de entregar un pedido (perfume o decant): su boleto, si no lo tenía, y lo avisa. */
+export async function darBoletoAlEntregar(pedidoId: number): Promise<void> {
+  try {
+    const t = textoBoletosDeVentas([await servicios.rifas.boletoAlEntregar(pedidoId)]);
+    if (t) avisar(t.texto, t.alerta ? "error" : "exito");
+  } catch (e) {
+    avisar(`El pedido quedó entregado, pero no se dio el boleto de la rifa: ${mensajeDe(e)}. Dáselo en Rifas → «Ver clientes que ya me compraron».`, "error");
+  }
+}
+
 /**
  * "No entra a la rifa": para quien no tiene WhatsApp o no quiere
  * participar. Marcada, la venta se registra como si no hubiera rifa
