@@ -200,3 +200,13 @@ export function fotoMejorada(url: string): string | null {
 }
 
 export const fotosMejoradas = (): string[] => [...MEJORADAS];
+
+/**
+ * La silueta de una foto del catálogo (qué es perfume y qué es fondo), con la
+ * que el sitio la recorta sin borrar tapas ni cajas blancas:
+ * "…/hd/lattafa-asad-mxkpg6nk-enc.webp" → "/assets/img/siluetas/lattafa-asad-mxkpg6nk-enc.webp".
+ */
+export function rutaDeSilueta(url: string): string {
+  const archivo = url.replace(/[?#].*$/, "").replace(/^.*\//, "");
+  return `/assets/img/siluetas/${archivo.replace(/\.\w+$/, "")}.webp`;
+}

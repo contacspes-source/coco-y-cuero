@@ -9,6 +9,9 @@
  * sistema (prefers-reduced-motion).
  */
 
+import { rutaDeSilueta } from "../../compartido/fotos-mejoradas";
+import { quitarBlancoDeLasOrillas } from "../negocio/recorte";
+
 const menosMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
 export const sinMovimiento = (): boolean => menosMovimiento.matches;
 
@@ -60,19 +63,32 @@ const NOMBRE = "foto-perfume";
 const conTransiciones = () => typeof (document as ConTransicion).startViewTransition === "function";
 
 // ------------------------------------------------------------ frasco recortado
-// Mientras la foto viaja entre la tarjeta y el detalle se ve solo el
-// frasco, sin el cuadro blanco. Se recorta en el momento: se "pinta" el
-// blanco desde las orillas hacia dentro y se vuelve transparente (igual
-// que el script de las historias). Al llegar, la foto normal con su
-// fondo blanco ocupa su lugar sin que se note el cambio.
+// Mientras la foto viaja entre la tarjeta y el detalle, y en la portada, se
+// ve solo el perfume, sin el cuadro blanco. Cada foto del catálogo tiene su
+// silueta ya revisada (assets/img/siluetas): así no se borran las tapas ni
+// las cajas blancas, que por color no se distinguen del fondo. Una foto nueva
+// sin silueta se recorta por color, y solo si no se lleva parte del perfume.
 
-const LADO_RECORTE = 720;
+const LADO_RECORTE = 1000;
 const recortes = new Map<string, Promise<string | null>>();
 
+/** La silueta de esa foto, o null si no tiene (o si es de una foto con otras proporciones). */
+async function siluetaDe(src: string, ancho: number, alto: number): Promise<HTMLImageElement | null> {
+  try {
+    const silueta = new Image();
+    silueta.src = rutaDeSilueta(src);
+    await silueta.decode();
+    return Math.abs(silueta.naturalWidth / silueta.naturalHeight - ancho / alto) < 0.01 ? silueta : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * El frasco sin su cuadro blanco (una dirección blob: de PNG con fondo
- * transparente), o null si la foto no se puede leer (otro dominio).
- * También lo usa la portada para poner el frasco sólido sobre su círculo.
+ * El perfume sin su cuadro blanco (una dirección blob: de PNG con fondo
+ * transparente), o null si la foto no se puede leer (otro dominio) o si
+ * recortarla por color le borraría una parte. También lo usa la portada
+ * para poner el frasco sólido sobre su círculo.
  */
 export function recortar(img: HTMLImageElement): Promise<string | null> {
   const src = img.currentSrc || img.src;
@@ -87,12 +103,19 @@ export function recortar(img: HTMLImageElement): Promise<string | null> {
       const lienzo = document.createElement("canvas");
       lienzo.width = w;
       lienzo.height = hh;
-      const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+      const ctx = lienzo.getContext("2d");
       if (!ctx) return null;
+      // se dibuja antes de esperar la silueta: la portada puede cambiarle la foto a img
       ctx.drawImage(img, 0, 0, w, hh);
-      const datos = ctx.getImageData(0, 0, w, hh); // falla si la foto es de otro dominio sin permiso
-      quitarBlancoDeLasOrillas(datos.data, w, hh);
-      ctx.putImageData(datos, 0, 0);
+      const silueta = await siluetaDe(src, w, hh);
+      if (silueta) {
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.drawImage(silueta, 0, 0, w, hh);
+      } else {
+        const datos = ctx.getImageData(0, 0, w, hh); // falla si la foto es de otro dominio sin permiso
+        if (!quitarBlancoDeLasOrillas(datos.data, w, hh)) return null;
+        ctx.putImageData(datos, 0, 0);
+      }
       const blob = await new Promise<Blob | null>((r) => lienzo.toBlob(r, "image/png"));
       return blob ? URL.createObjectURL(blob) : null;
     } catch {
@@ -101,46 +124,6 @@ export function recortar(img: HTMLImageElement): Promise<string | null> {
   })();
   recortes.set(src, trabajo);
   return trabajo;
-}
-
-/** Relleno desde las orillas: el blanco conectado al borde se vuelve transparente. */
-export function quitarBlancoDeLasOrillas(px: Uint8ClampedArray, w: number, h: number): void {
-  const blanco = (i: number) => px[i * 4]! > 232 && px[i * 4 + 1]! > 232 && px[i * 4 + 2]! > 232;
-  const visto = new Uint8Array(w * h);
-  const cola = new Int32Array(w * h);
-  let fin = 0;
-  const meter = (i: number) => {
-    if (!visto[i] && blanco(i)) {
-      visto[i] = 1;
-      cola[fin++] = i;
-    }
-  };
-  for (let x = 0; x < w; x++) {
-    meter(x);
-    meter((h - 1) * w + x);
-  }
-  for (let y = 0; y < h; y++) {
-    meter(y * w);
-    meter(y * w + w - 1);
-  }
-  for (let k = 0; k < fin; k++) {
-    const i = cola[k]!;
-    px[i * 4 + 3] = 0;
-    const x = i % w;
-    if (x > 0) meter(i - 1);
-    if (x < w - 1) meter(i + 1);
-    if (i >= w) meter(i - w);
-    if (i < w * (h - 1)) meter(i + w);
-  }
-  // orilla suave: los pixeles claros que tocan lo transparente quedan a medias
-  for (let i = 0; i < w * h; i++) {
-    if (visto[i]) continue;
-    const x = i % w;
-    const vecino = (x > 0 && visto[i - 1]) || (x < w - 1 && visto[i + 1]) || (i >= w && visto[i - w]) || (i < w * (h - 1) && visto[i + w]);
-    if (!vecino) continue;
-    const claro = (px[i * 4]! + px[i * 4 + 1]! + px[i * 4 + 2]!) / 3;
-    if (claro > 200) px[i * 4 + 3] = Math.round(255 * (1 - (claro - 200) / 55) * 0.9 + 25);
-  }
 }
 
 /** Pone el frasco recortado justo encima de la foto (en su mismo cuadro). */
