@@ -16,6 +16,7 @@ import {
   LARGO_MINIMO_CONTRASENA,
   requiereDetalleDeCanal,
   etapasDe,
+  esActivo,
   pedidosActivos,
   precioConBienvenida,
   primerNombre,
@@ -24,15 +25,22 @@ import {
   requiereDireccion,
   sePuedeCancelar,
   separarDireccion,
+  problemaDeContrasena,
+  quienEntra,
+  telefonoLegible,
+  textoDeAhorro,
   type Direccion,
+  type EnlaceRevisado,
+  type MiTarjeta,
   type PedidoPropio,
   type Perfil,
   type SesionActual,
   validarRegistro,
 } from "../negocio/cuenta";
-import { cuenta, enlaceAlAbrir, vinoDeQr } from "../negocio/servicio";
+import { cuenta, enlaceAlAbrir, pideMiCuenta, vinoDeQr, vinoInvitadoCon } from "../negocio/servicio";
 import { CIUDADES, DESCUENTO_BIENVENIDA, OTRA_CIUDAD } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
+import { circulos, inicioDeCuenta } from "./sellos";
 import { medirApartado } from "./medicion";
 import { abrirHoja, cerrarHoja, guardaDeCierre, type Hoja } from "./hoja";
 
@@ -52,6 +60,9 @@ let nuevaContrasenaAbierta = false;
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : "Ocurrió un error. Inténtalo de nuevo.");
 const volverAqui = () => `${location.origin}/`;
 const PORCENTAJE = `${Math.round(DESCUENTO_BIENVENIDA * 100)} %`;
+
+/** Para quien ya es cliente de la tienda y no tiene cuenta. */
+const PIDE_ENLACE = "Hola, ya les he comprado y quiero mi enlace para abrir mi cuenta y ver mis sellos.";
 
 export const haySesion = () => sesion !== null;
 
@@ -227,6 +238,11 @@ async function prepararSesion() {
     }
   } else if (vinoDeQr) {
     void abrirEnlace();
+  } else if (vinoInvitadoCon) {
+    void abrirInvitacion(vinoInvitadoCon);
+  } else if (pideMiCuenta) {
+    if (sesion) void abrirMiCuenta();
+    else abrirEntrar(undefined, "Entra para ver tu tarjeta de sellos.");
   }
 }
 
@@ -259,7 +275,7 @@ export async function abrirEnlace(): Promise<void> {
   const hoja = abrirHoja({ etiqueta: "Tu cuenta de Coco & Cuero", clase: "hoja-angosta hoja-enlace" });
   hoja.pintar(...encabezado("Un momento…"), h("p", { clase: "cta-texto" }, "Revisando tu código…"));
   await prepararSesion();
-  let r: { valido: boolean; nombre: string | null };
+  let r: EnlaceRevisado;
   try {
     r = await cuenta.revisarEnlace(codigo);
   } catch (e) {
@@ -284,7 +300,16 @@ export async function abrirEnlace(): Promise<void> {
     return;
   }
 
+  if (r.tipo === "contrasena" && r.telefono) {
+    pintarContrasenaConEnlace(hoja, codigo, r);
+    return;
+  }
   const hola = r.nombre ? `¡Hola, ${r.nombre}!` : "¡Hola!";
+  // la tienda tiene su WhatsApp: basta con una contraseña
+  if (!sesion && r.telefono) {
+    pintarRegistroCorto(hoja, codigo, r, hola);
+    return;
+  }
   const beneficios = h(
     "ul",
     { clase: "enlace-beneficios" },
@@ -310,7 +335,7 @@ export async function abrirEnlace(): Promise<void> {
       }
     });
     hoja.pintar(
-      ...encabezado(hola, `Une tus compras de la tienda con tu cuenta ${s.correo}.`),
+      ...encabezado(hola, `Une tus compras de la tienda con tu cuenta${s.correo ? ` ${s.correo}` : ""}.`),
       beneficios,
       error,
       unir,
@@ -346,6 +371,157 @@ export async function abrirEnlace(): Promise<void> {
       "Ya tengo cuenta: entrar",
     ),
     h("p", { clase: "cta-nota" }, "Tu código sirve una sola vez y vence en 7 días."),
+  );
+}
+
+/** Contraseña con "Mostrar": así no hay que escribirla dos veces. */
+function campoContrasena(etiqueta: string) {
+  const input = h("input", { type: "password", autocomplete: "new-password", autocapitalize: "off", spellcheck: false });
+  const ver = h("button", { type: "button", clase: "clave-ver", "aria-pressed": "false" }, "Mostrar");
+  ver.addEventListener("click", () => {
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    ver.textContent = visible ? "Ocultar" : "Mostrar";
+    ver.setAttribute("aria-pressed", String(visible));
+  });
+  const nodo = campo(etiqueta, h("div", { clase: "campo-clave" }, input, ver), { nombre: "contrasena", ayuda: `Al menos ${LARGO_MINIMO_CONTRASENA} caracteres, con letras y números.` });
+  return { nodo, input };
+}
+
+/** El teléfono que ya tiene la tienda, y para el llavero del celular. */
+function usuarioFijo(telefono: string): HTMLElement {
+  return h(
+    "div",
+    { clase: "usuario-fijo" },
+    h("span", null, "Entras con tu WhatsApp"),
+    h("strong", null, telefonoLegible(telefono)),
+    h("input", { type: "text", name: "username", autocomplete: "username", value: telefono, readonly: true, tabindex: -1, "aria-hidden": "true", clase: "solo-llavero" }),
+  );
+}
+
+/** Enlace por WhatsApp: guarda sus sellos con solo poner una contraseña. */
+function pintarRegistroCorto(hoja: Hoja, codigo: string, r: EnlaceRevisado, hola: string) {
+  const clave = campoContrasena("Crea una contraseña");
+  const error = errorGeneral();
+  const boton = h("button", { clase: "boton boton-oscuro boton-ancho", type: "submit" }, "Guardar mi tarjeta");
+  const cajaCaptcha = h("div", { clase: "captcha" });
+  const captcha = montarCaptcha(cajaCaptcha);
+  const form: HTMLFormElement = h(
+    "form",
+    {
+      clase: "cta-form",
+      novalidate: true,
+      al: {
+        submit: (e) => {
+          e.preventDefault();
+          void manejar(
+            form,
+            error,
+            boton,
+            "Guardando…",
+            async () => {
+              const problema = problemaDeContrasena(clave.input.value);
+              if (problema) throw new ErrorDeValidacion([{ campo: "contrasena", mensaje: problema }]);
+              const token = await captcha.token();
+              try {
+                await cuenta.registrarConTelefono(codigo, r, clave.input.value, token);
+              } finally {
+                captcha.reiniciar();
+              }
+              await refrescarSesion();
+              avisar("¡Listo! Tu tarjeta quedó guardada.", "exito");
+              void abrirMiCuenta();
+            },
+            (e) =>
+              esDe(e, "duplicado")
+                ? [h("button", { type: "button", clase: "enlace cta-error-accion", al: { click: () => abrirEntrar(undefined, "Entra con tu WhatsApp y tu contraseña.", r.telefono!) } }, "Entrar")]
+                : e instanceof ErrorDeDatos && e.pista === "telefono_apagado"
+                  ? [h("button", { type: "button", clase: "enlace cta-error-accion", al: { click: () => void abrirRegistro() } }, "Usar mi correo")]
+                  : [],
+          );
+        },
+      },
+    },
+    usuarioFijo(r.telefono!),
+    clave.nodo,
+    cajaCaptcha,
+    error,
+    boton,
+    h("p", { clase: "cta-nota" }, "Al guardarla aceptas los ", h("a", { href: "/terminos.html#sellos", target: "_blank", rel: "noopener" }, "términos y las bases de la tarjeta"), "."),
+  );
+  hoja.pintar(
+    ...encabezado(hola, r.regalos ? "Ya te ganaste un decant gratis. Pon una contraseña y es tuyo." : `Ya tienes ${r.sellos} de 8 ${r.sellos === 1 ? "sello" : "sellos"} para un decant gratis. Pon una contraseña para guardarlos.`),
+    h("div", { clase: "enlace-sellos" }, circulos(r.regalos ? 8 : r.sellos, 8)),
+    form,
+    h(
+      "p",
+      { clase: "cta-cambio" },
+      "¿Ya tienes cuenta con correo? ",
+      h("button", { type: "button", clase: "enlace", al: { click: () => abrirEntrar(undefined, "Entra con tu cuenta y la unimos a tus compras de la tienda.") } }, "Entra y las unimos"),
+    ),
+  );
+  queueMicrotask(() => clave.input.focus());
+}
+
+/** Enlace para quien olvidó su contraseña y entra con teléfono. */
+function pintarContrasenaConEnlace(hoja: Hoja, codigo: string, r: EnlaceRevisado) {
+  const clave = campoContrasena("Contraseña nueva");
+  const error = errorGeneral();
+  const boton = h("button", { clase: "boton boton-oscuro boton-ancho", type: "submit" }, "Guardar y entrar");
+  const cajaCaptcha = h("div", { clase: "captcha" });
+  const captcha = montarCaptcha(cajaCaptcha);
+  const form: HTMLFormElement = h(
+    "form",
+    {
+      clase: "cta-form",
+      novalidate: true,
+      al: {
+        submit: (e) => {
+          e.preventDefault();
+          void manejar(form, error, boton, "Guardando…", async () => {
+            const problema = problemaDeContrasena(clave.input.value);
+            if (problema) throw new ErrorDeValidacion([{ campo: "contrasena", mensaje: problema }]);
+            const token = await captcha.token();
+            try {
+              await cuenta.cambiarContrasenaConEnlace(codigo, r.telefono!, clave.input.value, token);
+            } catch (x) {
+              // la contraseña sí quedó (el enlace ya se usó) pero no se pudo entrar solo
+              if (!cuenta.enlacePendiente()) {
+                abrirEntrar(undefined, "Tu contraseña nueva quedó guardada. Entra con ella.", r.telefono!);
+                return;
+              }
+              throw x;
+            } finally {
+              captcha.reiniciar();
+            }
+            await refrescarSesion();
+            avisar("Contraseña actualizada.", "exito");
+            void abrirMiCuenta();
+          });
+        },
+      },
+    },
+    usuarioFijo(r.telefono!),
+    clave.nodo,
+    cajaCaptcha,
+    error,
+    boton,
+  );
+  hoja.pintar(...encabezado("Contraseña nueva", "Escríbela y entras directo a tu cuenta."), form);
+  queueMicrotask(() => clave.input.focus());
+}
+
+// ------------------------------------------------------------ invitación de un amigo
+async function abrirInvitacion(codigo: string): Promise<void> {
+  const quien = await cuenta.revisarInvitacion(codigo).catch(() => null);
+  if (!quien || sesion) return;
+  const hoja = abrirHoja({ etiqueta: "Invitación a Coco & Cuero", clase: "hoja-angosta hoja-enlace" });
+  hoja.pintar(
+    ...encabezado(`${quien} te invita`, "Junta 8 sellos y llévate un decant gratis. Al crear tu cuenta empiezas con el primero."),
+    h("div", { clase: "enlace-sellos" }, circulos(1, 8)),
+    h("button", { type: "button", clase: "boton boton-oscuro boton-ancho", al: { click: () => void abrirRegistro(undefined, quien) } }, "Crear mi cuenta"),
+    h("a", { clase: "boton boton-linea boton-ancho", target: "_blank", rel: "noopener", href: linkWhatsApp(`Hola, me invitó ${quien} (código ${codigo}). Quiero comprar mi primer decant.`) }, "Pedir mi primer decant"),
+    h("button", { clase: "enlace cta-seguir", type: "button", al: { click: cerrarHoja } }, "Ver los perfumes"),
   );
 }
 
@@ -581,7 +757,7 @@ function pintarConfirmacion(hoja: Hoja, correo: string, continuar?: () => void, 
 // ------------------------------------------------------------ entrar
 export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "") {
   const hoja = abrirHoja({ etiqueta: "Entrar a mi cuenta", clase: "hoja-angosta" });
-  const correoIn = h("input", { type: "email", autocomplete: "email", inputmode: "email", required: true, value: correo });
+  const correoIn = h("input", { type: "text", autocomplete: "username", autocapitalize: "off", spellcheck: false, required: true, value: correo });
   const clave = h("input", { type: "password", autocomplete: "current-password", required: true });
   const error = errorGeneral();
   const boton = h("button", { clase: "boton boton-oscuro boton-ancho", type: "submit" }, "Entrar");
@@ -623,7 +799,7 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
         submit: (e) => {
           e.preventDefault();
           const faltan = [
-            ...(correoIn.value.trim() ? [] : [{ campo: "correo", mensaje: "Escribe tu correo." }]),
+            ...(correoIn.value.trim() ? [] : [{ campo: "correo", mensaje: "Escribe tu WhatsApp o tu correo." }]),
             ...(clave.value ? [] : [{ campo: "contrasena", mensaje: "Escribe tu contraseña." }]),
           ];
           if (faltan.length) {
@@ -642,7 +818,7 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
         },
       },
     },
-    campo("Correo", correoIn, { nombre: "correo" }),
+    campo("Tu WhatsApp o correo", correoIn, { nombre: "correo" }),
     campo("Contraseña", clave, { nombre: "contrasena" }),
     cajaCaptcha,
     error,
@@ -653,12 +829,23 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
         type: "button",
         clase: "enlace",
         al: {
-          click: () =>
+          click: () => {
+            // entra con teléfono: no hay correo a dónde mandarlo, se lo mandamos por WhatsApp
+            const quien = quienEntra(correoIn.value);
+            if (quien && "telefono" in quien) {
+              vaciar(
+                error,
+                document.createTextNode("Te mandamos un enlace para poner otra contraseña. "),
+                h("a", { clase: "enlace cta-error-accion", target: "_blank", rel: "noopener", href: linkWhatsApp(`Hola, olvidé mi contraseña de Coco & Cuero. Mi WhatsApp es ${telefonoLegible(quien.telefono)}.`) }, "Pedirlo por WhatsApp"),
+              );
+              return;
+            }
             void conCaptcha("Enviando enlace…", async (token) => {
               await prepararSesion();
               await cuenta.recuperar(correoIn.value, volverAqui(), token);
               avisar("Si ese correo tiene cuenta, te mandamos un enlace para crear una contraseña nueva. Revisa también spam.", "exito");
-            }),
+            });
+          },
         },
       },
       "¿Olvidaste tu contraseña?",
@@ -668,12 +855,13 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
     ...encabezado("Entrar", aviso ?? `Aparta perfumes, sigue tus pedidos y obtén ${PORCENTAJE} en tu primera compra.`),
     form,
     h("p", { clase: "cta-cambio" }, "¿Primera vez? ", h("button", { type: "button", clase: "enlace", al: { click: () => abrirRegistro(continuar) } }, "Crea tu cuenta")),
+    h("p", { clase: "cta-cambio" }, "¿Ya nos compraste? ", h("a", { clase: "enlace", target: "_blank", rel: "noopener", href: linkWhatsApp(PIDE_ENLACE) }, "Pide tu enlace por WhatsApp"), " y entra sin registrarte."),
   );
   queueMicrotask(() => (correo ? clave : correoIn).focus());
 }
 
 // ------------------------------------------------------------ registro
-export async function abrirRegistro(continuar?: () => void) {
+export async function abrirRegistro(continuar?: () => void, invitadoPor?: string) {
   // Pantalla completa y con guarda: un toque fuera, Esc o "Atrás" ya no
   // borran lo que escribió sin preguntar.
   let escribioAlgo = () => false;
@@ -707,6 +895,10 @@ export async function abrirRegistro(continuar?: () => void) {
   const cajaDetalle = campo("¿Dónde o con quién?", canalDetalle, { nombre: "canalDetalle", obligatorio: true });
   const sincronizarDetalle = () => (cajaDetalle.hidden = !requiereDetalleDeCanal(canal.value));
   canal.addEventListener("change", sincronizarDetalle);
+  if (invitadoPor && canales.some((c) => requiereDetalleDeCanal(c.nombre))) {
+    canal.value = canales.find((c) => requiereDetalleDeCanal(c.nombre))!.nombre;
+    canalDetalle.value = `Me invitó ${invitadoPor}`;
+  }
   sincronizarDetalle();
   const acepta = h("input", { type: "checkbox" });
   escribioAlgo = () => [nombre, telefono, correoIn, clave, repetir].some((x) => x.value.trim() !== "");
@@ -889,21 +1081,24 @@ function tarjetaPedido(p: PedidoPropio, alCambiar: () => void): HTMLElement {
   const foto = urlDeFoto(p.imagenUrl);
   const nombre = p.perfume ? `${p.marca ?? ""} ${p.perfume}`.trim() : "Perfume ya no disponible";
   const etapas = etapasDe(p);
+  const ahorro = textoDeAhorro(p);
+  // lo que sigue en camino se ve abierto; lo demás, en un renglón que se toca
   return h(
-    "article",
-    { clase: `pedido pedido-${p.estado}` },
+    "details",
+    { clase: `pedido pedido-${p.estado}`, open: esActivo(p) },
     h(
-      "div",
+      "summary",
       { clase: "pedido-cabeza" },
       foto ? h("img", { src: foto, alt: "", loading: "lazy" }) : h("span", { clase: "pedido-sin-foto" }),
       h(
         "div",
-        null,
-        h("p", { clase: "pedido-numero" }, `Pedido #${p.id} · ${fecha.format(new Date(p.creadoEn))}`),
-        h("p", { clase: "pedido-nombre" }, nombre, p.ml ? h("span", null, ` · ${p.ml} ml`) : null),
-        h("p", { clase: "pedido-estado" }, h("span", { clase: "punto" }), estado.titulo),
+        { clase: "pedido-quien" },
+        h("p", { clase: "pedido-nombre" }, p.perfume ?? "Perfume ya no disponible", p.ml || p.decantMl ? h("span", null, p.decantMl ? ` · decant ${p.decantMl} ml` : ` · ${p.ml} ml`) : null),
+        h("p", { clase: "pedido-numero" }, `${fecha.format(new Date(p.creadoEn))} · `, h("span", { clase: "pedido-estado" }, estado.titulo), p.saldo > 0 && p.estado !== "cancelado" ? ` · debes ${pesos.format(p.saldo)}` : ""),
       ),
+      h("span", { clase: "pedido-precio" }, ahorro === "regalo" ? "Gratis" : pesos.format(p.precioPactado)),
     ),
+    h("p", { clase: "pedido-numero" }, `Pedido #${p.id}`),
     p.estado === "cancelado"
       ? h("p", { clase: "pedido-texto" }, estado.texto)
       : h(
@@ -927,8 +1122,16 @@ function tarjetaPedido(p: PedidoPropio, alCambiar: () => void): HTMLElement {
       h("div", null, h("dt", null, "Anticipo"), h("dd", null, pesos.format(p.anticipo))),
       h("div", null, h("dt", null, "Por pagar"), h("dd", null, pesos.format(p.saldo))),
     ),
-    p.descuento > 0
-      ? h("p", { clase: "pedido-extra" }, `Incluye tu ${PORCENTAJE} de bienvenida: ahorraste ${pesos.format(p.descuento)}.`)
+    ahorro
+      ? h(
+          "p",
+          { clase: "pedido-extra" },
+          ahorro === "regalo"
+            ? "Fue el regalo de tu tarjeta de sellos."
+            : ahorro === "bienvenida"
+              ? `Incluye tu ${PORCENTAJE} de bienvenida: ahorraste ${pesos.format(p.descuento)}.`
+              : `Ahorraste ${pesos.format(p.descuento)}.`,
+        )
       : null,
     p.direccionEnvio ? h("p", { clase: "pedido-extra" }, `Envío a: ${p.direccionEnvio}`) : null,
     h(
@@ -975,6 +1178,9 @@ function formularioDatos(perfil: Perfil, canales: { id: number; nombre: string }
   const nombre = h("input", { value: perfil.nombre, autocomplete: "name" });
   const tel = campoTelefono(perfil.telefono);
   const telefono = tel.input;
+  // con ese teléfono entra: cambiarlo aquí no cambiaría su acceso
+  const entraConTelefono = !perfil.correo;
+  if (entraConTelefono) telefono.readOnly = true;
   const ciudad = selectorCiudad(perfil.ciudad);
   const direccion = camposDireccion(separarDireccion(perfil.direccion), { modo: "opcional" });
   const canal = h(
@@ -1014,22 +1220,31 @@ function formularioDatos(perfil: Perfil, canales: { id: number; nombre: string }
     tel.nodo,
     h("div", { clase: "cta-dos" }, campo("Ciudad", ciudad, { nombre: "ciudad" }), campo("¿Cómo nos conociste?", canal)),
     direccion.nodo,
-    h("p", { clase: "cta-nota" }, `Correo de la cuenta: ${perfil.correo}`),
+    h("p", { clase: "cta-nota" }, entraConTelefono ? "Entras con tu WhatsApp. Si cambiaste de número, escríbenos." : `Correo de la cuenta: ${perfil.correo}`),
     error,
     boton,
   );
   return form;
 }
 
-export async function abrirMiCuenta(pestana: "pedidos" | "datos" = "pedidos") {
+type Pestana = "inicio" | "pedidos" | "datos";
+
+export async function abrirMiCuenta(pestana: Pestana = "inicio") {
   const hoja = abrirHoja({ etiqueta: "Mi cuenta", clase: "hoja-angosta" });
   hoja.pintar(h("p", { clase: "cta-texto" }, "Cargando tu cuenta…"));
   await prepararSesion();
   let perfil: Perfil | null;
   let pedidos: PedidoPropio[];
   let canales: { id: number; nombre: string }[];
+  let tarjeta: MiTarjeta | null;
   try {
-    [perfil, pedidos, canales] = await Promise.all([cuenta.perfil(), cuenta.misPedidos(), cuenta.canales()]);
+    [perfil, pedidos, canales, tarjeta] = await Promise.all([
+      cuenta.perfil(),
+      cuenta.misPedidos(),
+      cuenta.canales(),
+      // si la tarjeta falla, sus compras se ven de todos modos
+      cuenta.miTarjeta().catch(() => null),
+    ]);
   } catch (e) {
     hoja.pintar(...encabezado("Mi cuenta"), h("p", { clase: "cta-error" }, mensaje(e)));
     return;
@@ -1040,22 +1255,31 @@ export async function abrirMiCuenta(pestana: "pedidos" | "datos" = "pedidos") {
     abrirEntrar();
     return;
   }
-  pintarCuenta(hoja, perfil, pedidos, canales, pestana);
+  pintarCuenta(hoja, perfil, pedidos, canales, tarjeta, tarjeta ? pestana : pestana === "inicio" ? "pedidos" : pestana);
 }
 
-function pintarCuenta(hoja: Hoja, perfil: Perfil, pedidos: PedidoPropio[], canales: { id: number; nombre: string }[], pestana: "pedidos" | "datos") {
-  const contenido = h("div", { clase: "cta-contenido" });
+function pintarCuenta(hoja: Hoja, perfil: Perfil, pedidos: PedidoPropio[], canales: { id: number; nombre: string }[], tarjeta: MiTarjeta | null, pestana: Pestana) {
+  const contenido = h("div", { clase: "cta-contenido", role: "tabpanel" });
   const recargar = () => void abrirMiCuenta(pestana);
-  const pestanas = h("div", { clase: "cta-pestanas", role: "tablist" });
-  const mostrar = (cual: "pedidos" | "datos") => {
+  const pestanas = h("div", { clase: "cta-pildoras", role: "tablist" });
+  const activos = pedidosActivos(pedidos);
+  const mostrar = (cual: Pestana) => {
     pestana = cual;
     for (const b of pestanas.querySelectorAll("button")) {
       const activa = b.dataset.p === cual;
       b.classList.toggle("activa", activa);
       b.setAttribute("aria-selected", String(activa));
     }
-    if (cual === "datos") vaciar(contenido, formularioDatos(perfil, canales, recargar));
-    else
+    if (cual === "datos") vaciar(contenido, formularioDatos(perfil, canales, recargar), salir);
+    else if (cual === "inicio" && tarjeta) {
+      vaciar(
+        contenido,
+        activos
+          ? h("button", { type: "button", clase: "cta-en-curso", al: { click: () => mostrar("pedidos") } }, h("span", null, activos === 1 ? "Tienes 1 pedido en camino" : `Tienes ${activos} pedidos en camino`), h("span", null, "Ver"))
+          : null,
+        ...inicioDeCuenta(tarjeta, pedidos, perfil),
+      );
+    } else
       vaciar(
         contenido,
         ...(pedidos.length
@@ -1064,53 +1288,44 @@ function pintarCuenta(hoja: Hoja, perfil: Perfil, pedidos: PedidoPropio[], canal
               h(
                 "div",
                 { clase: "cta-vacio" },
-                h("p", null, "Todavía no tienes pedidos."),
+                h("p", null, "Todavía no tienes compras."),
                 h("button", { type: "button", clase: "boton boton-linea", al: { click: () => { cerrarHoja(); document.getElementById("catalogo")?.scrollIntoView(); } } }, "Ver catálogo"),
               ),
             ]),
       );
   };
-  pestanas.append(
-    h("button", { type: "button", role: "tab", dataset: { p: "pedidos" }, al: { click: () => mostrar("pedidos") } }, `Mis pedidos${pedidos.length ? ` (${pedidos.length})` : ""}`),
-    h("button", { type: "button", role: "tab", dataset: { p: "datos" }, al: { click: () => mostrar("datos") } }, "Mis datos"),
+  const boton = (cual: Pestana, texto: string) => h("button", { type: "button", role: "tab", dataset: { p: cual }, al: { click: () => mostrar(cual) } }, texto);
+  pestanas.append(...(tarjeta ? [boton("inicio", "Inicio")] : []), boton("pedidos", "Mis compras"), boton("datos", "Mis datos"));
+  const salir = h(
+    "button",
+    {
+      type: "button",
+      clase: "enlace cta-salir",
+      al: {
+        click: async () => {
+          await cuenta.salir();
+          sesion = null;
+          descuento = 0;
+          actualizarBoton();
+          alCambiarSesion();
+          cerrarHoja();
+          avisar("Cerraste sesión.", "info");
+        },
+      },
+    },
+    "Cerrar sesión",
   );
-  const activos = pedidosActivos(pedidos);
   hoja.pintar(
-    h("p", { clase: "rotulo" }, "Mi cuenta"),
-    h("h2", { clase: "cta-titulo" }, `Hola, ${primerNombre(perfil.nombre)}`),
+    h("h2", { clase: "cta-titulo cta-hola" }, `Hola, ${primerNombre(perfil.nombre)}`),
+    h("p", { clase: "cta-cliente" }, `Cliente #${perfil.numeroCliente}`),
     ...(perfil.activo
       ? []
       : [h("p", { clase: "cta-error", role: "alert" }, "Tu cuenta está dada de baja: no puedes apartar perfumes. Si crees que es un error, escríbenos por WhatsApp.")]),
     ...(estadoBienvenida() === "disponible"
       ? [h("p", { clase: "cta-bienvenida" }, `Tienes ${PORCENTAJE} de descuento en tu primera compra. Se aplica solo al apartar.`)]
       : []),
-    h(
-      "div",
-      { clase: "cta-tarjeta" },
-      h("div", null, h("span", null, "Número de cliente"), h("strong", null, `#${perfil.numeroCliente}`)),
-      h("div", null, h("span", null, "Pedidos en curso"), h("strong", null, String(activos))),
-    ),
     pestanas,
     contenido,
-    h(
-      "button",
-      {
-        type: "button",
-        clase: "enlace cta-salir",
-        al: {
-          click: async () => {
-            await cuenta.salir();
-            sesion = null;
-            descuento = 0;
-            actualizarBoton();
-            alCambiarSesion();
-            cerrarHoja();
-            avisar("Cerraste sesión.", "info");
-          },
-        },
-      },
-      "Cerrar sesión",
-    ),
   );
   mostrar(pestana);
 }
@@ -1180,7 +1395,7 @@ export async function abrirApartar(p: PerfumePublico, pr: PerfumePublico["presen
               h("p", { clase: "cta-texto" }, "No se te cobró nada. Te escribimos por WhatsApp para acordar la compra y la fecha de entrega."),
               h("p", { clase: "cta-texto" }, "¿Lo quieres más rápido? Avísanos tú:"),
               h("a", { clase: "boton boton-oscuro boton-ancho", target: "_blank", rel: "noopener", href: linkWhatsApp(texto) }, "Avisar por WhatsApp"),
-              h("button", { type: "button", clase: "boton boton-linea boton-ancho", al: { click: () => abrirMiCuenta() } }, "Ver mis pedidos"),
+              h("button", { type: "button", clase: "boton boton-linea boton-ancho", al: { click: () => abrirMiCuenta("pedidos") } }, "Ver mis pedidos"),
             );
           });
         },

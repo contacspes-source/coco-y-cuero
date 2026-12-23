@@ -7,7 +7,9 @@
 import { ErrorDeDatos, ErrorDeValidacion, type ProblemaDeCampo } from "../../compartido/errores";
 import type {
   DatosDeRegistro,
+  EnlaceRevisado,
   EventoDeCuenta,
+  MiTarjeta,
   PedidoPropio,
   Perfil,
   RepositorioCuenta,
@@ -16,7 +18,7 @@ import type {
 import { DESCUENTO_BIENVENIDA, OTRA_CIUDAD } from "./tienda";
 
 export { ErrorDeDatos, ErrorDeValidacion };
-export type { DatosDeRegistro, EventoDeCuenta, PedidoPropio, Perfil, ProblemaDeCampo, SesionActual };
+export type { DatosDeRegistro, EnlaceRevisado, EventoDeCuenta, MiTarjeta, PedidoPropio, Perfil, ProblemaDeCampo, SesionActual };
 
 export { LARGO_MINIMO_CONTRASENA, LARGO_MAXIMO_CONTRASENA, problemaDeContrasena } from "../../compartido/contrasena";
 import { problemaDeContrasena } from "../../compartido/contrasena";
@@ -250,8 +252,42 @@ export function etapasDe(p: Pick<PedidoPropio, "estado" | "historial">): Etapa[]
 
 export const sePuedeCancelar = (p: Pick<PedidoPropio, "estado">) => p.estado === "consultado";
 
+export const esActivo = (p: Pick<PedidoPropio, "estado">) => ["consultado", "apartado", "comprado"].includes(p.estado);
+
 export function pedidosActivos(lista: PedidoPropio[]): number {
-  return lista.filter((p) => ["consultado", "apartado", "comprado"].includes(p.estado)).length;
+  return lista.filter(esActivo).length;
+}
+
+/** Lo último que recibió, sin repetir perfume: para volver a pedirlo de un toque. */
+export function paraPedirOtraVez(lista: PedidoPropio[], cuantos = 3): PedidoPropio[] {
+  const vistos = new Set<string>();
+  return lista
+    .filter((p) => {
+      if (p.estado !== "entregado" || !p.perfume) return false;
+      const clave = `${p.marca} ${p.perfume}`;
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    })
+    .slice(0, cuantos);
+}
+
+/** Qué ahorro explicarle: el regalo de su tarjeta, la bienvenida o un descuento. null = ninguno. */
+export function textoDeAhorro(p: Pick<PedidoPropio, "descuento" | "precioPactado" | "decantMl">): "regalo" | "bienvenida" | "descuento" | null {
+  if (!(p.descuento > 0)) return null;
+  if (p.decantMl === null) return "bienvenida";
+  return p.precioPactado === 0 ? "regalo" : "descuento";
+}
+
+/** "3310400001" → "33 1040 0001" */
+export const telefonoLegible = (t: string): string => t.replace(/^(\d{2})(\d{4})(\d{4})$/, "$1 $2 $3");
+
+/** Lo que escribió para entrar: su WhatsApp o su correo. null = ninguno de los dos. */
+export function quienEntra(texto: string): { telefono: string } | { correo: string } | null {
+  const t = texto.trim();
+  if (CORREO.test(t)) return { correo: t.toLowerCase() };
+  const telefono = /[a-z@]/i.test(t) ? null : normalizarTelefono(t);
+  return telefono ? { telefono } : null;
 }
 
 // ------------------------------------------------------------------
@@ -280,6 +316,12 @@ type Repo = Pick<
   | "olvidarEnlace"
   | "revisarEnlace"
   | "enlazarMiCuenta"
+  | "registrarConTelefono"
+  | "cambiarContrasenaConEnlace"
+  | "miTarjeta"
+  | "invitacionPendiente"
+  | "olvidarInvitacion"
+  | "revisarInvitacion"
 >;
 
 export class ServicioCuenta {
@@ -303,6 +345,7 @@ export class ServicioCuenta {
     if (problemas.length) throw new ErrorDeValidacion(problemas);
     // si vino de un QR de la tienda, la cuenta se queda con ese cliente
     const enlace = this.repo.enlacePendiente();
+    const invita = this.repo.invitacionPendiente();
     const r = await this.repo.registrar(
       {
         nombre: d.nombre.trim().replace(/\s+/g, " "),
@@ -314,12 +357,14 @@ export class ServicioCuenta {
         canalDetalle: requiereDetalleDeCanal(d.canal) ? d.canalDetalle.trim().replace(/\s+/g, " ") : "",
         direccion: direccionVacia(d.direccion) ? "" : componerDireccion(d.direccion),
         enlace,
+        invita,
       },
       volverA,
       captcha,
     );
     // la base ya lo usó (o ya no servía): no se vuelve a intentar
     if (enlace) this.repo.olvidarEnlace();
+    if (invita) this.repo.olvidarInvitacion();
     return { ...r, conEnlace: Boolean(enlace) };
   }
 
@@ -340,11 +385,34 @@ export class ServicioCuenta {
     }
   }
 
-  async entrar(correo: string, contrasena: string, captcha: string) {
-    if (!CORREO.test(correo.trim()) || !contrasena) {
-      throw new ErrorDeValidacion([{ campo: "correo", mensaje: "Escribe tu correo y contraseña." }]);
+  /** Con el enlace de la tienda: solo pone una contraseña y queda con su teléfono. */
+  async registrarConTelefono(codigo: string, r: Pick<EnlaceRevisado, "telefono" | "nombre">, contrasena: string, captcha: string) {
+    const problema = problemaDeContrasena(contrasena);
+    if (problema) throw new ErrorDeValidacion([{ campo: "contrasena", mensaje: problema }]);
+    await this.repo.registrarConTelefono({ telefono: r.telefono!, nombre: r.nombre ?? "", contrasena, enlace: codigo }, captcha);
+    this.repo.olvidarEnlace();
+    this.repo.olvidarInvitacion();
+  }
+
+  /** Contraseña nueva con el enlace de la tienda; después entra solo. */
+  async cambiarContrasenaConEnlace(codigo: string, telefono: string, nueva: string, captcha: string) {
+    const problema = problemaDeContrasena(nueva);
+    if (problema) throw new ErrorDeValidacion([{ campo: "contrasena", mensaje: problema }]);
+    await this.repo.cambiarContrasenaConEnlace(codigo, nueva);
+    this.repo.olvidarEnlace();
+    await this.repo.entrar({ telefono }, nueva, captcha);
+  }
+
+  miTarjeta = () => this.repo.miTarjeta();
+  invitacionPendiente = () => this.repo.invitacionPendiente();
+  revisarInvitacion = (codigo: string) => this.repo.revisarInvitacion(codigo);
+
+  async entrar(usuario: string, contrasena: string, captcha: string) {
+    const quien = quienEntra(usuario);
+    if (!quien || !contrasena) {
+      throw new ErrorDeValidacion([{ campo: "correo", mensaje: "Escribe tu WhatsApp a 10 dígitos o tu correo." }]);
     }
-    return this.repo.entrar(correo.trim().toLowerCase(), contrasena, captcha);
+    return this.repo.entrar(quien, contrasena, captcha);
   }
 
   async recuperar(correo: string, volverA: string, captcha: string) {

@@ -123,6 +123,9 @@ function traducirErrorDeAuth(err: ErrorCrudo, msg: string): ErrorDeDatos {
   return new ErrorDeDatos("credenciales", msg || "No se pudo completar. Inténtalo de nuevo.");
 }
 
+/** ¿La función o tabla todavía no existe en la base? (migración sin aplicar) */
+export const faltaPorMigrar = (e: unknown): boolean => ["PGRST202", "PGRST205", "42P01", "42883"].includes((e as { code?: string } | null)?.code ?? "");
+
 export interface ProblemaDeCampo {
   /** "marca", "telefono", "presentacion.0.precio"… */
   campo: string;

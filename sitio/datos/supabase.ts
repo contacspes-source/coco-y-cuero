@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_LLAVE_PUBLICABLE, SUPABASE_URL } from "../../compartido/config";
+import { codigoDeInvitacion, HASH_MI_CUENTA } from "../../compartido/lealtad";
 import { codigoDeEnlace, DIAS_ENLACE, PATRON_CODIGO_ENLACE } from "../../compartido/enlace-cuenta";
 
 const LLAVE_SESION = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
@@ -45,6 +46,50 @@ if (enlaceDeQrAlAbrir) {
   }
   history.replaceState(history.state, "", location.pathname + location.search);
 }
+
+/**
+ * Invitación de un amigo (#invita=AB12CD34): se recuerda 60 días para que
+ * cuente aunque cree su cuenta después.
+ */
+const LLAVE_INVITA = "cyc-invita";
+const MS_INVITA = 60 * 24 * 60 * 60 * 1000;
+export const invitacionAlAbrir: string | null = codigoDeInvitacion(location.hash);
+let invitaEnMemoria = invitacionAlAbrir;
+if (invitacionAlAbrir) {
+  try {
+    localStorage.setItem(LLAVE_INVITA, JSON.stringify({ codigo: invitacionAlAbrir, desde: Date.now() }));
+  } catch {
+    /* sin almacenamiento: se usa solo en esta visita */
+  }
+  history.replaceState(history.state, "", location.pathname + location.search);
+}
+
+/** El código de quien lo invitó, si todavía no crea su cuenta (o null). */
+export function invitacionPendiente(): string | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(LLAVE_INVITA) ?? "null") as { codigo?: unknown; desde?: unknown } | null;
+    if (g && typeof g.codigo === "string" && typeof g.desde === "number" && Date.now() - g.desde < MS_INVITA) {
+      return codigoDeInvitacion(`#invita=${g.codigo}`);
+    }
+    if (g) localStorage.removeItem(LLAVE_INVITA);
+  } catch {
+    /* nada */
+  }
+  return invitaEnMemoria;
+}
+
+export function olvidarInvitacion(): void {
+  invitaEnMemoria = null;
+  try {
+    localStorage.removeItem(LLAVE_INVITA);
+  } catch {
+    /* nada */
+  }
+}
+
+/** ¿Se abrió con #mi-cuenta? (los mensajes de WhatsApp con sus sellos) */
+export const pideMiCuentaAlAbrir: boolean = location.hash === HASH_MI_CUENTA;
+if (pideMiCuentaAlAbrir) history.replaceState(history.state, "", location.pathname + location.search);
 
 /** El código del QR que falta usar en este aparato (o null). */
 export function enlacePendiente(): string | null {
@@ -90,7 +135,7 @@ export function supabase(): Promise<SupabaseClient> {
  * cuenta o cambiar contraseña).
  */
 export function haySesionOEnlace(): boolean {
-  if (enlaceDeCorreo !== null || enlaceDeQrAlAbrir !== null) return true;
+  if (enlaceDeCorreo !== null || enlaceDeQrAlAbrir !== null || invitacionAlAbrir !== null || pideMiCuentaAlAbrir) return true;
   try {
     return localStorage.getItem(LLAVE_SESION) !== null;
   } catch {

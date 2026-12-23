@@ -3,8 +3,9 @@
  * Lo que cada quien puede leer o escribir lo decide la base (RLS y las
  * funciones solicitar_pedido / cancelar_mi_pedido), no este archivo.
  */
-import { ErrorDeDatos, traducirError } from "../../compartido/errores";
-import { enlacePendiente, olvidarEnlace, supabase } from "./supabase";
+import { ErrorDeDatos, faltaPorMigrar, traducirError } from "../../compartido/errores";
+import { aTarjeta, type TarjetaSellos } from "../../compartido/lealtad";
+import { enlacePendiente, invitacionPendiente, olvidarEnlace, olvidarInvitacion, supabase } from "./supabase";
 
 export interface DatosDeRegistro {
   correo: string;
@@ -18,6 +19,14 @@ export interface DatosDeRegistro {
   canalDetalle: string;
   /** Código del QR de la tienda: la cuenta se queda con ese cliente. */
   enlace?: string | null;
+  /** Código del amigo que lo invitó. */
+  invita?: string | null;
+}
+
+/** La tarjeta de sellos propia, con lo necesario para invitar. */
+export interface MiTarjeta extends TarjetaSellos {
+  codigo: string;
+  amigos: { nombre: string; compro: boolean }[];
 }
 
 /** Lo que dice la base de un código de QR antes de entrar. */
@@ -25,6 +34,13 @@ export interface EnlaceRevisado {
   valido: boolean;
   /** Solo el primer nombre del cliente ("Hola, Ana"). */
   nombre: string | null;
+  /** "contrasena" = ya tiene cuenta y va a poner una contraseña nueva */
+  tipo: "cuenta" | "contrasena";
+  /** El teléfono con el que va a entrar; null = la tienda no lo tiene (o falta la 040). */
+  telefono: string | null;
+  /** Los sellos y regalos que tendrá al abrir su cuenta. */
+  sellos: number;
+  regalos: number;
 }
 
 export interface Perfil {
@@ -34,6 +50,7 @@ export interface Perfil {
   direccion: string | null;
   ciudad: string | null;
   canalId: number | null;
+  /** "" si entra con su teléfono. */
   correo: string;
   /** false = la cuenta fue dada de baja por la tienda. */
   activo: boolean;
@@ -57,6 +74,8 @@ export interface PedidoPropio {
   notas: string | null;
   creadoEn: string;
   ml: number | null;
+  /** null = frasco completo */
+  decantMl: number | null;
   perfume: string | null;
   marca: string | null;
   imagenUrl: string | null;
@@ -111,6 +130,7 @@ export class RepositorioCuenta {
           // el trigger de la base lo usa para darle la cuenta al cliente
           // que ya existe en la tienda en vez de crear uno nuevo
           ...(d.enlace ? { enlace: d.enlace } : {}),
+          ...(d.invita ? { invita: d.invita } : {}),
         },
       },
     });
@@ -162,14 +182,84 @@ export class RepositorioCuenta {
     throw traducirError(error);
   }
 
-  async entrar(correo: string, contrasena: string, captcha: string): Promise<void> {
+  /**
+   * Cuenta con su teléfono: sin correo ni SMS. El enlace que le mandó la
+   * tienda a ese WhatsApp es la prueba de que el número es suyo; la base
+   * rechaza el registro si el enlace no es de ese teléfono (migración 040).
+   */
+  async registrarConTelefono(d: { telefono: string; contrasena: string; nombre: string; enlace: string }, captcha: string): Promise<void> {
+    const db = await supabase();
+    const { data, error } = await db.auth.signUp({
+      phone: `52${d.telefono}`,
+      password: d.contrasena,
+      options: { captchaToken: captcha || undefined, data: { nombre: d.nombre, enlace: d.enlace } },
+    });
+    if (error) {
+      const todo = `${error.message} ${(error as { code?: string }).code ?? ""}`;
+      if (/already registered|user_already_exists|phone_exists/i.test(todo)) {
+        throw new ErrorDeDatos("duplicado", "Ese teléfono ya tiene cuenta. Entra con tu contraseña.");
+      }
+      if (/phone.*disabled|phone_provider_disabled|unsupported phone provider|sms_send_failed/i.test(todo)) {
+        throw new ErrorDeDatos("regla", "Por ahora no se puede entrar con teléfono. Crea tu cuenta con tu correo.", "telefono_apagado");
+      }
+      if (/database error saving new user/i.test(todo)) {
+        throw new ErrorDeDatos("regla", "Este enlace ya se usó o venció. Pídenos uno nuevo por WhatsApp.", "enlace_vencido");
+      }
+      throw traducirError(error);
+    }
+    // sin sesión = Supabase está pidiendo confirmar el teléfono por SMS
+    if (!data.session) throw new ErrorDeDatos("regla", "Por ahora no se puede entrar con teléfono. Escríbenos por WhatsApp y lo resolvemos.", "telefono_apagado");
+  }
+
+  async entrar(con: { correo: string } | { telefono: string }, contrasena: string, captcha: string): Promise<void> {
     const db = await supabase();
     const { error } = await db.auth.signInWithPassword({
-      email: correo,
+      ...("correo" in con ? { email: con.correo } : { phone: `52${con.telefono}` }),
       password: contrasena,
       options: { captchaToken: captcha || undefined },
     });
-    if (error) throw traducirError(error);
+    if (!error) return;
+    const e = traducirError(error);
+    if ("telefono" in con && e.tipo === "credenciales") {
+      throw new ErrorDeDatos("credenciales", "WhatsApp o contraseña incorrectos. Si creaste tu cuenta con correo, entra con tu correo.");
+    }
+    throw e;
+  }
+
+  /** Pone la contraseña nueva con el enlace de la tienda (cuentas que entran con teléfono). */
+  async cambiarContrasenaConEnlace(codigo: string, nueva: string): Promise<void> {
+    const db = await supabase();
+    revisar(await db.rpc("cambiar_contrasena_con_enlace", { p_codigo: codigo, p_nueva: nueva }));
+  }
+
+  /** null = la base todavía no tiene la tarjeta de sellos (migración 040) o esta cuenta no lleva. */
+  async miTarjeta(): Promise<MiTarjeta | null> {
+    const db = await supabase();
+    const r = await db.rpc("mi_tarjeta");
+    if (r.error && faltaPorMigrar(r.error)) return null;
+    const j = revisar(r) as { codigo?: unknown; amigos?: { nombre?: unknown; compro?: unknown }[] } | null;
+    const t = aTarjeta(j);
+    if (!t || !j) return null;
+    return {
+      ...t,
+      codigo: String(j.codigo ?? ""),
+      amigos: (j.amigos ?? []).map((a) => ({ nombre: String(a.nombre ?? ""), compro: a.compro === true })),
+    };
+  }
+
+  invitacionPendiente(): string | null {
+    return invitacionPendiente();
+  }
+
+  olvidarInvitacion(): void {
+    olvidarInvitacion();
+  }
+
+  /** El primer nombre de quien invita; null = el código no existe. */
+  async revisarInvitacion(codigo: string): Promise<string | null> {
+    const db = await supabase();
+    const r = revisar(await db.rpc("revisar_invitacion", { p_codigo: codigo }));
+    return typeof r === "string" && r ? r : null;
   }
 
   /** Código del QR guardado en este aparato, si falta usarlo. */
@@ -183,8 +273,15 @@ export class RepositorioCuenta {
 
   async revisarEnlace(codigo: string): Promise<EnlaceRevisado> {
     const db = await supabase();
-    const r = revisar(await db.rpc("revisar_enlace_cuenta", { p_codigo: codigo })) as { valido?: unknown; nombre?: unknown } | null;
-    return { valido: r?.valido === true, nombre: typeof r?.nombre === "string" ? r.nombre : null };
+    const r = revisar(await db.rpc("revisar_enlace_cuenta", { p_codigo: codigo })) as Record<string, unknown> | null;
+    return {
+      valido: r?.valido === true,
+      nombre: typeof r?.nombre === "string" ? r.nombre : null,
+      tipo: r?.tipo === "contrasena" ? "contrasena" : "cuenta",
+      telefono: typeof r?.telefono === "string" ? r.telefono : null,
+      sellos: Number(r?.sellos ?? 0),
+      regalos: Number(r?.regalos ?? 0),
+    };
   }
 
   /** Con sesión: la cuenta abierta se queda con el cliente del QR. */
@@ -282,7 +379,7 @@ export class RepositorioCuenta {
     const filas = revisar(
       await db
         .from("pedido_detalle")
-        .select("id, estado, precio_pactado, descuento, direccion_envio, anticipo, saldo, ciudad_entrega, notas, creado_en, ml, perfume, marca, imagen_url, historial")
+        .select("id, estado, precio_pactado, descuento, direccion_envio, anticipo, saldo, ciudad_entrega, notas, creado_en, ml, decant_ml, perfume, marca, imagen_url, historial")
         .order("creado_en", { ascending: false }),
     ) as Record<string, unknown>[];
     return filas.map((f) => ({
@@ -297,6 +394,7 @@ export class RepositorioCuenta {
       notas: (f.notas as string | null) ?? null,
       creadoEn: String(f.creado_en),
       ml: f.ml === null ? null : Number(f.ml),
+      decantMl: f.decant_ml === null || f.decant_ml === undefined ? null : Number(f.decant_ml),
       perfume: (f.perfume as string | null) ?? null,
       marca: (f.marca as string | null) ?? null,
       imagenUrl: (f.imagen_url as string | null) ?? null,
