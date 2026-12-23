@@ -4,12 +4,12 @@
  *   Lista de rifas → toca una para abrirla
  *   Dentro, en pestañas (para no tener todo abierto a la vez):
  *     Boletos     → la cuadrícula: toca números libres para apartarlos,
- *                   o uno ocupado para ver de quién es, cobrarlo o liberarlo
- *     Compradores → quién tiene qué números y cuánto debe (WhatsApp)
+ *                   o uno ocupado para ver de quién es, qué compró, cobrarlo o liberarlo
+ *     Compradores → quién tiene qué números, qué compró y cuánto debe (WhatsApp)
  *     Sorteo      → al azar entre los pagados, o el número que salió por fuera
  *     Datos       → editar o borrar la rifa
  */
-import type { BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
+import type { BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -23,6 +23,7 @@ import {
   mensajeGanador,
   resumenRifa,
   rifaNueva,
+  textoCompra,
   textoDisponibles,
   validarRifa,
   NOMBRE_TIPO_AUTOMATICA,
@@ -49,6 +50,8 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
 let pestana: Pestana = "boletos";
 let ultimaAbierta: number | null = null;
 
+const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+
 const leer = (v: string) => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
 /**
@@ -60,6 +63,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   if (typeof abierta === "number") ultimaAbierta = abierta;
   const raiz = h("div", { clase: "vista vista-rifas" });
   let datos: DatosRifas = { rifas: [], boletos: [] };
+  // qué se compró en cada venta con boleto de la rifa abierta; null = no se pudo leer
+  let compras: Map<number, CompraDeBoleto> | null = new Map();
 
   const fallo = (e: unknown) => {
     avisar(mensajeDe(e), "error");
@@ -69,6 +74,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   async function cargar() {
     datos = await servicios.rifas.cargar();
     if (typeof abierta === "number" && !datos.rifas.some((r) => r.id === abierta)) abierta = null;
+    // sin las compras la rifa se usa igual: solo no se ve el detalle
+    if (typeof abierta === "number") compras = await servicios.rifas.comprasDeBoletos(boletosDe(datos, abierta)).catch(() => null);
   }
 
   vaciar(raiz, cargando("Cargando rifas…"));
@@ -415,6 +422,35 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     );
   }
 
+  // ---------------------------------------------------------- la compra de un boleto
+  const compraDe = (x: BoletoRifa): CompraDeBoleto | null => (x.pedidoId === null ? null : (compras?.get(x.pedidoId) ?? null));
+
+  /** "Lattafa Khamrah · 100 ml", o por qué no hay compra que enseñar. null = rifa de boletos vendidos. */
+  function queCompro(r: Rifa, x: BoletoRifa): string | null {
+    const c = compraDe(x);
+    if (c) return `${textoCompra(c)}${c.estado === "cancelado" ? " · venta cancelada" : ""}`;
+    if (x.pedidoId !== null) return "No se pudo cargar su compra";
+    return r.automatica ? "Sin compra ligada (apartado a mano)" : null;
+  }
+
+  /** Renglón con foto, perfume, precio, fecha y enlace a la venta. */
+  function detalleCompra(r: Rifa, x: BoletoRifa): HTMLElement | null {
+    const c = compraDe(x);
+    const texto = queCompro(r, x);
+    if (!c) return texto ? h("p", { clase: "renglon-detalle" }, texto) : null;
+    return h(
+      "div",
+      { clase: "rifa-compra" },
+      miniatura(c.imagenUrl, "", "ac-foto"),
+      h(
+        "div",
+        { clase: "rifa-compra-texto" },
+        h("p", { clase: "rifa-compra-perfume" }, texto),
+        h("p", { clase: "renglon-detalle" }, `${fmtPesos(c.precioPactado)} · ${fechaCorta.format(new Date(c.creadoEn))} · `, h("a", { clase: "enlace", href: `#/pedidos/${c.id}` }, `Ver venta #${c.id}`)),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------- boletos
   function seccionBoletos(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const porNumero = new Map(b.map((x) => [x.numero, x]));
@@ -435,7 +471,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         {
           type: "button",
           clase: `rifa-numero ${clase}`,
-          title: x ? `${x.nombre}${x.pagado ? " · pagado" : " · sin pagar"}` : "Libre",
+          title: x ? [x.nombre, queCompro(r, x), x.pagado ? "pagado" : "sin pagar"].filter(Boolean).join(" · ") : "Libre",
           "aria-label": `${n}${x ? `, ${x.nombre}, ${x.pagado ? "pagado" : "sin pagar"}` : ", libre"}`,
           al: { click: () => tocar(n) },
         },
@@ -482,6 +518,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           { clase: "rifa-detalle-texto" },
           h("p", { clase: "renglon-titulo" }, x.nombre),
           h("p", { clase: "renglon-detalle" }, [x.telefono ?? "sin WhatsApp", x.pagado ? "pagado" : `debe ${fmtPesos(r.precioBoleto)}`].join(" · ")),
+          detalleCompra(r, x),
         ),
         h(
           "div",
@@ -646,7 +683,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
               "p",
               { clase: "panel-ayuda" },
               r.automatica
-                ? "Los boletos se dan solos con cada venta. Para meter a alguien a mano (por ejemplo, una venta que registraste sin su nombre): toca un número libre y abajo pones su nombre."
+                ? "Los boletos se dan solos con cada venta. Para meter a alguien a mano (por ejemplo, una venta que registraste sin su nombre): toca un número libre y abajo pones su nombre. Toca uno ocupado para ver de quién es y qué compró."
                 : "Toca los números libres que quiere alguien y abajo pones su nombre. Toca uno ocupado para ver de quién es, cobrarlo o liberarlo.",
             )
           : null,
@@ -707,7 +744,6 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         return;
       }
       const elegidas = new Set<number>(ventas.slice(0, libres).map((p) => p.id));
-      const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
       const resumen = h("p", { clase: "rifa-anteriores-resumen", dataset: { campo: "ventas" } });
       const boton = h("button", { type: "button", clase: "boton boton-primario" });
       const casillas: HTMLInputElement[] = [];
@@ -731,8 +767,6 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           pintarResumen();
         });
         casillas.push(c);
-        const perfume = [p.marca, p.perfume].filter(Boolean).join(" ") || "Perfume";
-        const ml = p.decantMl ? ` · decant ${p.decantMl} ml` : p.ml ? ` · ${p.ml} ml` : "";
         return h(
           "label",
           { clase: "rifa-anterior", role: "listitem" },
@@ -741,7 +775,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
             "span",
             { clase: "rifa-anterior-texto" },
             h("span", { clase: "renglon-titulo" }, p.clienteNombre ?? ""),
-            h("span", { clase: "renglon-detalle" }, `${perfume}${ml} · ${fecha.format(new Date(p.creadoEn))}${p.clienteTelefono ? "" : " · sin WhatsApp"}`),
+            h("span", { clase: "renglon-detalle" }, `${textoCompra(p)} · ${fechaCorta.format(new Date(p.creadoEn))}${p.clienteTelefono ? "" : " · sin WhatsApp"}`),
           ),
         );
       });
@@ -798,7 +832,9 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         { clase: "lista", role: "list" },
         lista.map((c) => {
           const wa = enlaceWhatsApp(c.telefono, mensajeComprador(r, c));
-          const sinPagar = b.filter((x) => !x.pagado && c.numeros.includes(x.numero)).map((x) => x.numero);
+          const suyos = b.filter((x) => c.numeros.includes(x.numero));
+          const sinPagar = suyos.filter((x) => !x.pagado).map((x) => x.numero);
+          const chip = (x: BoletoRifa) => h("span", { clase: `rifa-chip ${r.ganador === x.numero ? "ganador" : x.pagado ? "pagado" : "apartado"}` }, fmtNumero(x.numero, r.boletos));
           return h(
             "article",
             { clase: "rifa-comprador", role: "listitem" },
@@ -807,11 +843,13 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
               { clase: "rifa-comprador-texto" },
               h("p", { clase: "renglon-titulo" }, c.nombre),
               h("p", { clase: "renglon-detalle" }, `${c.numeros.length} ${c.numeros.length === 1 ? "boleto" : "boletos"} · ${c.telefono ?? "sin WhatsApp"}`),
-              h(
-                "p",
-                { clase: "rifa-comprador-numeros" },
-                c.numeros.map((n) => h("span", { clase: `rifa-chip ${r.ganador === n ? "ganador" : b.find((x) => x.numero === n)?.pagado ? "pagado" : "apartado"}` }, fmtNumero(n, r.boletos))),
-              ),
+              r.automatica
+                ? h(
+                    "ul",
+                    { clase: "rifa-comprador-compras" },
+                    suyos.map((x) => h("li", null, chip(x), h("span", null, queCompro(r, x)))),
+                  )
+                : h("p", { clase: "rifa-comprador-numeros" }, suyos.map(chip)),
             ),
             h(
               "div",
@@ -881,6 +919,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         h("p", { clase: "rifa-ganador-numero" }, fmtNumero(r.ganador, r.boletos)),
         h("p", { clase: "rifa-ganador-nombre" }, g?.nombre ?? "—"),
         h("p", { clase: "renglon-detalle" }, [g?.telefono ?? "sin WhatsApp", r.premio].join(" · ")),
+        g && detalleCompra(r, g),
         wa ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Avisarle que ganó") : null,
         botonSiguiente(r),
       );

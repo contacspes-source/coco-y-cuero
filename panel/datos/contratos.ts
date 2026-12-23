@@ -35,6 +35,7 @@ import type {
   TamanoDecant,
   Usuario,
   BoletoDeVenta,
+  CompraDeBoleto,
   MovimientoExistencia,
   NuevoMovimientoExistencia,
   FiltroPedidos,
@@ -198,6 +199,8 @@ export interface RepositorioLealtad {
 export interface RepositorioRifas {
   /** Todas las rifas (la más nueva primero) con sus boletos apartados. Solo admin. */
   cargar(): Promise<DatosRifas>;
+  /** Qué se compró en esas ventas (sin historial ni pagos: solo lo que se enseña en el boleto). */
+  comprasDeBoletos(pedidoIds: number[]): Promise<CompraDeBoleto[]>;
   /** Crea o edita (solo si sigue abierta). Devuelve su id. */
   guardar(rifa: RifaEditable): Promise<number>;
   /** Para siempre, con sus boletos. */

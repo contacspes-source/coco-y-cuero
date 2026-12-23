@@ -534,6 +534,9 @@ export interface BoletoRifa {
   pedidoId: number | null;
 }
 
+/** Lo que se compró en la venta que dio un boleto: para identificarlo en la rifa. */
+export type CompraDeBoleto = Pick<PedidoAdmin, "id" | "estado" | "precioPactado" | "marca" | "perfume" | "ml" | "decantMl" | "imagenUrl" | "creadoEn">;
+
 export interface DatosRifas {
   rifas: Rifa[];
   boletos: BoletoRifa[];

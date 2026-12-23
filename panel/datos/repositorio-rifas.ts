@@ -1,4 +1,4 @@
-import type { BoletoDeVenta, BoletoRifa, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
 import type { RepositorioRifas } from "./contratos";
 import { todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
@@ -54,6 +54,24 @@ export function aBoleto(x: Record<string, unknown>): BoletoRifa {
   };
 }
 
+export function aCompraDeBoleto(x: Record<string, unknown>): CompraDeBoleto {
+  const numero = (v: unknown) => (v === null || v === undefined ? null : num(v));
+  return {
+    id: num(x.id),
+    estado: x.estado as CompraDeBoleto["estado"],
+    precioPactado: num(x.precio_pactado),
+    marca: texto(x.marca),
+    perfume: texto(x.perfume),
+    ml: numero(x.ml),
+    decantMl: numero(x.decant_ml),
+    imagenUrl: texto(x.imagen_url),
+    creadoEn: String(x.creado_en),
+  };
+}
+
+/** Ventas por consulta: los números viajan en la dirección y no debe crecer de más. */
+const VENTAS_POR_CONSULTA = 200;
+
 export function aBoletoDeVenta(x: Record<string, unknown>): BoletoDeVenta {
   switch (x.motivo) {
     case "boleto":
@@ -82,6 +100,19 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
       }).catch((e) => revisar<Record<string, unknown>[]>({ data: null, error: e }));
     const [r, b] = await Promise.all([leer("rifa", ["creada_en", "id"]), leer("rifa_boleto", ["rifa_id", "numero"])]);
     return { rifas: r.map(aRifa), boletos: b.map(aBoleto) };
+  }
+
+  async comprasDeBoletos(pedidoIds: number[]): Promise<CompraDeBoleto[]> {
+    const grupos: number[][] = [];
+    for (let i = 0; i < pedidoIds.length; i += VENTAS_POR_CONSULTA) grupos.push(pedidoIds.slice(i, i + VENTAS_POR_CONSULTA));
+    const filas = await Promise.all(
+      grupos.map(async (ids) =>
+        revisar(
+          await supabase().from("pedido_detalle").select("id, estado, precio_pactado, marca, perfume, ml, decant_ml, imagen_url, creado_en").in("id", ids),
+        ) as Record<string, unknown>[],
+      ),
+    );
+    return filas.flat().map(aCompraDeBoleto);
   }
 
   async guardar(rifa: RifaEditable): Promise<number> {
