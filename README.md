@@ -108,6 +108,7 @@ Requiere, en este orden:
 
 1. Pegar una vez `supabase/migrations/20261223000000_040_tarjeta_de_sellos.sql` en el SQL Editor. Sin ella el panel y la página funcionan como antes, sin sellos.
 2. Supabase → Authentication → Sign In / Providers → **Phone**: activado, con **Enable phone confirmations** apagado. Nunca antes que la 040: es la que rechaza las cuentas con teléfono que no vienen de un enlace tuyo.
+3. Pegar una vez `supabase/migrations/20261223010000_041_correcciones_de_sellos.sql`. Corrige cuatro casos: la invitación se perdía al abrir la cuenta con el enlace de la tienda; alguien podía invitarse solo cambiando su teléfono; un cliente viejo contaba como amigo nuevo al unir expedientes, y «Cambiar cliente» movía un regalo ya entregado. Sin ella todo sigue funcionando como con la 040.
 
 ## Varios decants en una venta (Panel → Decants → Vender)
 
