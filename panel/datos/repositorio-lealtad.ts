@@ -1,9 +1,10 @@
 import { aTarjeta } from "../../compartido/lealtad";
-import type { TarjetaDeCliente, UsoDeRegalo } from "../../compartido/tipos";
+import type { ComparacionDeLibro, TarjetaDeCliente, UsoDeRegalo } from "../../compartido/tipos";
 import type { RepositorioLealtad } from "./contratos";
 import { faltaEnEsquema, revisar, type Respuesta } from "./consulta";
 import { ErrorDeDatos } from "./errores";
 import { supabase } from "./supabase";
+import { unaVez } from "./una-vez";
 
 const FALTA_040 = "La tarjeta de sellos se activa al aplicar la migración 040 en Supabase.";
 
@@ -30,13 +31,26 @@ export class RepositorioLealtadSupabase implements RepositorioLealtad {
     });
   }
 
+  async compararLibro(): Promise<ComparacionDeLibro[] | null> {
+    const r = await supabase().rpc("circulo_comparar");
+    if (r.error && faltaEnEsquema(r.error)) return null;
+    return ((revisar(r) ?? []) as Record<string, unknown>[]).map((x) => ({
+      clienteId: Number(x.cliente_id),
+      sellosTarjeta: Number(x.sellos_tarjeta),
+      sellosLibro: Number(x.sellos_libro),
+      regalosTarjeta: String(x.regalos_tarjeta ?? ""),
+      regalosLibro: String(x.regalos_libro ?? ""),
+      coincide: x.coincide === true,
+    }));
+  }
+
   async guardarPadrino(clienteId: number, padrinoId: number | null): Promise<void> {
     revisarCon040(await supabase().rpc("guardar_padrino", { p_cliente_id: clienteId, p_padrino_id: padrinoId }));
   }
 
   async usarRegalo(u: UsoDeRegalo): Promise<number> {
     const id = revisarCon040(
-      await supabase().rpc("usar_regalo", {
+      await unaVez("usar_regalo", {
         p_cliente_id: u.clienteId,
         p_presentacion_id: u.presentacionId,
         p_ml: u.ml,

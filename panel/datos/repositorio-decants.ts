@@ -4,6 +4,7 @@ import type { RepositorioDecants } from "./contratos";
 import { faltaEnEsquema, filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
+import { unaVez } from "./una-vez";
 
 /** La tabla no existe: falta aplicar la migración 021. */
 function aErrorDeDecants(error: unknown): ErrorDeDatos {
@@ -156,7 +157,7 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
   async venderDecant(v: NuevaVentaDecant): Promise<number> {
     return num(
       revisar(
-        await supabase().rpc("vender_decant", {
+        await unaVez("vender_decant", {
           p_cliente_id: v.clienteId,
           p_presentacion_id: v.presentacionId,
           p_ml: v.ml,
@@ -174,7 +175,7 @@ export class RepositorioDecantsSupabase implements RepositorioDecants {
   }
 
   async venderDecants(v: NuevaVentaDecants): Promise<number[]> {
-    const r = await supabase().rpc("vender_decants", {
+    const r = await unaVez("vender_decants", {
       p_cliente_id: v.clienteId,
       p_lineas: v.lineas.map((l) => ({
         presentacion_id: l.presentacionId,

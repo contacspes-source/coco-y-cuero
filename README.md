@@ -109,6 +109,10 @@ Requiere, en este orden:
 1. Pegar una vez `supabase/migrations/20261223000000_040_tarjeta_de_sellos.sql` en el SQL Editor. Sin ella el panel y la página funcionan como antes, sin sellos.
 2. Supabase → Authentication → Sign In / Providers → **Phone**: activado, con **Enable phone confirmations** apagado. Nunca antes que la 040: es la que rechaza las cuentas con teléfono que no vienen de un enlace tuyo.
 3. Pegar una vez `supabase/migrations/20261223010000_041_correcciones_de_sellos.sql`. Corrige cuatro casos: la invitación se perdía al abrir la cuenta con el enlace de la tienda; alguien podía invitarse solo cambiando su teléfono; un cliente viejo contaba como amigo nuevo al unir expedientes, y «Cambiar cliente» movía un regalo ya entregado. Sin ella todo sigue funcionando como con la 040.
+4. Pegar una vez `supabase/migrations/20261223020000_042_libro_del_circulo.sql` (después de la 041). Agrega tres cosas:
+   - **Libro del Círculo:** anota cada sello una vez y no se edita. Trabaja en paralelo; los clientes siguen viendo la tarjeta de siempre. Al final de Clientes → Tarjetas de sellos dice si los dos coinciden.
+   - **Devoluciones:** en un pedido entregado, «Devolver» pide el motivo, quita el sello y el boleto de la rifa abierta y dice cuánto dinero regresar. El pedido queda cancelado y sale de los reportes.
+   - **Cobros repetidos:** si se va el internet al cobrar y repites la misma venta, no se duplica.
 
 ## Varios decants en una venta (Panel → Decants → Vender)
 

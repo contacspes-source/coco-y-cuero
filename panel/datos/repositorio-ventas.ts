@@ -1,4 +1,5 @@
 import type {
+  Devolucion,
   NotaDeCliente,
   UnionDeClientes,
   CambiosDePedido,
@@ -19,6 +20,7 @@ import type { RepositorioVentas } from "./contratos";
 import { diaSiguiente, faltaEnEsquema, inicioDelDia, revisar, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
+import { unaVez } from "./una-vez";
 
 const num = (v: unknown) => Number(v ?? 0);
 const texto = (v: unknown) => (v === null || v === undefined ? null : String(v));
@@ -296,7 +298,7 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
     }
     // una sola transacción en la base: pedido, pago inicial, costo y nota
     const id = revisar(
-      await supabase().rpc("crear_pedido_admin", {
+      await unaVez("crear_pedido_admin", {
         p_cliente_id: p.clienteId,
         p_presentacion_id: p.presentacionId,
         p_precio_lista: p.precioLista,
@@ -316,7 +318,7 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
   }
 
   async registrarPago(pedidoId: number, monto: number, forma: FormaPago, nota: string): Promise<void> {
-    revisar(await supabase().rpc("registrar_pago", { p_pedido_id: pedidoId, p_monto: monto, p_forma: forma, p_nota: nota || null }));
+    revisar(await unaVez("registrar_pago", { p_pedido_id: pedidoId, p_monto: monto, p_forma: forma, p_nota: nota || null }));
   }
 
   async eliminarPago(pagoId: number): Promise<void> {
@@ -332,6 +334,19 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
     if (c.notas !== undefined) datos.notas = c.notas;
     const r = await supabase().from("pedido").update(datos).eq("id", id).select("id");
     if ((revisar(r) as unknown[]).length === 0) throw traducirError({ code: "42501" });
+  }
+
+  async devolverVenta(pedidoId: number, motivo: string, reingreso: boolean): Promise<number> {
+    const r = await supabase().rpc("devolver_venta", { p_pedido_id: pedidoId, p_motivo: motivo, p_reingreso: reingreso });
+    if (r.error && faltaEnEsquema(r.error)) throw new ErrorDeDatos("desconocido", "Las devoluciones se activan al aplicar la migración 042 en Supabase.", "falta_migracion");
+    return num(revisar(r));
+  }
+
+  async buscarDevolucion(pedidoId: number): Promise<Devolucion | null> {
+    const r = await supabase().from("pedido_devolucion").select("motivo, reembolso, reingreso, creado_en").eq("pedido_id", pedidoId).maybeSingle();
+    if (r.error && faltaEnEsquema(r.error)) return null;
+    const f = revisar(r) as { motivo: string; reembolso: number; reingreso: boolean; creado_en: string } | null;
+    return f ? { motivo: f.motivo, reembolso: num(f.reembolso), reingreso: f.reingreso, creadoEn: f.creado_en } : null;
   }
 
   async cambiarClienteDePedidos(ids: number[], clienteId: number): Promise<void> {

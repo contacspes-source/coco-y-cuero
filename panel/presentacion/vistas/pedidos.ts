@@ -34,6 +34,7 @@ import { avisar, campo, cargando, estadoDeError, icono, iconoWhatsApp, confirmar
 import { darBoletoAlEntregar } from "../rifa-en-venta";
 import { enlaceVolver } from "../navegacion";
 import { formularioCambiarCliente } from "../cambiar-cliente";
+import { panelDevolucion } from "../devolucion";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
@@ -518,6 +519,7 @@ export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: ()
         puedeCambiarPrecio(p) ? cambiarPrecio(p, refrescar, opciones.alSesionVencida) : null,
         h("p", { clase: "cajon-ayuda" }, ESTADOS[p.estado].ayuda),
         h("div", { clase: "cajon-acciones" }, botonAvanzar(p, () => void refrescar(), opciones.alSesionVencida), cancelar),
+        panelDevolucion(p, refrescar, opciones.alSesionVencida),
         h(
           "section",
           { clase: "cajon-seccion" },
@@ -997,6 +999,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
               ))
           : null,
         panelPagos(p, recargarFicha, alSesionVencida),
+        panelDevolucion(p, recargarFicha, alSesionVencida),
         form,
       ),
       h(
