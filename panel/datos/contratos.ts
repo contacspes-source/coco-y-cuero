@@ -220,7 +220,11 @@ export interface RepositorioRifas {
   liberar(rifaId: number, numeros: number[]): Promise<void>;
   /** El cliente de esa venta entra a la rifa automática abierta de su tipo. null = falta la migración 026. */
   boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null>;
-  /** numero null = al azar entre los pagados. Devuelve el ganador y cierra la rifa. */
+  /** Recuerda si esas ventas no entran a la rifa; si tenían boleto en una abierta, lo libera. false = falta la migración 044. */
+  marcarSinRifa(pedidoIds: number[], sinRifa: boolean): Promise<boolean>;
+  /** Ventas que nunca dan boleto: el cliente no quiso, o fue un decant de regalo. */
+  ventasQueNoParticipan(): Promise<{ noQuiso: number[]; regalo: number[] }>;
+  /** numero null = al azar entre los que participan (pagados y con su compra entregada). Devuelve el ganador y cierra la rifa. */
   sortear(rifaId: number, numero: number | null): Promise<number>;
 }
 

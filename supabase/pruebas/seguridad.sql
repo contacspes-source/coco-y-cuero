@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 328 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: todas las filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -2568,6 +2568,142 @@ begin
     concat_ws(' ', (select piezas from public.existencia where presentacion_id = pres), (select estado from public.pedido where id = v)));
   select count(*)::text into r from privado.circulo_pendiente where error is not null;
   insert into _p values (359,'ninguna venta dejó errores en el libro','0',r);
+end $$;
+
+-- ------------------------------------------------------------- 044 boletos correctos
+do $$
+declare beto bigint; pf bigint; rf bigint; r2 bigint; rp bigint; v1 bigint; v2 bigint; v3 bigint; v4 bigint; d1 bigint; r text; j jsonb; n int; i int;
+        c_admin text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+        c_beto  text := '{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}';
+begin
+  -- las rifas que dejaron abiertas las pruebas anteriores (todo termina en rollback)
+  delete from public.rifa where automatica is not null and estado = 'abierta';
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  select pr.id into pf from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado and pe.tipo <> 'Body mist' order by pr.id limit 1;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pf, 'consultado', 1000) returning id into v1;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pf, 'comprado', 1000) returning id into v2;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pf, 'entregado', 1000) returning id into v3;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pf, 'entregado', 1000) returning id into v4;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (beto, pf, 'entregado', 60, 5) returning id into d1;
+
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  rf := public.guardar_rifa(null, 'Rifa 044', 'Perfume', null, 0, 0, 20, null, null, 'frasco');
+  perform public.boleto_por_venta(v1);
+  perform public.boleto_por_venta(v2);
+  update public.pedido set estado = 'cancelado' where id = v1;
+  reset role;
+  insert into _p values (410,'cancelar el pedido quita su boleto y deja escrito por qué','0 Se canceló el pedido #' || v1,
+    (select count(*) from public.rifa_boleto where pedido_id = v1) || ' ' ||
+    (select motivo from public.rifa_evento where rifa_id = rf and tipo = 'liberado'));
+
+  -- solo queda el de una compra sin entregar: nadie participa todavía
+  set local role authenticated;
+  begin perform public.sortear_rifa(rf); r := 'SORTEO'; exception when raise_exception then r := 'bloqueado'; end;
+  begin perform public.sortear_rifa(rf, 2); r := r || ' SORTEO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (411,'una compra sin entregar no gana, ni al azar ni a mano','bloqueado bloqueado',r);
+
+  -- el cliente no quiso
+  set local role authenticated;
+  n := public.marcar_sin_rifa(array[v4]);
+  r := n || ' ' || (public.boleto_por_venta(v4)->>'motivo');
+  perform public.marcar_sin_rifa(array[v4], false);
+  r := r || ' ' || (public.boleto_por_venta(v4)->>'motivo');
+  perform public.marcar_sin_rifa(array[v4]);
+  reset role;
+  r := r || ' ' || (select count(*) from public.rifa_boleto where pedido_id = v4);
+  insert into _p values (412,'quien no quiso participar no recibe boleto, y si lo tenía se libera','1 no_participa boleto 0',r);
+
+  -- gana la entregada aunque se deba (precio 1000, anticipo 0)
+  set local role authenticated;
+  perform public.boleto_por_venta(v3);
+  n := public.sortear_rifa(rf);
+  reset role;
+  insert into _p values (413,'la entregada participa aunque se deba','true',
+    (select (pedido_id = v3)::text from public.rifa_boleto where rifa_id = rf and numero = n));
+
+  -- ya sorteada: cancelar no mueve sus boletos
+  set local role authenticated;
+  update public.pedido set estado = 'cancelado' where id = v2;
+  reset role;
+  insert into _p values (414,'en una rifa sorteada, cancelar no quita boletos','1',(select count(*)::text from public.rifa_boleto where pedido_id = v2));
+
+  -- una venta que ya dio boleto en otra rifa
+  set local role authenticated;
+  r2 := public.guardar_rifa(null, 'Rifa 044 b', 'Perfume', null, 0, 0, 20, null, null, 'frasco');
+  j := public.boleto_por_venta(v3);
+  perform public.devolver_venta(v3, 'No le gustó');
+  reset role;
+  insert into _p values (415,'una venta no da dos boletos en dos rifas','ya_participo',j->>'motivo');
+  insert into _p values (416,'devolver una venta tampoco mueve una rifa sorteada','1',(select count(*)::text from public.rifa_boleto where pedido_id = v3));
+
+  -- deshacer un decant
+  set local role authenticated;
+  rp := public.guardar_rifa(null, 'Rifa 044 decants', 'Decant', null, 0, 0, 20, null, null, 'decant');
+  perform public.boleto_por_venta(d1);
+  perform public.borrar_venta_decant(d1);
+  reset role;
+  insert into _p values (417,'deshacer un decant quita su boleto','0 Se borró la venta #' || d1,
+    (select count(*) from public.rifa_boleto where rifa_id = rp) || ' ' || (select motivo from public.rifa_evento where rifa_id = rp and tipo = 'liberado'));
+
+  -- la bitácora de una rifa de boletos vendidos
+  set local role authenticated;
+  delete from public.rifa where id = rp;
+  rp := public.guardar_rifa(null, 'Rifa 044 venta', 'Perfume', null, 100, 50, 10);
+  insert into public.rifa_boleto (rifa_id, numero, nombre, telefono) values (rp, 1, 'Ana', '3312345678');
+  update public.rifa_boleto set pagado = true where rifa_id = rp and numero = 1;
+  update public.rifa_boleto set pagado = false where rifa_id = rp and numero = 1;
+  delete from public.rifa_boleto where rifa_id = rp and numero = 1;
+  delete from public.rifa where id = rp;
+  reset role;
+  insert into _p values (418,'cada paso queda en la bitácora, aunque se borre la rifa','creada apartado cobrado pago_quitado liberado borrada true',
+    (select string_agg(tipo, ' ' order by id) || ' ' || bool_and(hecho_por = 'cccccccc-0000-0000-0000-000000000003') from public.rifa_evento where rifa_id = rp));
+  insert into _p values (419,'el motivo de una cancelación no se pega a lo que sigue','0',
+    (select count(*)::text from public.rifa_evento where rifa_id = rp and motivo is not null));
+
+  -- nadie edita la bitácora
+  set local role authenticated;
+  begin insert into public.rifa_evento (rifa_id, tipo) values (rf, 'creada'); r := 'ESCRIBIO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  begin update public.rifa_evento set motivo = 'x' where rifa_id = rf; r := r || ' CAMBIO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  begin delete from public.rifa_evento where rifa_id = rf; r := r || ' BORRO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  reset role;
+  begin update public.rifa_evento set motivo = 'x' where rifa_id = rf; r := r || ' CAMBIO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  insert into _p values (420,'nadie escribe, cambia ni borra la bitácora','bloqueado bloqueado bloqueado bloqueado',r);
+
+  set local role authenticated;
+  begin insert into public.rifa_boleto (rifa_id, numero, nombre, telefono) values (r2, 5, 'Ana', '123'); r := 'APARTO'; exception when check_violation then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (421,'un boleto con teléfono de 3 dígitos','bloqueado',r);
+
+  -- un cliente y un anónimo
+  perform set_config('request.jwt.claims', c_beto, true);
+  set local role authenticated;
+  select count(*) into n from public.rifa_evento;
+  begin perform public.marcar_sin_rifa(array[v4]); r := n || ' MARCO'; exception when insufficient_privilege then r := n || ' bloqueado'; end;
+  reset role;
+  insert into _p values (422,'un cliente no lee la bitácora ni decide quién participa','0 bloqueado',r);
+  set local role anon;
+  begin select count(*) into n from public.rifa_evento; r := 'LEYO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  begin perform public.marcar_sin_rifa(array[v4]); r := r || ' MARCO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (423,'un anónimo tampoco','bloqueado bloqueado',r);
+
+  -- el cliente cancela su propia solicitud en la página
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pf, 'consultado', 1000) returning id into v1;
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  perform public.boleto_por_venta(v1);
+  reset role;
+  select count(*) into i from public.rifa_boleto where pedido_id = v1;
+  perform set_config('request.jwt.claims', c_beto, true);
+  set local role authenticated;
+  perform public.cancelar_mi_pedido(v1);
+  reset role;
+  insert into _p values (424,'si el cliente cancela en la página, su boleto también se libera','1 0',
+    i || ' ' || (select count(*) from public.rifa_boleto where pedido_id = v1));
+  delete from public.rifa where id in (rf, r2);
 end $$;
 
 select n, prueba, esperado, obtenido,

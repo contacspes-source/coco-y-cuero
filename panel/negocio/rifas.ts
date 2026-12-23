@@ -246,12 +246,56 @@ export function fmtFechaSorteo(fecha: string | null): string | null {
   return fecha ? fechaLarga.format(new Date(`${fecha}T12:00:00Z`)) : null;
 }
 
+/**
+ * ¿Ese boleto entra al sorteo? La misma regla que boleto_participa en la
+ * base: pagado y, si viene de una compra, ya entregada (aunque la deba).
+ * Sin poder leer la compra se cuenta como que sí: la base decide.
+ */
+export type Participacion = "participa" | "sin_pagar" | "sin_entregar" | "cancelada";
+export function participacion(b: BoletoRifa, compra: Pick<CompraDeBoleto, "estado"> | null): Participacion {
+  if (compra?.estado === "cancelado") return "cancelada";
+  if (!b.pagado) return "sin_pagar";
+  return compra && compra.estado !== "entregado" ? "sin_entregar" : "participa";
+}
+
+/** Los boletos de la rifa, repartidos por si entran o no al sorteo. */
+export function repartirParticipacion(boletos: BoletoRifa[], compras: ReadonlyMap<number, Pick<CompraDeBoleto, "estado">> | null): Record<Participacion, BoletoRifa[]> {
+  const r: Record<Participacion, BoletoRifa[]> = { participa: [], sin_pagar: [], sin_entregar: [], cancelada: [] };
+  for (const b of boletos) r[participacion(b, b.pedidoId === null ? null : (compras?.get(b.pedidoId) ?? null))].push(b);
+  return r;
+}
+
+/** "Los 5 de compras sin entregar no entran…": por qué no participan algunos. null = entran todos. */
+export function textoNoParticipan(x: Record<Participacion, BoletoRifa[]>): string | null {
+  const boletos = (n: number) => (n === 1 ? "1 boleto" : `${n} boletos`);
+  const partes = [
+    x.sin_entregar.length ? `${boletos(x.sin_entregar.length)} de compras sin entregar (entran cuando las entregues)` : null,
+    x.sin_pagar.length ? `${boletos(x.sin_pagar.length)} sin pagar` : null,
+    x.cancelada.length ? `${boletos(x.cancelada.length)} de ventas canceladas` : null,
+  ].filter((p) => p !== null);
+  return partes.length ? `No entran: ${partes.join(", ")}.` : null;
+}
+
 const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
 /** Mensaje para mandar por WhatsApp o pegar en historias: los números que siguen libres. */
 export function textoDisponibles(r: Rifa, boletos: BoletoRifa[]): string {
   const libres = numerosLibres(r, boletos);
   const fecha = fmtFechaSorteo(r.fechaSorteo);
+  // automática: el boleto viene con la compra, no se aparta ni se escoge
+  if (r.automatica) {
+    return [
+      `🎟️ ${r.nombre}`,
+      `🎁 Premio: ${r.premio}`,
+      fecha ? `📅 Sorteo: ${fecha}` : null,
+      "",
+      libres.length ? `Llévate un boleto gratis con cada ${NOMBRE_TIPO_AUTOMATICA[r.automatica].uno.replace(/^una? /, "")} que compres. ${libres.length === 1 ? "Queda 1 lugar" : `Quedan ${libres.length} lugares`}.` : "¡Ya se llenó! Muy pronto el sorteo.",
+      "",
+      "Pide el tuyo por WhatsApp · Coco & Cuero",
+    ]
+      .filter((x) => x !== null)
+      .join("\n");
+  }
   return [
     `🎟️ Rifa: ${r.nombre}`,
     `🎁 Premio: ${r.premio}`,
@@ -270,6 +314,9 @@ export function textoDisponibles(r: Rifa, boletos: BoletoRifa[]): string {
 export function mensajeComprador(r: Rifa, c: Comprador): string {
   const numeros = c.numeros.map((n) => fmtNumero(n, r.boletos)).join(", ");
   const fecha = fmtFechaSorteo(r.fechaSorteo);
+  if (r.automatica) {
+    return `Hola ${c.nombre}, gracias por tu compra. ${c.numeros.length === 1 ? "Tu boleto" : "Tus boletos"} de la "${r.nombre}" (${r.premio}): ${numeros}.${fecha ? ` El sorteo es el ${fecha}.` : ""} ¡Mucha suerte! · Coco & Cuero`;
+  }
   const cuenta =
     c.porPagar === 0
       ? "Ya están pagados, ¡mucha suerte!"
@@ -311,9 +358,10 @@ export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): Pr
  * ventas entregadas de su tipo (decant, botella o body mist), con nombre de cliente,
  * que todavía no han dado boleto en NINGUNA rifa (un perfume, un boleto:
  * una cotización de 5 perfumes son 5 ventas y 5 boletos).
+ * `fuera`: las que nunca dan boleto (no quiso participar o fue regalo).
  * La más vieja primero, para que los números sigan el orden de compra.
  */
-export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], datos: DatosRifas, bodyMist: ReadonlySet<number>): PedidoAdmin[] {
+export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], datos: DatosRifas, bodyMist: ReadonlySet<number>, fuera: ReadonlySet<number> = new Set()): PedidoAdmin[] {
   if (!r.automatica || r.estado !== "abierta") return [];
   const tipos: Record<TipoRifaAutomatica, Rifa | null> = {
     decant: rifaAutomaticaAbierta(datos, "decant"),
@@ -328,7 +376,8 @@ export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], datos: DatosRif
         rifaQueToca(tipos, { esDecant: p.decantMl !== null, esBodyMist: bodyMist.has(p.presentacionId) })?.id === r.id &&
         !!p.clienteNombre?.trim() &&
         !esMostrador({ nombre: p.clienteNombre }) &&
-        !conBoleto.has(p.id),
+        !conBoleto.has(p.id) &&
+        !fuera.has(p.id),
     )
     .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn) || a.id - b.id);
 }
@@ -410,6 +459,16 @@ export class ServicioRifas {
     return this.repo.boletoPorVenta(pedidoId);
   }
 
+  /** El cliente no quiso participar (o cambió de opinión). false = falta la migración 044 y no se pudo recordar. */
+  async marcarSinRifa(pedidoIds: number[], sinRifa: boolean): Promise<boolean> {
+    return pedidoIds.length === 0 ? true : this.repo.marcarSinRifa([...new Set(pedidoIds)], sinRifa);
+  }
+
+  async ventasQueNoParticipan(): Promise<{ noQuiso: Set<number>; regalo: Set<number> }> {
+    const x = await this.repo.ventasQueNoParticipan();
+    return { noQuiso: new Set(x.noQuiso), regalo: new Set(x.regalo) };
+  }
+
   /**
    * Al entregar un pedido que se registró antes: su boleto, si esa venta
    * no dio ya uno (al registrarla, o en una rifa anterior ya sorteada).
@@ -437,13 +496,18 @@ export class ServicioRifas {
     return { dados, sinLugar: 0 };
   }
 
-  /** numero null = al azar entre los pagados. */
-  async sortear(r: Rifa, boletos: BoletoRifa[], numero: number | null): Promise<number> {
+  /** numero null = al azar entre los que participan. */
+  async sortear(r: Rifa, boletos: BoletoRifa[], numero: number | null, compras: ReadonlyMap<number, CompraDeBoleto> | null = null): Promise<number> {
     if (r.estado !== "abierta") throw new ErrorDeValidacion([{ campo: "sorteo", mensaje: "Esta rifa ya se sorteó." }]);
     const pagados = boletos.filter((b) => b.pagado);
     if (pagados.length === 0) throw new ErrorDeValidacion([{ campo: "sorteo", mensaje: "Todavía no hay boletos pagados." }]);
     if (numero !== null && !pagados.some((b) => b.numero === numero)) {
       throw new ErrorDeValidacion([{ campo: "numeroGanador", mensaje: "Ese número no está vendido y pagado." }]);
+    }
+    const { participa } = repartirParticipacion(boletos, compras);
+    if (participa.length === 0) throw new ErrorDeValidacion([{ campo: "sorteo", mensaje: "Ningún boleto participa todavía: entrega primero sus compras." }]);
+    if (numero !== null && !participa.some((b) => b.numero === numero)) {
+      throw new ErrorDeValidacion([{ campo: "numeroGanador", mensaje: "Ese número es de una compra que no se ha entregado." }]);
     }
     return this.repo.sortear(r.id, numero);
   }

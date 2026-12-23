@@ -1320,6 +1320,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 
 /* rifa automática: clientes que ya habían comprado */
 .rifa-anteriores { margin-top: 16px; }
+.rifa-no-quisieron { margin-top: 16px; }
+.rifa-no-quisieron .rifa-anterior { cursor: default; justify-content: space-between; }
+.rifa-no-quisieron summary { cursor: pointer; padding: 8px 0; font-size: 14px; }
 .rifa-anteriores h2 { margin-top: 0; }
 .rifa-anteriores-todas { margin: 4px 0 8px; font-size: 15px; }
 .rifa-anteriores-lista { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; padding-right: 4px; }

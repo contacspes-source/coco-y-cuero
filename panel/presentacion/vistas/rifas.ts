@@ -29,7 +29,10 @@ import {
   NOMBRE_TIPO_AUTOMATICA,
   presentacionesBodyMist,
   rifaSiguiente,
+  textoNoParticipan,
   textoVentasAnteriores,
+  participacion,
+  repartirParticipacion,
   ventasSinBoleto,
 } from "../../negocio/rifas";
 import { enlaceWhatsApp } from "../../negocio/ventas";
@@ -401,11 +404,14 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       h("div", { clase: `tarjeta-resumen${alerta ? " alerta" : ""}` }, h("p", { clase: "tarjeta-titulo" }, titulo), h("p", { clase: "tarjeta-valor" }, valor), h("p", { clase: "tarjeta-nota" }, nota));
     if (r.automatica) {
       const tipo = NOMBRE_TIPO_AUTOMATICA[r.automatica];
+      const x = repartirParticipacion(b, compras);
+      const esperan = x.sin_entregar.length;
       return h(
         "div",
         { clase: "tarjetas-resumen rifa-kpis" },
         tarjeta("Boletos dados", `${s.apartados}/${r.boletos}`, `por ${tipo.plural} vendidos`),
         tarjeta("Faltan", String(s.libres), s.libres ? `ventas para llenarla` : "¡ya se llenó! sortéala", s.libres === 0),
+        r.estado === "abierta" ? tarjeta("Entran al sorteo", String(x.participa.length), esperan ? `${esperan} ${esperan === 1 ? "espera" : "esperan"} a que entregues su compra` : "todos los boletos dados") : null,
         tarjeta("Te cuesta el premio", fmtPesos(r.costoPremio), r.premio),
       );
     }
@@ -427,10 +433,22 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   // ---------------------------------------------------------- la compra de un boleto
   const compraDe = (x: BoletoRifa): CompraDeBoleto | null => (x.pedidoId === null ? null : (compras?.get(x.pedidoId) ?? null));
 
+  /** Lo que hay que saber de esa compra para el sorteo: cancelada, sin entregar o fiada. */
+  function notaDeCompra(c: CompraDeBoleto, x: BoletoRifa): string {
+    switch (participacion(x, c)) {
+      case "cancelada":
+        return " · venta cancelada";
+      case "sin_entregar":
+        return " · sin entregar: aún no participa";
+      default:
+        return c.saldo > 0 ? ` · fiado, debe ${fmtPesos(c.saldo)}` : "";
+    }
+  }
+
   /** "Lattafa Khamrah · 100 ml", o por qué no hay compra que enseñar. null = rifa de boletos vendidos. */
   function queCompro(r: Rifa, x: BoletoRifa): string | null {
     const c = compraDe(x);
-    if (c) return `${textoCompra(c)}${c.estado === "cancelado" ? " · venta cancelada" : ""}`;
+    if (c) return `${textoCompra(c)}${notaDeCompra(c, x)}`;
     if (x.pedidoId !== null) return "No se pudo cargar su compra";
     return r.automatica ? "Sin compra ligada (apartado a mano)" : null;
   }
@@ -519,14 +537,15 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           "div",
           { clase: "rifa-detalle-texto" },
           h("p", { clase: "renglon-titulo" }, x.nombre),
-          h("p", { clase: "renglon-detalle" }, [x.telefono ?? "sin WhatsApp", x.pagado ? "pagado" : `debe ${fmtPesos(r.precioBoleto)}`].join(" · ")),
+          h("p", { clase: "renglon-detalle" }, [x.telefono ?? "sin WhatsApp", r.automatica ? null : x.pagado ? "pagado" : `debe ${fmtPesos(r.precioBoleto)}`].filter(Boolean).join(" · ")),
           detalleCompra(r, x),
         ),
         h(
           "div",
           { clase: "rifa-detalle-acciones" },
           wa ? h("a", { clase: "boton-wa", href: wa, target: "_blank", rel: "noopener", title: "WhatsApp", "aria-label": "WhatsApp" }, iconoWhatsApp()) : null,
-          abiertaR
+          // el boleto de una automática es gratis: no hay pago que quitar
+          abiertaR && !(r.automatica && x.pagado)
             ? h(
                 "button",
                 {
@@ -650,8 +669,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
             "ul",
             { clase: "rifa-leyenda" },
             h("li", null, h("span", { clase: "rifa-numero libre" }), "Libre"),
-            h("li", null, h("span", { clase: "rifa-numero apartado" }), "Sin pagar"),
-            h("li", null, h("span", { clase: "rifa-numero pagado" }), "Pagado"),
+            r.automatica && b.every((x) => x.pagado) ? null : h("li", null, h("span", { clase: "rifa-numero apartado" }), "Sin pagar"),
+            h("li", null, h("span", { clase: "rifa-numero pagado" }), r.automatica ? "Con boleto" : "Pagado"),
             r.ganador !== null ? h("li", null, h("span", { clase: "rifa-numero ganador" }), "Ganador") : null,
           ),
           abiertaR
@@ -674,7 +693,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
                       },
                     },
                   },
-                  "Copiar números libres",
+                  r.automatica ? "Copiar invitación" : "Copiar números libres",
                 ),
                 h("a", { clase: "boton boton-fantasma boton-chico boton-con-icono", href: enlaceCompartir(texto), target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Enviar"),
               )
@@ -728,14 +747,47 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     abrirLista.addEventListener("click", () => {
       void conBotonOcupado(abrirLista, "Buscando ventas…", async () => {
         try {
-          estado.pedidos = await servicios.ventas.listarPedidos();
+          const [pedidos, x] = await Promise.all([servicios.ventas.listarPedidos(), servicios.rifas.ventasQueNoParticipan()]);
+          estado.pedidos = pedidos;
           estado.pedidosCompletos = true;
-          pintarLista(ventasSinBoleto(r, estado.pedidos, datos, presentacionesBodyMist(estado.perfumes)));
+          const todas = ventasSinBoleto(r, pedidos, datos, presentacionesBodyMist(estado.perfumes), x.regalo);
+          pintarLista(todas.filter((p) => !x.noQuiso.has(p.id)));
+          const noQuisieron = todas.filter((p) => x.noQuiso.has(p.id));
+          if (noQuisieron.length) cuerpo.append(listaNoQuisieron(noQuisieron));
         } catch (err) {
           fallo(err);
         }
       });
     });
+
+    /** Quienes dijeron que no: por si cambian de opinión o fue un error. */
+    function listaNoQuisieron(ventas: PedidoAdmin[]): HTMLElement {
+      return h(
+        "details",
+        { clase: "rifa-no-quisieron" },
+        h("summary", null, `No quisieron participar (${ventas.length})`),
+        ventas.map((p) => {
+          const boton = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "Sí quiere");
+          boton.addEventListener("click", () =>
+            void conBotonOcupado(boton, "Guardando…", async () => {
+              try {
+                await servicios.rifas.marcarSinRifa([p.id], false);
+                avisar(`${p.clienteNombre} ya aparece en la lista para darle su boleto.`, "exito");
+                abrirLista.click();
+              } catch (err) {
+                fallo(err);
+              }
+            }),
+          );
+          return h(
+            "div",
+            { clase: "rifa-anterior" },
+            h("span", { clase: "rifa-anterior-texto" }, h("span", { clase: "renglon-titulo" }, p.clienteNombre ?? ""), h("span", { clase: "renglon-detalle" }, `${textoCompra(p)} · ${fechaCorta.format(new Date(p.creadoEn))}`)),
+            boton,
+          );
+        }),
+      );
+    }
 
     function pintarLista(ventas: PedidoAdmin[]) {
       if (!ventas.length) {
@@ -745,7 +797,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         );
         return;
       }
-      const elegidas = new Set<number>(ventas.slice(0, libres).map((p) => p.id));
+      // nadie elegido de entrada: tú decides quién entra
+      const elegidas = new Set<number>();
       const resumen = h("p", { clase: "rifa-anteriores-resumen", dataset: { campo: "ventas" } });
       const boton = h("button", { type: "button", clase: "boton boton-primario" });
       const casillas: HTMLInputElement[] = [];
@@ -755,7 +808,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         const n = elegidas.size;
         vaciar(resumen, h("span", null, `${n} de ${ventas.length} elegidas · quedan ${libres} boletos libres`));
         if (n > libres) resumen.append(h("span", { clase: "campo-error", role: "alert" }, ` · solo alcanzan ${libres}; entran los primeros`));
-        boton.textContent = n === 1 ? "Darle su boleto" : `Darles boleto a ${n}`;
+        boton.textContent = n === 0 ? "Elige a quién darle boleto" : n === 1 ? "Darle su boleto" : `Darles boleto a ${n}`;
         boton.disabled = n === 0;
         todas.checked = n === ventas.length;
       };
@@ -836,6 +889,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           const wa = enlaceWhatsApp(c.telefono, mensajeComprador(r, c));
           const suyos = b.filter((x) => c.numeros.includes(x.numero));
           const sinPagar = suyos.filter((x) => !x.pagado).map((x) => x.numero);
+          const participan = repartirParticipacion(suyos, compras).participa.length;
           const chip = (x: BoletoRifa) => h("span", { clase: `rifa-chip ${r.ganador === x.numero ? "ganador" : x.pagado ? "pagado" : "apartado"}` }, fmtNumero(x.numero, r.boletos));
           return h(
             "article",
@@ -856,7 +910,10 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
             h(
               "div",
               { clase: "rifa-comprador-acciones" },
-              h("p", { clase: `rifa-comprador-debe${c.porPagar ? " debe" : ""}` }, c.porPagar ? `Debe ${fmtPesos(c.porPagar * r.precioBoleto)}` : "Pagado"),
+              // en las automáticas el boleto es gratis: lo que importa es si ya entra al sorteo
+              r.automatica
+                ? h("p", { clase: `rifa-comprador-debe${suyos.length > participan ? " debe" : ""}` }, participan === suyos.length ? "Participa" : participan ? `Participan ${participan} de ${suyos.length}` : "Aún no participa")
+                : h("p", { clase: `rifa-comprador-debe${c.porPagar ? " debe" : ""}` }, c.porPagar ? `Debe ${fmtPesos(c.porPagar * r.precioBoleto)}` : "Pagado"),
               wa ? h("a", { clase: "boton-wa", href: wa, target: "_blank", rel: "noopener", title: "Mandarle sus números por WhatsApp", "aria-label": "WhatsApp" }, iconoWhatsApp()) : null,
               abiertaR && sinPagar.length
                 ? h(
@@ -909,7 +966,9 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
 
   function seccionSorteo(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const pagados = b.filter((x) => x.pagado);
-    const sinPagar = b.length - pagados.length;
+    const reparto = repartirParticipacion(b, compras);
+    const entran = reparto.participa;
+    const noEntran = textoNoParticipan(reparto);
 
     if (r.estado === "sorteada" && r.ganador !== null) {
       const g = b.find((x) => x.numero === r.ganador);
@@ -933,12 +992,12 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
 
     async function sortear(numero: number | null, boton: HTMLButtonElement) {
       const texto = numero === null
-        ? `Se escoge al azar uno de los ${pagados.length} boletos pagados.${sinPagar ? ` Los ${sinPagar} sin pagar no entran.` : ""} Después ya no se pueden mover los boletos.`
+        ? `Se escoge al azar uno de los ${entran.length} boletos que participan.${noEntran ? ` ${noEntran}` : ""} Después ya no se pueden mover los boletos.`
         : `Registras el ${fmtNumero(numero, r.boletos)} como ganador. Después ya no se pueden mover los boletos.`;
       if (!(await confirmar({ titulo: "¿Sortear ahora?", texto, aceptar: numero === null ? "Sortear" : "Registrar ganador" }))) return;
       await conBotonOcupado(boton, "Sorteando…", async () => {
         try {
-          const ganador = await servicios.rifas.sortear(r, b, numero);
+          const ganador = await servicios.rifas.sortear(r, b, numero, compras);
           // unos segundos de números pasando, para el en vivo
           if (numero === null) await girar(ganador);
           const g = b.find((x) => x.numero === ganador);
@@ -955,7 +1014,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     }
 
     function girar(ganador: number): Promise<void> {
-      const numeros = pagados.map((x) => x.numero);
+      const numeros = entran.map((x) => x.numero);
       pantalla.classList.add("rifa-girando");
       return new Promise((listo) => {
         let paso = 0;
@@ -972,13 +1031,13 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       });
     }
 
-    const botonAzar = h("button", { type: "button", clase: "boton boton-primario boton-grande", disabled: pagados.length === 0, al: { click: (e) => void sortear(null, e.currentTarget as HTMLButtonElement) } }, "🎲 Sortear al azar");
+    const botonAzar = h("button", { type: "button", clase: "boton boton-primario boton-grande", disabled: entran.length === 0, al: { click: (e) => void sortear(null, e.currentTarget as HTMLButtonElement) } }, "🎲 Sortear al azar");
     const botonFuera = h(
       "button",
       {
         type: "button",
         clase: "boton boton-fantasma",
-        disabled: pagados.length === 0,
+        disabled: entran.length === 0,
         al: {
           click: (e) => {
             const n = leer(numeroFuera.value);
@@ -1003,7 +1062,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           { clase: "panel-ayuda" },
           pagados.length === 0
             ? "Todavía no hay boletos pagados. Solo entran al sorteo los pagados."
-            : `Entran los ${pagados.length} boletos pagados.${sinPagar ? ` Hay ${sinPagar} sin pagar que no entran: cóbralos antes en Compradores.` : ""}`,
+            : `${entran.length === 1 ? "Entra 1 boleto" : `Entran ${entran.length} boletos`}.${noEntran ? ` ${noEntran}` : ""}`,
         ),
         botonAzar,
         h("p", { clase: "campo-error", role: "alert" }),

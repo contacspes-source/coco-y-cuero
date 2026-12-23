@@ -1,6 +1,6 @@
 import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
 import type { RepositorioRifas } from "./contratos";
-import { todasLasFilas } from "./consulta";
+import { faltaEnEsquema, filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
 
@@ -62,6 +62,7 @@ export function aCompraDeBoleto(x: Record<string, unknown>): CompraDeBoleto {
     id: num(x.id),
     estado: x.estado as CompraDeBoleto["estado"],
     precioPactado: num(x.precio_pactado),
+    saldo: num(x.saldo),
     marca: texto(x.marca),
     perfume: texto(x.perfume),
     ml: numero(x.ml),
@@ -83,6 +84,9 @@ export function aBoletoDeVenta(x: Record<string, unknown>): BoletoDeVenta {
       return { motivo: "llena", rifaId: num(x.rifa_id), rifa: String(x.rifa) };
     case "mostrador":
     case "cancelada":
+    case "no_participa":
+    case "ya_participo":
+    case "regalo":
       return { motivo: x.motivo };
     default:
       return { motivo: "sin_rifa" };
@@ -110,7 +114,7 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
     const filas = await Promise.all(
       grupos.map(async (ids) =>
         revisar(
-          await supabase().from("pedido_detalle").select("id, estado, precio_pactado, marca, perfume, ml, decant_ml, imagen_url, creado_en").in("id", ids),
+          await supabase().from("pedido_detalle").select("id, estado, precio_pactado, saldo, marca, perfume, ml, decant_ml, imagen_url, creado_en").in("id", ids),
         ) as Record<string, unknown>[],
       ),
     );
@@ -167,6 +171,23 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
     // sin la 026 no hay rifas automáticas: la venta sigue igual
     if (r.error && ["PGRST202", "PGRST205", "42883"].includes((r.error as { code?: string }).code ?? "")) return null;
     return aBoletoDeVenta(revisar(r) as Record<string, unknown>);
+  }
+
+  async marcarSinRifa(pedidoIds: number[], sinRifa: boolean): Promise<boolean> {
+    const r = await supabase().rpc("marcar_sin_rifa", { p_pedido_ids: pedidoIds, p_sin_rifa: sinRifa });
+    if (r.error && faltaEnEsquema(r.error)) return false;
+    revisar(r);
+    return true;
+  }
+
+  async ventasQueNoParticipan(): Promise<{ noQuiso: number[]; regalo: number[] }> {
+    const db = supabase();
+    const [noQuiso, regalo] = await Promise.all([
+      // null = falta la migración (044 o 040): no hay ninguna anotada
+      filasSiExiste<{ id: number }>((desde, hasta) => db.from("pedido").select("id").eq("sin_rifa", true).order("id").range(desde, hasta)),
+      filasSiExiste<{ pedido_id: number }>((desde, hasta) => db.from("regalo_uso").select("pedido_id").order("pedido_id").range(desde, hasta)),
+    ]).catch((e) => revisar<never>({ data: null, error: e }));
+    return { noQuiso: (noQuiso ?? []).map((x) => num(x.id)), regalo: (regalo ?? []).map((x) => num(x.pedido_id)) };
   }
 
   async sortear(rifaId: number, numero: number | null): Promise<number> {

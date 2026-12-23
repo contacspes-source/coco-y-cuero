@@ -13,7 +13,7 @@
  * #/pedidos/nuevo abre en "Aún no paga" (pedido para conseguir)
  */
 import { SIN_RIFAS_ABIERTAS, problemasPorRifa, rifasQueTocan, ventasPorRifa, type RifaAbierta } from "../../negocio/rifas";
-import { avisoRifa, cargarRifasAbiertas, casillaSinRifa, darBoletoDeVenta, esPresentacionBodyMist } from "../rifa-en-venta";
+import { avisoRifa, cargarRifasAbiertas, casillaSinRifa, darBoletoDeVenta, recordarSinRifa, esPresentacionBodyMist } from "../rifa-en-venta";
 import type { ClienteAdmin, FormaPago, PagoInicial } from "../../../compartido/tipos";
 import {
   clienteMostrador,
@@ -633,7 +633,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     let cobrado = 0;
     const darBoletos = async () => {
       // cada rifa por su lado: que una esté llena no le quita su boleto a la otra
-      if (!conBoleto) return;
+      if (!conBoleto) return recordarSinRifa(guardados.map((g) => g.pedidoId));
       const ventas = guardados.map((g) => ({ ...piezaDe(d.articulos[g.indice]!), pedidoId: g.pedidoId }));
       for (const ids of ventasPorRifa(rifas, ventas)) await darBoletoDeVenta(ids);
     };

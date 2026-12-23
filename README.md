@@ -126,6 +126,15 @@ En Rifas → Nueva rifa, «Automática: cada body mist vendido» da un boleto po
 
 Requiere aplicar una vez `supabase/migrations/20261224000000_043_rifa_de_body_mist.sql` en el SQL Editor (después de la 040; no depende de la 041 ni de la 042). Sin ella todo sigue igual y, al crear esa rifa, el panel avisa que falta la 043.
 
+## Quién participa en una rifa (Panel → Rifas)
+
+- Participan los boletos pagados. Si el boleto viene de una compra, participa cuando la entregas, aunque la deban. Una compra sin entregar guarda su número.
+- Si cancelas un pedido, lo devuelves o deshaces un decant, su boleto queda libre en la rifa abierta. Una rifa ya sorteada no cambia.
+- «No entra a la rifa» se recuerda en la venta. En «Ver clientes que ya me compraron» esas ventas salen aparte, por si el cliente cambia de opinión.
+- Cada movimiento queda en la tabla `rifa_evento` (quién, cuándo y por qué). Nadie la edita desde el panel.
+
+Requiere aplicar una vez `supabase/migrations/20261224010000_044_boletos_correctos.sql` en el SQL Editor, después de la 043 y **antes** de publicar esta versión del panel.
+
 ## Inventario (Panel → Inventario)
 
 Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.
