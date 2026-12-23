@@ -47,9 +47,9 @@ import {
   ventasDeEntrega,
   type FiltroPreventa,
 } from "../../negocio/preventa";
-import { boletosDe, boletosDeCompra, fmtNumero, resumenRifa, rifaAutomaticaAbierta } from "../../negocio/rifas";
+import { SIN_RIFAS_ABIERTAS, boletosDeCompra, fmtNumero, rifaQueToca, rifasAbiertas, rifasQueTocan, ventasPorRifa } from "../../negocio/rifas";
 import { formularioAltaPerfume } from "../alta-perfume";
-import { casillaSinRifa } from "../rifa-en-venta";
+import { casillaSinRifa, esPresentacionBodyMist } from "../rifa-en-venta";
 import { abrirImagenCotizacion } from "../imagen-cotizacion";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarClientes, servicios } from "../estado";
@@ -144,7 +144,7 @@ async function copiar(texto: string) {
 export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string) => void, alSesionVencida: () => void): HTMLElement {
   const raiz = h("div", { clase: "vista vista-preventa" });
   let lista: Cotizacion[] = [];
-  // para el boleto de la rifa de botellas al entregar (null si no se pudo cargar)
+  // para los boletos de las rifas (botellas y body mist) al entregar (null si no se pudo cargar)
   let rifas: DatosRifas | null = null;
   const hoy = hoyMx();
 
@@ -641,34 +641,42 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
     const terminado = c.estado === "entregada" || c.estado === "cancelada";
     const cajaPaso = h("section", { clase: "panel pv-paso-caja" });
 
-    // ------------------------------------------------ rifa de botellas: un boleto por perfume
-    const rifaAbierta = rifas ? rifaAutomaticaAbierta(rifas, "frasco") : null;
+    // ------------------------------------------------ rifas de botellas y de body mist: un boleto por pieza
+    const abiertas = rifas ? rifasAbiertas(rifas) : SIN_RIFAS_ABIERTAS;
+    /** Las piezas en el mismo orden en que se registran sus ventas (c.pedidos). */
+    const piezas = ventasDeEntrega(c, null).map((v) => ({ esDecant: false, esBodyMist: v.presentacionId !== null && esPresentacionBodyMist(v.presentacionId) }));
+    const rifasDeLaCompra = rifasQueTocan(abiertas, piezas);
     const deCompra = rifas ? boletosDeCompra(rifas, c.pedidos) : { boletos: [], sinBoleto: [] as number[] };
     const sinRifa = casillaSinRifa(() => {});
-    const libresRifa = () => (rifaAbierta && rifas ? resumenRifa(rifaAbierta, boletosDe(rifas, rifaAbierta.id)).libres : 0);
     const boletosTexto = (n: number) => (n === 1 ? "1 boleto" : `${n} boletos`);
-    function avisoRifaEntrega(): HTMLElement | null {
-      if (!rifaAbierta) return null;
-      const libres = libresRifa();
+    const avisosRifaEntrega = () => rifasDeLaCompra.map(({ rifa: rifaAbierta, libres }) => {
       if (libres === 0) return h("p", { clase: "rifa-aviso alerta" }, `🎟️ La ${rifaAbierta.nombre} ya está llena: sortéala en Rifas y abre la siguiente.`);
-      const piezas = ventasDeEntrega(c, null).length;
+      const n = piezas.filter((p) => rifaQueToca(abiertas, p)?.rifa === rifaAbierta).length;
       return h(
         "p",
-        { clase: `rifa-aviso${piezas > libres ? " alerta" : ""}` },
-        `🎟️ ${rifaAbierta.nombre} abierta (${rifaAbierta.premio}): al entregar, ${nombre} entra con ${boletosTexto(piezas)}` +
-          (piezas > 1 ? " (uno por perfume)" : "") +
+        { clase: `rifa-aviso${n > libres ? " alerta" : ""}` },
+        `🎟️ ${rifaAbierta.nombre} abierta (${rifaAbierta.premio}): al entregar, ${nombre} entra con ${boletosTexto(n)}` +
+          (n > 1 ? ` (uno por ${rifaAbierta.automatica === "body_mist" ? "body mist" : "perfume"})` : "") +
           `. Quedan ${libres} de ${rifaAbierta.boletos}.` +
-          (piezas > libres ? ` Solo alcanzan ${libres}: sortéala y abre la siguiente para darle los demás.` : "") +
+          (n > libres ? ` Solo alcanzan ${libres}: sortéala y abre la siguiente para darle los demás.` : "") +
           (cliente && !cliente.telefono ? " No tiene WhatsApp guardado: agrégalo en Clientes para avisarle si gana." : ""),
       );
-    }
-    /** Un boleto por cada venta (perfume) que todavía no tiene. */
-    async function darBoletos(pedidoIds: number[]) {
-      if (!rifaAbierta || pedidoIds.length === 0) return;
+    });
+    const conPieza = (pedidoIds: number[], todos: number[]) =>
+      pedidoIds.flatMap((pedidoId) => {
+        const pieza = piezas[todos.indexOf(pedidoId)];
+        return pieza ? [{ ...pieza, pedidoId }] : [];
+      });
+    /** Un boleto por cada venta (pieza) que todavía no tiene, cada una en su rifa. `todos`: las ventas de la cotización, en orden. */
+    async function darBoletos(pedidoIds: number[], todos: number[]) {
       try {
-        const r = await servicios.rifas.boletosPorVentasAnteriores(pedidoIds);
-        if (r.dados > 0) avisar(`🎟️ ${nombre} entró a la ${rifaAbierta.nombre} con ${boletosTexto(r.dados)}.`, "exito");
-        if (r.sinLugar > 0) avisar(`La ${rifaAbierta.nombre} se llenó: ${r.sinLugar === 1 ? "faltó 1 boleto" : `faltaron ${r.sinLugar} boletos`}. Sortéala, abre la siguiente y dáselos desde aquí.`, "error");
+        const ventas = conPieza(pedidoIds, todos);
+        for (const ids of ventasPorRifa(abiertas, ventas)) {
+          const rifa = rifaQueToca(abiertas, ventas.find((v) => v.pedidoId === ids[0])!)!.rifa;
+          const r = await servicios.rifas.boletosPorVentasAnteriores(ids);
+          if (r.dados > 0) avisar(`🎟️ ${nombre} entró a la ${rifa.nombre} con ${boletosTexto(r.dados)}.`, "exito");
+          if (r.sinLugar > 0) avisar(`La ${rifa.nombre} se llenó: ${r.sinLugar === 1 ? "faltó 1 boleto" : `faltaron ${r.sinLugar} boletos`}. Sortéala, abre la siguiente y dáselos desde aquí.`, "error");
+        }
       } catch (e) {
         avisar(`Las ventas quedaron, pero no se dieron los boletos: ${mensajeDe(e)}. Vuelve a abrir la cotización para dárselos.`, "error");
       }
@@ -711,12 +719,12 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
       });
       if (!ok) return;
       try {
-        const conBoleto = !!rifaAbierta && !sinRifa.marcada();
+        const conBoleto = rifasDeLaCompra.length > 0 && !sinRifa.marcada();
         const ids = await conBotonOcupado(boton, "Registrando ventas…", () => servicios.preventa.entregar(c));
         const n = ids.length;
         avisar(`Entregada. ${n} ${n === 1 ? "venta registrada" : "ventas registradas"} en Pedidos.`, "exito");
         // un boleto por cada perfume
-        if (conBoleto) await darBoletos(ids);
+        if (conBoleto) await darBoletos(ids, ids);
       } catch (e) {
         if (e instanceof ErrorDeValidacion) avisar(e.problemas[0]?.mensaje ?? "Revisa los datos.", "error");
         else fallo(e);
@@ -728,19 +736,22 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
     /** Ya entregada: sus boletos (uno por perfume) y, si le faltan, el botón para dárselos. */
     function rifaDeEntregada(): HTMLElement | null {
       const tiene = deCompra.boletos;
-      const faltan = rifaAbierta && libresRifa() > 0 ? deCompra.sinBoleto : [];
+      // solo las piezas que tienen una rifa abierta con lugar
+      const faltan = conPieza(deCompra.sinBoleto, c.pedidos).filter((v) => (rifaQueToca(abiertas, v)?.libres ?? 0) > 0);
       if (tiene.length === 0 && faltan.length === 0) return null;
       const lineas: (Node | null)[] = [];
       if (tiene.length) {
-        const r = tiene[0]!.rifa;
-        const numeros = tiene.map((x) => fmtNumero(x.boleto.numero, x.rifa?.boletos ?? 100)).join(", ");
-        lineas.push(
-          h("p", { clase: "rifa-aviso" }, `🎟️ Tiene ${boletosTexto(tiene.length)} en la ${r?.nombre ?? "rifa"}: ${numeros}${r && r.estado !== "abierta" ? " (ya se sorteó)" : ""}.`),
-        );
+        for (const r of new Set(tiene.map((x) => x.rifa))) {
+          const suyos = tiene.filter((x) => x.rifa === r);
+          const numeros = suyos.map((x) => fmtNumero(x.boleto.numero, r?.boletos ?? 100)).join(", ");
+          lineas.push(
+            h("p", { clase: "rifa-aviso" }, `🎟️ Tiene ${boletosTexto(suyos.length)} en la ${r?.nombre ?? "rifa"}: ${numeros}${r && r.estado !== "abierta" ? " (ya se sorteó)" : ""}.`),
+          );
+        }
       }
       if (faltan.length) {
         lineas.push(
-          tiene.length ? null : h("p", { clase: "rifa-aviso" }, `🎟️ Hay ${rifaAbierta!.nombre} abierta y ${nombre} todavía no tiene boletos por esta compra.`),
+          tiene.length ? null : h("p", { clase: "rifa-aviso" }, `🎟️ Hay ${[...new Set(faltan.map((v) => rifaQueToca(abiertas, v)!.rifa.nombre))].join(" y ")} abierta y ${nombre} todavía no tiene boletos por esta compra.`),
           h(
             "div",
             { clase: "pv-acciones" },
@@ -751,7 +762,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
                 clase: "boton boton-primario",
                 al: {
                   click: async (e) => {
-                    await conBotonOcupado(e.currentTarget as HTMLButtonElement, "Dando boletos…", () => darBoletos(faltan));
+                    await conBotonOcupado(e.currentTarget as HTMLButtonElement, "Dando boletos…", () => darBoletos(faltan.map((v) => v.pedidoId), c.pedidos));
                     await refrescar();
                   },
                 },
@@ -800,8 +811,8 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
           conFecha ? campo("Llegan aprox.", entrega, { nombre: "entregaEstimada" }) : null,
           h("div", { clase: "pv-acciones" }, boton, directo),
           ayuda,
-          puedeEntregar(c) ? avisoRifaEntrega() : null,
-          puedeEntregar(c) && rifaAbierta ? sinRifa.elemento : null,
+          ...(puedeEntregar(c) ? avisosRifaEntrega() : []),
+          puedeEntregar(c) && rifasDeLaCompra.length ? sinRifa.elemento : null,
         ),
       );
     } else {

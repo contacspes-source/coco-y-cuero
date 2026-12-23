@@ -120,6 +120,12 @@ Si un cliente se lleva varios decants, elige el primero (perfume, ml y precio) y
 
 Requiere aplicar una vez `supabase/migrations/20261204000000_027_varios_decants.sql` en el SQL Editor. Sin ella, vender un solo decant funciona igual que antes; con dos o más el panel avisa que falta la 027.
 
+## Rifa de body mist (Panel → Rifas)
+
+En Rifas → Nueva rifa, «Automática: cada body mist vendido» da un boleto por cada body mist (los perfumes con tipo «Body mist»). Mientras esté abierta, los body mist entran ahí y ya no en la rifa de botellas; si no hay una abierta, siguen contando como botella. Los decants siempre van a la suya.
+
+Requiere aplicar una vez `supabase/migrations/20261224000000_043_rifa_de_body_mist.sql` en el SQL Editor (después de la 040; no depende de la 041 ni de la 042). Sin ella todo sigue igual y, al crear esa rifa, el panel avisa que falta la 043.
+
 ## Inventario (Panel → Inventario)
 
 Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.

@@ -2,7 +2,7 @@
  * Venta rápida con botellas: en el tianguis, en la misma venta pueden ir
  * decants y frascos completos. Los decants se guardan juntos (como
  * siempre) y cada botella es una venta normal (descuenta su pieza del
- * inventario y entra a la rifa de botellas).
+ * inventario y entra a la rifa de botellas, o a la de body mist).
  *
  * Aquí se reparte el cobro: si es fiado y dejó algo a cuenta, el
  * anticipo cubre primero los decants y luego las botellas, en orden.

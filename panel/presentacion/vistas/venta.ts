@@ -12,9 +12,8 @@
  * #/venta      abre en "Pagó y se lo llevó" (venta en el momento)
  * #/pedidos/nuevo abre en "Aún no paga" (pedido para conseguir)
  */
-import type { Rifa } from "../../../compartido/tipos";
-import { problemasPorRifa } from "../../negocio/rifas";
-import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
+import { SIN_RIFAS_ABIERTAS, problemasPorRifa, rifasQueTocan, ventasPorRifa, type RifaAbierta } from "../../negocio/rifas";
+import { avisoRifa, cargarRifasAbiertas, casillaSinRifa, darBoletoDeVenta, esPresentacionBodyMist } from "../rifa-en-venta";
 import type { ClienteAdmin, FormaPago, PagoInicial } from "../../../compartido/tipos";
 import {
   clienteMostrador,
@@ -401,22 +400,19 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => usarMostrador() } },
     "Sin datos (mostrador)",
   );
-  // rifas automáticas (botellas y decants): con una abierta, la venta pide los datos del cliente
-  type RifaAbierta = { rifa: Rifa; libres: number };
-  const rifas: { frasco: RifaAbierta | null; decant: RifaAbierta | null } = { frasco: null, decant: null };
+  // rifas automáticas (botellas, decants y body mist): con una abierta, la venta pide los datos del cliente
+  let rifas = SIN_RIFAS_ABIERTAS;
   // "No entra a la rifa" (sin WhatsApp o no quiere): como si no hubiera rifa
   const sinRifa = casillaSinRifa((marcada) => {
     if (marcada && cliente.tipo === "existente" && !cliente.id) usarMostrador();
     else if (!marcada && cliente.tipo === "mostrador") usarExistente(null);
     else alCambiarCliente();
   });
+  const piezaDe = (a: Articulo) => ({ esDecant: a.decantMl !== null, esBodyMist: esPresentacionBodyMist(a.presentacionId) });
   /** Las que aplican a lo que lleva; sin nada elegido, la de botellas. */
   const rifasDeLaVenta = (): RifaAbierta[] => {
-    const lleva = articulos();
-    return [
-      rifas.frasco && (!lleva.length || lleva.some((x) => x.decantMl === null)) ? rifas.frasco : null,
-      rifas.decant && lleva.some((x) => x.decantMl !== null) ? rifas.decant : null,
-    ].filter((x): x is RifaAbierta => x !== null);
+    const lleva = articulos().map(piezaDe);
+    return rifasQueTocan(rifas, lleva.length ? lleva : [{ esDecant: false, esBodyMist: false }]);
   };
   const rifasVigentes = () => (sinRifa.marcada() ? [] : rifasDeLaVenta());
   const cajaRifa = h("div");
@@ -427,12 +423,10 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     pintarCliente();
   }
   if (modo === "venta") {
-    for (const tipo of ["frasco", "decant"] as const) {
-      void cargarRifaAbierta(tipo).then((a) => {
-        rifas[tipo] = a;
-        if (a) revisarRifa();
-      });
-    }
+    void cargarRifasAbiertas().then((a) => {
+      rifas = a;
+      revisarRifa();
+    });
   }
   const cajaBuscaCliente = h("div", { clase: "venta-busca-cliente" }, buscaCliente.elemento, botonSinDatos);
   const campoCliente = h("div", { clase: "campo", dataset: { campo: "cliente" } }, cajaBuscaCliente, h("p", { clase: "campo-error", role: "alert" }));
@@ -634,15 +628,14 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       buscaPerfume.entrada.value = "";
       pintarCarrito();
     }
-    const conBoleto = { frasco: !sinRifa.marcada() && rifas.frasco !== null, decant: !sinRifa.marcada() && rifas.decant !== null };
+    const conBoleto = !sinRifa.marcada();
     const guardados: ArticuloGuardado[] = [];
     let cobrado = 0;
     const darBoletos = async () => {
       // cada rifa por su lado: que una esté llena no le quita su boleto a la otra
-      for (const esDecant of [false, true]) {
-        const ids = guardados.filter((g) => g.esDecant === esDecant).map((g) => g.pedidoId);
-        if (ids.length && conBoleto[esDecant ? "decant" : "frasco"]) await darBoletoDeVenta(ids);
-      }
+      if (!conBoleto) return;
+      const ventas = guardados.map((g) => ({ ...piezaDe(d.articulos[g.indice]!), pedidoId: g.pedidoId }));
+      for (const ids of ventasPorRifa(rifas, ventas)) await darBoletoDeVenta(ids);
     };
     const refrescarDatos = async () => {
       await recargarClientes().catch(() => {});

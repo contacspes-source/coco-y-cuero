@@ -14,20 +14,20 @@
  * "Fiado con anticipo · nota" (plegado) guarda lo que dejó a cuenta y
  * una nota interna: antes eso estaba en la pestaña "Con detalle".
  */
-import type { ClienteAdmin, FormaPago, FrascoDecant, LineaDecant, NuevaVentaDecants, Rifa } from "../../../compartido/tipos";
+import type { ClienteAdmin, FormaPago, FrascoDecant, LineaDecant, NuevaVentaDecants } from "../../../compartido/tipos";
 import { sinAcentos } from "../../../compartido/texto";
 import { clienteMostrador, opcionesDeCliente, opcionesDePerfume, puedeCrearCliente, type PresentacionElegible } from "../../negocio/busqueda";
 import { diaMexico, fmtMl, frascoAbierto, mlEnVenta, precioDecant, precioFinalDecant, tamanosActivos, totalDecants, validarVentaDecants } from "../../negocio/decants";
 import { masVendidos, ventasDecant } from "../../negocio/decants-estadisticas";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { armarEtiqueta, tamanoEtiqueta, type TextoEtiqueta } from "../../negocio/etiquetas";
-import { problemasPorRifa } from "../../negocio/rifas";
+import { SIN_RIFAS_ABIERTAS, problemasPorRifa, rifasQueTocan, ventasPorRifa } from "../../negocio/rifas";
 import { FORMAS_PAGO, validarVentaRapida, type ClienteDeVenta } from "../../negocio/ventas";
 import { planDeCobro, problemasDeBotellas, type DatosDeCobro } from "../../negocio/venta-con-botellas";
 import { crearBuscador } from "../buscador";
 import { compartirEtiqueta, imprimirEtiqueta, imprimirVarias, logoDeMarca, nombreDeEtiqueta, preferencias } from "../etiqueta";
 import { estado, recargar, recargarDecants, recargarVentas, servicios } from "../estado";
-import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
+import { avisoRifa, cargarRifasAbiertas, casillaSinRifa, darBoletoDeVenta, esPresentacionBodyMist } from "../rifa-en-venta";
 import { avisar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
 import { barraFrasco } from "../abrir-frasco";
 import { miniatura } from "./catalogo";
@@ -58,22 +58,20 @@ export function seccionVentaRapida(op: {
   const ticket: Renglon[] = [];
   const botellas: RenglonBotella[] = [];
   let cliente: ClienteDeVenta = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
-  let rifaAbierta: Rifa | null = null;
-  // la rifa de botellas: cada frasco completo da un boleto ahí, no en la de decants
-  let rifaBotellas: { rifa: Rifa; libres: number } | null = null;
+  // cada pieza da su boleto en su rifa: decants, botellas o body mist
+  let rifas = SIN_RIFAS_ABIERTAS;
   // "No entra a la rifa" (sin WhatsApp o no quiere): como si no hubiera rifa
   const sinRifa = casillaSinRifa((marcada) => {
     if (marcada && cliente.tipo === "existente" && !cliente.id) cliente = { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
     if (!marcada && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
     pintarCliente();
   });
-  const rifaVigente = () => (sinRifa.marcada() ? null : rifaAbierta);
-  const rifaBotellasVigente = () => (sinRifa.marcada() ? null : rifaBotellas?.rifa ?? null);
-  /** Las rifas que piden los datos del cliente con lo que lleva esta venta. */
-  const rifasQueAplican = () => [
-    ...(ticket.length || !botellas.length ? [rifaVigente()] : []),
-    ...(botellas.length ? [rifaBotellasVigente()] : []),
-  ].filter((r): r is Rifa => r !== null);
+  const DECANT = { esDecant: true, esBodyMist: false };
+  const piezaDeBotella = (b: RenglonBotella) => ({ esDecant: false, esBodyMist: esPresentacionBodyMist(b.p.presentacionId) });
+  /** Las rifas en las que entra lo que lleva esta venta (vacía: la de decants). */
+  const rifasDeLaVenta = () => rifasQueTocan(rifas, [...(ticket.length || !botellas.length ? [DECANT] : []), ...botellas.map(piezaDeBotella)]);
+  /** Las que piden los datos del cliente. */
+  const rifasQueAplican = () => (sinRifa.marcada() ? [] : rifasDeLaVenta().map((r) => r.rifa));
   const vacia = () => !ticket.length && !botellas.length;
   let ocupado = false;
 
@@ -197,8 +195,8 @@ export function seccionVentaRapida(op: {
   function agregarBotella(p: PresentacionElegible) {
     exito.hidden = true; // empieza otra venta
     botellas.push({ p, precio: p.precio });
-    // con rifa de botellas abierta se piden los datos del cliente para su boleto
-    if (rifaBotellasVigente() && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
+    // con su rifa abierta se piden los datos del cliente para su boleto
+    if (rifasQueAplican().length && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
     pintarRejilla();
     pintarTicket();
     pintarRifa();
@@ -208,7 +206,7 @@ export function seccionVentaRapida(op: {
   function agregar(p: PresentacionElegible, ml: number, precio: number) {
     exito.hidden = true; // empieza otra venta
     ticket.push({ p, linea: { presentacionId: p.presentacionId, ml, precioLista: precio, descuento: 0, recordarPrecio: false } });
-    if (rifaVigente() && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
+    if (rifasQueAplican().length && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
     pintarRejilla();
     pintarTicket();
     pintarRifa();
@@ -280,32 +278,20 @@ export function seccionVentaRapida(op: {
   }
   function clienteInicial() {
     sinRifa.quitar();
-    cliente = rifaAbierta ? { tipo: "existente", id: null } : { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
+    cliente = rifas.decant ? { tipo: "existente", id: null } : { tipo: "mostrador", id: clienteMostrador(estado.clientes)?.id ?? null };
     buscaCliente.elegir(null);
     nombreNuevo.value = "";
     telNuevo.value = "";
   }
-  let avisoDecants: { rifa: Rifa; libres: number } | null = null;
-  /** El aviso de cada rifa que aplica (decants y/o botellas) y "No entra a la rifa". */
+  /** El aviso de cada rifa que aplica y "No entra a la rifa". */
   function pintarRifa() {
-    const avisos = [
-      ...(avisoDecants && (ticket.length || !botellas.length) ? [avisoRifa(avisoDecants)] : []),
-      ...(rifaBotellas && botellas.length ? [avisoRifa(rifaBotellas)] : []),
-    ];
+    const avisos = rifasDeLaVenta().map(avisoRifa);
     vaciar(cajaRifa, ...avisos, ...(avisos.length ? [sinRifa.elemento] : []));
   }
-  void cargarRifaAbierta("decant").then((a) => {
-    rifaAbierta = a?.rifa ?? null;
-    avisoDecants = a;
-    if (!a) return;
+  void cargarRifasAbiertas().then((a) => {
+    rifas = a;
     pintarRifa();
-    if (cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
-    pintarCliente();
-  });
-  void cargarRifaAbierta("frasco").then((a) => {
-    rifaBotellas = a;
-    pintarRifa();
-    if (a && botellas.length && cliente.tipo === "mostrador" && !sinRifa.marcada()) cliente = { tipo: "existente", id: null };
+    if (rifasQueAplican().length && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
     pintarCliente();
   });
 
@@ -431,8 +417,7 @@ export function seccionVentaRapida(op: {
       mostrarProblemas(problemas);
       return;
     }
-    const boletoDecants = ticket.length > 0 && rifaVigente() !== null;
-    const boletoBotellas = rifaBotellasVigente() !== null;
+    const conBoleto = !sinRifa.marcada();
     const vendidos = ticket.map((r) => ({ ...r }));
     const botellasVendidas: RenglonBotella[] = [];
     const total = totalVenta();
@@ -493,10 +478,13 @@ export function seccionVentaRapida(op: {
       const cobrado = idsBotellas.length === plan.botellas.length && (idsDecants.length > 0 || !vendidos.length) ? total : Number.NaN;
       pintarExito(idsDecants, vendidos.length && idsDecants.length ? vendidos : [], botellasVendidas, cobrado, como);
       const texto = exito.querySelector(".rapida-exito-texto");
-      // cada pieza da su boleto en su rifa: decants en la de decants, frascos en la de botellas
+      // cada pieza da su boleto en su rifa (decants, botellas o body mist)
+      const conRifa = [
+        ...idsDecants.map((pedidoId) => ({ ...DECANT, pedidoId })),
+        ...idsBotellas.map((pedidoId, i) => ({ ...piezaDeBotella(botellasVendidas[i]!), pedidoId })),
+      ];
       void (async () => {
-        if (boletoDecants && idsDecants.length) await darBoletoDeVenta(idsDecants, texto);
-        if (boletoBotellas && idsBotellas.length) await darBoletoDeVenta(idsBotellas, texto);
+        if (conBoleto) for (const ids of ventasPorRifa(rifas, conRifa)) await darBoletoDeVenta(ids, texto);
       })();
       // los ml del frasco, ya: así la siguiente venta no se pasa
       void recargarDecants().then(() => op.alCambiarFrascos(), () => {});
@@ -545,7 +533,7 @@ export function seccionVentaRapida(op: {
           for (const id of ids) await servicios.decants.borrarVenta(id);
           ticket.push(...vendidos);
           exito.hidden = true;
-          avisar(rifaAbierta ? "Venta deshecha: los decants regresaron a la venta. Si le tocó boleto, quítalo en Rifas." : "Venta deshecha: los decants regresaron a la venta para corregirla.", "info");
+          avisar(rifas.decant ? "Venta deshecha: los decants regresaron a la venta. Si le tocó boleto, quítalo en Rifas." : "Venta deshecha: los decants regresaron a la venta para corregirla.", "info");
           await recargarDecants().catch(() => {});
           op.alCambiarFrascos();
           pintarRejilla();

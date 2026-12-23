@@ -28,6 +28,10 @@ import {
   ventasSinBoleto,
   boletosDeCompra,
   validarRifa,
+  presentacionesBodyMist,
+  rifaQueToca,
+  rifasAbiertas,
+  ventasPorRifa,
 } from "../panel/negocio/rifas";
 
 const rifa = (parcial: Partial<Rifa> = {}): Rifa => ({
@@ -307,6 +311,42 @@ describe("rifas automáticas (cada venta da un boleto)", () => {
   });
 });
 
+describe("rifa de body mist", () => {
+  const frasco = rifa({ id: 2, automatica: "frasco", boletos: 50 });
+  const mist = rifa({ id: 3, automatica: "body_mist", boletos: 50 });
+  const decant = rifa({ id: 4, automatica: "decant", boletos: 50 });
+  const BOTELLA = { esDecant: false, esBodyMist: false };
+  const MIST = { esDecant: false, esBodyMist: true };
+  const DECANT = { esDecant: true, esBodyMist: false };
+
+  test("se crea igual que las otras automáticas y se lee de la base", () => {
+    expect(rifaAutomaticaNueva("body_mist")).toMatchObject({ nombre: "Rifa de body mist", precioBoleto: 0, boletos: 50, automatica: "body_mist" });
+    expect(aRifa({ id: 1, nombre: "R", premio: "P", boletos: 50, estado: "abierta", creada_en: "x", automatica: "body_mist" }).automatica).toBe("body_mist");
+  });
+
+  test("el body mist entra en su rifa; sin ella, en la de botellas", () => {
+    const todas = rifasAbiertas({ rifas: [frasco, mist, decant], boletos: [boleto(1, { rifaId: 3 })] });
+    expect(rifaQueToca(todas, MIST)).toEqual({ rifa: mist, libres: 49 });
+    expect(rifaQueToca(todas, BOTELLA)?.rifa.id).toBe(2);
+    expect(rifaQueToca(todas, DECANT)?.rifa.id).toBe(4);
+    expect(rifaQueToca(rifasAbiertas({ rifas: [frasco], boletos: [] }), MIST)?.rifa.id).toBe(2);
+    // con solo la de body mist, un perfume no entra a ninguna
+    expect(rifaQueToca(rifasAbiertas({ rifas: [mist], boletos: [] }), BOTELLA)).toBeNull();
+  });
+
+  test("una venta mezclada reparte sus boletos por rifa", () => {
+    const ventas = [{ ...BOTELLA, pedidoId: 1 }, { ...MIST, pedidoId: 2 }, { ...DECANT, pedidoId: 3 }, { ...MIST, pedidoId: 4 }];
+    expect(ventasPorRifa(rifasAbiertas({ rifas: [frasco, mist, decant], boletos: [] }), ventas)).toEqual([[1], [2, 4], [3]]);
+    expect(ventasPorRifa(rifasAbiertas({ rifas: [mist], boletos: [] }), ventas)).toEqual([[2, 4]]);
+    expect(ventasPorRifa(rifasAbiertas({ rifas: [frasco], boletos: [] }), ventas)).toEqual([[1, 2, 4]]);
+  });
+
+  test("reconoce las presentaciones de body mist por su tipo", () => {
+    const p = (tipo: "EDP" | "Body mist", id: number) => ({ tipo, presentaciones: [{ id, ml: 100, precioVenta: 1, costo: null }] }) as never;
+    expect([...presentacionesBodyMist([p("EDP", 1), p("Body mist", 2)])]).toEqual([2]);
+  });
+});
+
 describe("venta con rifa automática abierta", () => {
   const abierta = rifa({ nombre: "Rifa de decants", automatica: "decant", precioBoleto: 0 });
   test("pide los datos del cliente y el WhatsApp del nuevo", () => {
@@ -350,6 +390,25 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
     ...p,
   });
   const auto = rifa({ automatica: "decant", precioBoleto: 0, boletos: 50 });
+  const frasco: Rifa = { ...auto, automatica: "frasco" };
+  const con = (r: Rifa, boletos: BoletoRifa[] = []): DatosRifas => ({ rifas: [r], boletos });
+  const sinMist = new Set<number>();
+
+  test("body mist anteriores: en su rifa si está abierta; si no, en la de botellas", () => {
+    const mist = rifa({ id: 8, automatica: "body_mist", precioBoleto: 0 });
+    const pedidos = [
+      venta(1, { decantMl: null, presentacionId: 70 }), // body mist
+      venta(2, { decantMl: null, presentacionId: 10 }), // perfume
+      venta(3, { decantMl: 5, presentacionId: 10 }),
+      venta(4, { decantMl: null, presentacionId: 70 }), // body mist que ya dio boleto
+    ];
+    const bodyMist = new Set([70]);
+    const boletos = [boleto(1, { rifaId: 99, pedidoId: 4 })];
+    const lasDos = { rifas: [mist, frasco], boletos };
+    expect(ventasSinBoleto(mist, pedidos, lasDos, bodyMist).map((p) => p.id)).toEqual([1]);
+    expect(ventasSinBoleto(frasco, pedidos, lasDos, bodyMist).map((p) => p.id)).toEqual([2]);
+    expect(ventasSinBoleto(frasco, pedidos, con(frasco, boletos), bodyMist).map((p) => p.id)).toEqual([1, 2]);
+  });
 
   test("solo ventas entregadas de su tipo, con nombre y sin boleto en ninguna rifa; la más vieja primero", () => {
     const pedidos = [
@@ -363,14 +422,13 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
       venta(8),
     ];
     const boletos = [boleto(1, { rifaId: 99, pedidoId: 8 })]; // ya dio boleto en otra rifa
-    expect(ventasSinBoleto(auto, pedidos, boletos).map((p) => p.id)).toEqual([1, 5]);
-    expect(ventasSinBoleto({ ...auto, automatica: "frasco" }, pedidos, []).map((p) => p.id)).toEqual([2]);
+    expect(ventasSinBoleto(auto, pedidos, con(auto, boletos), sinMist).map((p) => p.id)).toEqual([1, 5]);
+    expect(ventasSinBoleto(frasco, pedidos, con(frasco), sinMist).map((p) => p.id)).toEqual([2]);
   });
 
   test("una cotización entregada da un boleto por perfume (cada venta sale aparte)", () => {
-    const frasco = { ...auto, automatica: "frasco" as const };
     const b = (id: number) => venta(id, { decantMl: null, ml: 100, notaInterna: "Cotización #7" });
-    expect(ventasSinBoleto(frasco, [b(1), b(2), b(3)], [boleto(4, { pedidoId: 2 })]).map((p) => p.id)).toEqual([1, 3]);
+    expect(ventasSinBoleto(frasco, [b(1), b(2), b(3)], con(frasco, [boleto(4, { pedidoId: 2 })]), sinMist).map((p) => p.id)).toEqual([1, 3]);
   });
 
   test("boletosDeCompra: los boletos que ya dio la compra y las ventas que faltan", () => {
@@ -384,8 +442,8 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
   });
 
   test("rifas normales o ya sorteadas no ofrecen nada", () => {
-    expect(ventasSinBoleto(rifa(), [venta(1)], [])).toEqual([]);
-    expect(ventasSinBoleto({ ...auto, estado: "sorteada" }, [venta(1)], [])).toEqual([]);
+    expect(ventasSinBoleto(rifa(), [venta(1)], con(rifa()), sinMist)).toEqual([]);
+    expect(ventasSinBoleto({ ...auto, estado: "sorteada" }, [venta(1)], con({ ...auto, estado: "sorteada" }), sinMist)).toEqual([]);
   });
 
   class RepoConVentas extends RepoFalso {

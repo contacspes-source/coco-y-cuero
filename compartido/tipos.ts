@@ -507,11 +507,11 @@ export interface Rifa {
   ganador: number | null;
   sorteadaEn: string | null;
   creadaEn: string;
-  /** "decant" / "frasco": cada venta de ese tipo le da un boleto al cliente. null = boletos que se venden. */
+  /** "decant" / "frasco" / "body_mist": cada venta de ese tipo le da un boleto al cliente. null = boletos que se venden. */
   automatica: TipoRifaAutomatica | null;
 }
 
-export type TipoRifaAutomatica = "decant" | "frasco";
+export type TipoRifaAutomatica = "decant" | "frasco" | "body_mist";
 
 /** Qué pasó al pedir el boleto de una venta. */
 export type BoletoDeVenta =

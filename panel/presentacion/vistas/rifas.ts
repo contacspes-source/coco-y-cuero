@@ -27,6 +27,7 @@ import {
   textoDisponibles,
   validarRifa,
   NOMBRE_TIPO_AUTOMATICA,
+  presentacionesBodyMist,
   rifaSiguiente,
   textoVentasAnteriores,
   ventasSinBoleto,
@@ -204,9 +205,10 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       h("option", { value: "" }, "Se venden boletos"),
       h("option", { value: "decant" }, "Automática: cada decant vendido"),
       h("option", { value: "frasco" }, "Automática: cada botella vendida"),
+      h("option", { value: "body_mist" }, "Automática: cada body mist vendido"),
     );
     tipo.value = base.automatica ?? "";
-    const automatica = (): TipoRifaAutomatica | null => (tipo.value === "decant" || tipo.value === "frasco" ? tipo.value : null);
+    const automatica = (): TipoRifaAutomatica | null => (tipo.value === "decant" || tipo.value === "frasco" || tipo.value === "body_mist" ? tipo.value : null);
 
     const calculo = h("p", { clase: "rifa-calculo" });
     const actualizar = () => {
@@ -216,7 +218,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       campoPrecio.hidden = a !== null;
       if (a) {
         calculo.textContent = n > 0
-          ? `Cada cliente que compre ${a === "decant" ? "un decant" : "una botella"} (con nombre) entra solo con el siguiente número. Se llena con ${n} ventas y la sorteas.`
+          ? `Cada cliente que compre ${NOMBRE_TIPO_AUTOMATICA[a].uno} (con nombre) entra solo con el siguiente número. Se llena con ${n} ventas y la sorteas.${a === "body_mist" ? " Mientras esté abierta, los body mist entran aquí y ya no en la rifa de botellas." : ""}`
           : "";
         return;
       }
@@ -235,7 +237,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     tipo.addEventListener("change", () => {
       const a = automatica();
       // nombre y boletos de una vez, si no los habías tocado
-      if (a && (!nombre.value.trim() || /^Rifa de (decants|botellas)$/.test(nombre.value.trim()))) nombre.value = `Rifa de ${NOMBRE_TIPO_AUTOMATICA[a].plural}`;
+      if (a && (!nombre.value.trim() || /^Rifa de (decants|botellas|body mist)$/.test(nombre.value.trim()))) nombre.value = `Rifa de ${NOMBRE_TIPO_AUTOMATICA[a].plural}`;
       if (a && base.id === null && boletos.value === "100") boletos.value = "50";
       if (!a && !(leer(precio.value) > 0)) precio.value = "50";
       actualizar();
@@ -728,7 +730,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         try {
           estado.pedidos = await servicios.ventas.listarPedidos();
           estado.pedidosCompletos = true;
-          pintarLista(ventasSinBoleto(r, estado.pedidos, datos.boletos));
+          pintarLista(ventasSinBoleto(r, estado.pedidos, datos, presentacionesBodyMist(estado.perfumes)));
         } catch (err) {
           fallo(err);
         }
