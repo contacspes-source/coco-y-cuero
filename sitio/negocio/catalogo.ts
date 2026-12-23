@@ -9,6 +9,7 @@
 import { EXTRA_POR_OMISION, precioSugeridoDecant } from "../../compartido/decants";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { capitalizar, sinAcentos, slug } from "../../compartido/texto";
+import { EXPLOSIONES } from "./explosiones";
 
 export const GENEROS = [
   { clave: "caballero", nombre: "Caballero" },
@@ -616,14 +617,7 @@ export const TOPE_PROTAGONISTAS = 18;
  * detrás del frasco de la portada): id del perfume → nombre del archivo en
  * publico/assets/img/explosiones/<archivo>.webp.
  */
-export const EXPLOSIONES: Readonly<Record<number, string>> = {
-  3: "asad",
-  5: "asad-bourbon",
-  18: "yara",
-  19: "yara-elixir",
-  21: "mandarin-sky",
-  62: "9am-dive",
-};
+export { EXPLOSIONES };
 
 /** La imagen de explosión del perfume, o null si todavía no tiene. */
 export function explosionDe(p: PerfumePublico, explosiones: Readonly<Record<number, string>> = EXPLOSIONES): string | null {

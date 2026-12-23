@@ -116,6 +116,18 @@ describe("caja del producto", () => {
   it("sin producto: null", () => {
     expect(cajaDelProducto(lienzo(50, 50, []), 50, 50)).toBeNull();
   });
+  it("en una foto ya recortada, la tapa blanca opaca cuenta como frasco", () => {
+    // tapa blanca (y 10-30) sobre un frasco oscuro (y 30-90); fuera, transparente
+    const px = lienzo(100, 100, [
+      { x: 40, y: 10, w: 20, h: 20, tono: 250 },
+      { x: 30, y: 30, w: 40, h: 60 },
+    ]);
+    for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) {
+      const dentro = (x >= 40 && x < 60 && y >= 10 && y < 30) || (x >= 30 && x < 70 && y >= 30 && y < 90);
+      if (!dentro) px[(y * 100 + x) * 4 + 3] = 0;
+    }
+    expect(cajaDelProducto(px, 100, 100)?.arriba).toBe(0.1);
+  });
 });
 
 describe("perfil de abajo (corona transparente)", () => {

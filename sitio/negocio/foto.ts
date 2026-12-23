@@ -108,10 +108,15 @@ export function cajaDelProducto(px: ArrayLike<number>, ancho: number, alto: numb
   if (ancho < 1 || alto < 1 || px.length < ancho * alto * 4) return null;
   const filas = new Array<number>(alto).fill(0);
   const columnas = new Array<number>(ancho).fill(0);
+  // Si la foto ya viene recortada (con transparencia), el fondo es solo lo
+  // transparente: una tapa o caja blanca opaca es parte del frasco.
+  let transparentes = 0;
+  for (let i = 3; i < ancho * alto * 4; i += 4) if (px[i]! < 16) transparentes++;
+  const recortada = transparentes >= ancho * alto * 0.01;
   for (let y = 0; y < alto; y++) {
     for (let x = 0; x < ancho; x++) {
       const i = (y * ancho + x) * 4;
-      const fondo = px[i + 3]! < 16 || (px[i]! >= umbral && px[i + 1]! >= umbral && px[i + 2]! >= umbral);
+      const fondo = px[i + 3]! < 16 || (!recortada && px[i]! >= umbral && px[i + 1]! >= umbral && px[i + 2]! >= umbral);
       if (fondo) continue;
       filas[y]!++;
       columnas[x]!++;
