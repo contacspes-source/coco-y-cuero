@@ -131,9 +131,21 @@ Requiere aplicar una vez `supabase/migrations/20261224000000_043_rifa_de_body_mi
 - Participan los boletos pagados. Si el boleto viene de una compra, participa cuando la entregas, aunque la deban. Una compra sin entregar guarda su número.
 - Si cancelas un pedido, lo devuelves o deshaces un decant, su boleto queda libre en la rifa abierta. Una rifa ya sorteada no cambia.
 - «No entra a la rifa» se recuerda en la venta. En «Ver clientes que ya me compraron» esas ventas salen aparte, por si el cliente cambia de opinión.
-- Cada movimiento queda en la tabla `rifa_evento` (quién, cuándo y por qué). Nadie la edita desde el panel.
+- Cada movimiento queda en la tabla `rifa_evento` (quién, cuándo y por qué). Nadie la edita desde el panel. Se ve en la rifa → Datos → Historial.
 
 Requiere aplicar una vez `supabase/migrations/20261224010000_044_boletos_correctos.sql` en el SQL Editor, después de la 043 y **antes** de publicar esta versión del panel.
+
+## Acta del sorteo y rifas que no se borran (Panel → Rifas)
+
+- Cada sorteo deja un acta (`rifa_sorteo`): hora, quién lo hizo, quiénes participaban, quiénes no y por qué, y quién ganó. Se ve en la pestaña Sorteo y se descarga. Nadie puede cambiarla.
+- Al azar, el ganador lo escoge la base con una semilla que queda en el acta, así que cualquiera puede repetir la cuenta. La animación solo enseña el resultado. Si sorteas por fuera, hay que escribir de dónde salió el número.
+- Una rifa con boletos ya no se borra: la abierta se cancela con un motivo y la cerrada se archiva. Las ventas de una rifa cancelada pueden entrar a la siguiente.
+- En las rifas que se venden, un boleto pagado no se libera: primero se quita el pago, con su motivo.
+- Si una venta entregada se quedó sin boleto (por ejemplo, se fue el internet), la rifa lo avisa en rojo.
+
+Requiere aplicar una vez `supabase/migrations/20261224020000_045_sorteo_con_acta.sql` en el SQL Editor, después de la 044 y **antes** de publicar esta versión del panel.
+
+**Probar la base en tu computadora:** con un PostgreSQL 16 local vacío, `PGHOST=localhost PGUSER=postgres supabase/pruebas/correr.sh` aplica todas las migraciones, corre `seguridad.sql` y prueba dos conexiones a la vez (`concurrencia.sh`). GitHub lo corre en cada PR.
 
 ## Inventario (Panel → Inventario)
 

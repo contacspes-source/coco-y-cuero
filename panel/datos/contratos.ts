@@ -36,7 +36,9 @@ import type {
   TipoReporte,
   TamanoDecant,
   Usuario,
+  ActaSorteo,
   BoletoDeVenta,
+  EventoRifa,
   CompraDeBoleto,
   MovimientoExistencia,
   NuevoMovimientoExistencia,
@@ -211,21 +213,32 @@ export interface RepositorioRifas {
   comprasDeBoletos(pedidoIds: number[]): Promise<CompraDeBoleto[]>;
   /** Crea o edita (solo si sigue abierta). Devuelve su id. */
   guardar(rifa: RifaEditable): Promise<number>;
-  /** Para siempre, con sus boletos. */
+  /** Solo una abierta y sin boletos. */
   borrar(rifaId: number): Promise<void>;
+  /** La abierta se cierra sin ganador; conserva sus boletos y el motivo. */
+  cancelar(rifaId: number, motivo: string): Promise<void>;
+  /** Saca de la lista (o regresa) una sorteada o cancelada. */
+  archivar(rifaId: number, archivar: boolean): Promise<void>;
+  /** null = se sorteó antes de que hubiera actas, o falta la migración 045. */
+  acta(rifaId: number): Promise<ActaSorteo | null>;
+  /** Lo último que pasó en la rifa, lo más nuevo primero. */
+  historial(rifaId: number): Promise<EventoRifa[]>;
+  /** Ventas entregadas que se quedaron sin boleto, por rifa automática abierta. */
+  ventasSinBoleto(): Promise<Map<number, number>>;
   /** Aparta números libres a nombre de alguien. Todos o ninguno. */
   apartar(rifaId: number, numeros: number[], nombre: string, telefono: string | null, pagado: boolean): Promise<void>;
-  cambiarPagado(rifaId: number, numeros: number[], pagado: boolean): Promise<void>;
-  /** Los deja libres otra vez. */
-  liberar(rifaId: number, numeros: number[]): Promise<void>;
+  /** Quitar el pago pide motivo. */
+  cambiarPagado(rifaId: number, numeros: number[], pagado: boolean, motivo: string | null): Promise<void>;
+  /** Los deja libres otra vez. La base no libera los pagados de una rifa que se vende. */
+  liberar(rifaId: number, numeros: number[], motivo: string): Promise<void>;
   /** El cliente de esa venta entra a la rifa automática abierta de su tipo. null = falta la migración 026. */
   boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null>;
   /** Recuerda si esas ventas no entran a la rifa; si tenían boleto en una abierta, lo libera. false = falta la migración 044. */
   marcarSinRifa(pedidoIds: number[], sinRifa: boolean): Promise<boolean>;
   /** Ventas que nunca dan boleto: el cliente no quiso, o fue un decant de regalo. */
   ventasQueNoParticipan(): Promise<{ noQuiso: number[]; regalo: number[] }>;
-  /** numero null = al azar entre los que participan (pagados y con su compra entregada). Devuelve el ganador y cierra la rifa. */
-  sortear(rifaId: number, numero: number | null): Promise<number>;
+  /** numero null = al azar entre los que participan (pagados y con su compra entregada). Devuelve el ganador, cierra la rifa y levanta el acta. `evidencia`: de dónde salió el número, si fue por fuera. */
+  sortear(rifaId: number, numero: number | null, evidencia: string | null): Promise<number>;
 }
 
 export interface RepositorioPreventa {

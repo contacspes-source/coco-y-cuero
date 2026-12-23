@@ -4,7 +4,7 @@
  * como texto y no se ejecuta.
  */
 
-import { h, type Props } from "../../compartido/dom";
+import { campo, h, marcarErrores, type Props } from "../../compartido/dom";
 
 export { avisar, campo, conBotonOcupado, h, marcarErrores, vaciar } from "../../compartido/dom";
 
@@ -51,6 +51,39 @@ export function confirmar(opciones: {
     });
     document.body.append(dialogo);
     dialogo.showModal();
+  });
+}
+
+/** Como `confirmar`, pero pide el motivo. null = se arrepintió. */
+export function pedirMotivo(opciones: { titulo: string; texto: string; aceptar: string; ejemplo: string }): Promise<string | null> {
+  return new Promise((resolver) => {
+    const motivo = h("input", { type: "text", maxlength: 300, autocomplete: "off", placeholder: opciones.ejemplo });
+    const formulario = h(
+      "form",
+      { method: "dialog", novalidate: true },
+      h("h2", null, opciones.titulo),
+      h("p", null, opciones.texto),
+      campo("Motivo", motivo, { nombre: "motivo", obligatorio: true }),
+      h(
+        "div",
+        { clase: "dialogo-acciones" },
+        h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => dialogo.close("no") } }, "Cancelar"),
+        h("button", { type: "submit", clase: "boton boton-peligro", value: "si" }, opciones.aceptar),
+      ),
+    );
+    formulario.addEventListener("submit", (e) => {
+      if (motivo.value.trim().length >= 3) return;
+      e.preventDefault();
+      marcarErrores(formulario, [{ campo: "motivo", mensaje: "Escribe el motivo." }]);
+    });
+    const dialogo = h("dialog", { clase: "dialogo" }, formulario);
+    dialogo.addEventListener("close", () => {
+      resolver(dialogo.returnValue === "si" ? motivo.value.trim() : null);
+      dialogo.remove();
+    });
+    document.body.append(dialogo);
+    dialogo.showModal();
+    motivo.focus();
   });
 }
 

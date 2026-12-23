@@ -24,3 +24,20 @@ jobs:
         run: npm test
       - name: Compilación
         run: npm run compilar
+
+  base:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migraciones, seguridad y concurrencia
+        run: supabase/pruebas/correr.sh

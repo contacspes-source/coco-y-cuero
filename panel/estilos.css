@@ -401,6 +401,7 @@ button.tarjeta-resumen:hover { border-color: var(--caramelo); transform: transla
 .dialogo::backdrop { background: rgba(46, 31, 22, 0.4); }
 .dialogo h2 { margin-bottom: 10px; }
 .dialogo p { margin: 0 0 24px; color: var(--tinta-suave); }
+.dialogo .campo + .dialogo-acciones { margin-top: 16px; }
 .dialogo-acciones { display: flex; justify-content: flex-end; gap: 10px; }
 
 /* ---------------------------------------------------------- ventas */
@@ -1276,6 +1277,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-ganador .boton-con-icono svg { width: 18px; height: 18px; fill: currentColor; }
 .rifa-fuera { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .rifa-fuera .campo { flex: 1; min-width: 140px; max-width: 220px; }
+.rifa-fuera .campo:nth-child(2) { flex: 2 1 260px; max-width: 420px; }
 .rifa-fuera .boton { margin-top: 26px; }
 .rifa-datos { display: flex; flex-direction: column; gap: 16px; }
 
@@ -1317,6 +1319,16 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-sin { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--linea); font-size: 14px; cursor: pointer; }
 .rifa-sin input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--cuero); }
 .rifa-siguiente { margin-top: 10px; }
+.rifa-faltan { margin: 6px 0 0; font-size: 13px; font-weight: 500; color: var(--bajo); }
+.rifa-archivadas { margin-top: 24px; }
+.rifa-archivadas summary, .rifa-historial-caja summary { cursor: pointer; padding: 8px 0; font-size: 15px; }
+.rifa-acta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin: 0 0 18px; }
+.rifa-acta dt { font-size: 13px; color: var(--tinta-suave); }
+.rifa-acta dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.rifa-historial { display: flex; flex-direction: column; gap: 10px; max-height: 420px; margin: 8px 0 0; padding: 0 4px 0 0; overflow-y: auto; list-style: none; font-size: 14px; }
+.rifa-historial li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.rifa-historial li > span { min-width: 0; overflow-wrap: anywhere; }
+.rifa-historial time { font-size: 13px; color: var(--tinta-suave); }
 
 /* rifa automática: clientes que ya habían comprado */
 .rifa-anteriores { margin-top: 16px; }

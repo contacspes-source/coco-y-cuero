@@ -488,7 +488,7 @@ export interface NuevaVentaDecants {
 }
 
 // ------------------------------------------------------------- rifas
-export type EstadoRifa = "abierta" | "sorteada";
+export type EstadoRifa = "abierta" | "sorteada" | "cancelada";
 
 export interface Rifa {
   id: number;
@@ -509,6 +509,40 @@ export interface Rifa {
   creadaEn: string;
   /** "decant" / "frasco" / "body_mist": cada venta de ese tipo le da un boleto al cliente. null = boletos que se venden. */
   automatica: TipoRifaAutomatica | null;
+  canceladaEn: string | null;
+  cancelacionMotivo: string | null;
+  /** guardada fuera de la lista (sorteada o cancelada) */
+  archivadaEn: string | null;
+}
+
+/** Acta de un sorteo: la escribe la base y no se edita. */
+export interface ActaSorteo {
+  rifaId: number;
+  modalidad: "azar" | "externo";
+  numero: number;
+  ganador: string;
+  telefono: string | null;
+  premio: string;
+  rifa: string;
+  boletos: number;
+  participantes: { numero: number; nombre: string }[];
+  fuera: { numero: number; nombre: string; motivo: "sin_pagar" | "sin_entregar" | "cancelada" }[];
+  /** al azar: con esto se puede repetir la cuenta */
+  semilla: string | null;
+  /** por fuera: de dónde salió el número */
+  evidencia: string | null;
+  sorteadoEn: string;
+  hechoPor: string | null;
+}
+
+/** Un renglón de la bitácora de una rifa. */
+export interface EventoRifa {
+  id: number;
+  tipo: string;
+  numero: number | null;
+  nombre: string | null;
+  motivo: string | null;
+  creadoEn: string;
 }
 
 export type TipoRifaAutomatica = "decant" | "frasco" | "body_mist";
@@ -521,7 +555,7 @@ export type BoletoDeVenta =
   | { motivo: "sin_rifa" | "mostrador" | "cancelada" | "no_participa" | "ya_participo" | "regalo" };
 
 /** id null = nueva. */
-export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn"> & { id: number | null };
+export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn" | "canceladaEn" | "cancelacionMotivo" | "archivadaEn"> & { id: number | null };
 
 export interface BoletoRifa {
   rifaId: number;

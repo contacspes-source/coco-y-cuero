@@ -1,10 +1,14 @@
 import { describe, expect, test } from "vitest";
 import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable } from "../compartido/tipos";
 import type { RepositorioRifas } from "../panel/datos/contratos";
-import { aBoleto, aBoletoDeVenta, aCompraDeBoleto, aRifa } from "../panel/datos/repositorio-rifas";
+import { aActa, aBoleto, aBoletoDeVenta, aCompraDeBoleto, aRifa } from "../panel/datos/repositorio-rifas";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
   ServicioRifas,
+  repartirRifas,
+  textoActa,
+  textoEvento,
+  textoVentasSinBoleto,
   aEditable,
   compradores,
   enlaceCompartir,
@@ -52,6 +56,9 @@ const rifa = (parcial: Partial<Rifa> = {}): Rifa => ({
   sorteadaEn: null,
   creadaEn: "2026-12-01T06:00:00Z",
   automatica: null,
+  canceladaEn: null,
+  cancelacionMotivo: null,
+  archivadaEn: null,
   ...parcial,
 });
 
@@ -103,8 +110,23 @@ class RepoFalso implements RepositorioRifas {
   async ventasQueNoParticipan() {
     return { noQuiso: [4, 4], regalo: [9] };
   }
-  async sortear(id: number, numero: number | null) {
-    this.llamadas.push({ metodo: "sortear", args: [id, numero] });
+  async cancelar(...args: unknown[]) {
+    this.llamadas.push({ metodo: "cancelar", args });
+  }
+  async archivar(...args: unknown[]) {
+    this.llamadas.push({ metodo: "archivar", args });
+  }
+  async acta() {
+    return null;
+  }
+  async historial() {
+    return [];
+  }
+  async ventasSinBoleto() {
+    return new Map<number, number>();
+  }
+  async sortear(id: number, numero: number | null, evidencia: string | null) {
+    this.llamadas.push({ metodo: "sortear", args: [id, numero, evidencia] });
     return numero ?? 3;
   }
 }
@@ -242,8 +264,17 @@ describe("guardar y sortear", () => {
     await expect(s.sortear(rifa(), [boleto(1)], null)).rejects.toThrow("Todavía no hay boletos pagados");
     await expect(s.sortear(rifa(), [boleto(1, { pagado: true }), boleto(2)], 2)).rejects.toThrow("no está vendido y pagado");
     await expect(s.sortear(rifa({ estado: "sorteada", ganador: 1 }), [boleto(1, { pagado: true })], null)).rejects.toThrow("ya se sorteó");
-    expect(await s.sortear(rifa(), [boleto(1, { pagado: true })], 1)).toBe(1);
-    expect(repo.llamadas).toEqual([{ metodo: "sortear", args: [1, 1] }]);
+    await expect(s.sortear(rifa({ estado: "cancelada" }), [boleto(1, { pagado: true })], null)).rejects.toThrow("se canceló");
+    expect(await s.sortear(rifa(), [boleto(1, { pagado: true })], null, null, "no aplica")).toBe(3);
+    expect(repo.llamadas).toEqual([{ metodo: "sortear", args: [1, null, null] }]);
+  });
+
+  test("un número de fuera pide de dónde salió", async () => {
+    const repo = new RepoFalso();
+    const s = new ServicioRifas(repo);
+    await expect(s.sortear(rifa(), [boleto(1, { pagado: true })], 1, null, " ")).rejects.toThrow("de dónde salió");
+    expect(await s.sortear(rifa(), [boleto(1, { pagado: true })], 1, null, " Lotería Nacional ")).toBe(1);
+    expect(repo.llamadas).toEqual([{ metodo: "sortear", args: [1, 1, "Lotería Nacional"] }]);
   });
 });
 
@@ -551,7 +582,7 @@ describe("quién entra al sorteo", () => {
     await expect(s.sortear(rifa(), [pagado(2, 2)], null, compras)).rejects.toThrow("Ningún boleto participa");
     await expect(s.sortear(rifa(), [pagado(1, 1), pagado(2, 2)], 2, compras)).rejects.toThrow("no se ha entregado");
     expect(repo.llamadas).toEqual([]);
-    expect(await s.sortear(rifa(), [pagado(1, 1), pagado(2, 2)], 1, compras)).toBe(1);
+    expect(await s.sortear(rifa(), [pagado(1, 1), pagado(2, 2)], 1, compras, "Tómbola en vivo")).toBe(1);
   });
 });
 
@@ -588,5 +619,79 @@ describe("textos de una rifa gratuita", () => {
     const m = mensajeComprador(auto, compradores([boleto(7, { pagado: true })])[0]!);
     expect(m).toContain("gracias por tu compra. Tu boleto de la \"Rifa de decants\" (Khamrah 100 ml): 07.");
     expect(m).not.toMatch(/pagad|pagar/);
+  });
+});
+
+describe("nada se borra ni se suelta sin motivo", () => {
+  const pagado = boleto(1, { pagado: true });
+
+  test("un pagado no se libera; en una gratuita sí", async () => {
+    const repo = new RepoFalso();
+    const s = new ServicioRifas(repo);
+    await expect(s.liberar(rifa(), [pagado], "Ya no quiso")).rejects.toThrow("primero quita el pago");
+    await s.liberar(rifa(), [boleto(2)], " Ya no quiso ");
+    await s.liberar(rifa({ automatica: "frasco" }), [pagado], "Se equivocó");
+    expect(repo.llamadas.map((l) => l.args)).toEqual([[1, [2], "Ya no quiso"], [1, [1], "Se equivocó"]]);
+  });
+
+  test("quitar un pago, liberar y cancelar piden motivo; cobrar no", async () => {
+    const repo = new RepoFalso();
+    const s = new ServicioRifas(repo);
+    await expect(s.quitarPago(1, [1], " ")).rejects.toThrow("motivo");
+    await expect(s.liberar(rifa(), [boleto(2)], "")).rejects.toThrow("motivo");
+    await expect(s.cancelar(1, "no")).rejects.toThrow("motivo");
+    expect(repo.llamadas).toEqual([]);
+    await s.cobrar(1, [1]);
+    await s.cancelar(1, "Cambió el premio");
+    expect(repo.llamadas).toEqual([
+      { metodo: "cambiarPagado", args: [1, [1], true, null] },
+      { metodo: "cancelar", args: [1, "Cambió el premio"] },
+    ]);
+  });
+
+  test("las abiertas van primero y las archivadas aparte", () => {
+    const x = repartirRifas([rifa({ id: 1, estado: "sorteada", ganador: 1 }), rifa({ id: 2 }), rifa({ id: 3, estado: "cancelada", archivadaEn: "x" })]);
+    expect([x.aLaVista.map((r) => r.id), x.archivadas.map((r) => r.id)]).toEqual([[2, 1], [3]]);
+  });
+
+  test("la venta de una rifa cancelada puede entrar a otra", () => {
+    const datos: DatosRifas = { rifas: [rifa({ estado: "cancelada", automatica: "frasco" })], boletos: [boleto(1, { pedidoId: 50 })] };
+    expect(boletosDeCompra(datos, [50])).toEqual({ boletos: [], sinBoleto: [50] });
+    datos.rifas[0]!.estado = "sorteada";
+    expect(boletosDeCompra(datos, [50]).sinBoleto).toEqual([]);
+  });
+});
+
+describe("acta del sorteo", () => {
+  const fila = {
+    rifa_id: 1, modalidad: "azar", numero: 9, ganador_nombre: "Ana", ganador_telefono: "3312345678", premio: "Khamrah", rifa_nombre: "Navideña", boletos: 20,
+    participantes: [{ numero: 5, nombre: "Beto" }, { numero: 9, nombre: "Ana" }], fuera: [{ numero: 7, nombre: "Luis", motivo: "sin_pagar" }],
+    semilla: "abc", evidencia: null, sorteado_en: "2026-12-24T18:00:00Z", hecho_por_correo: "admin@prueba.mx",
+  };
+
+  test("dice quién participó, quién no y cómo comprobarlo, sin datos personales completos", () => {
+    const t = textoActa(aActa(fila));
+    expect(t).toContain("NÚMERO GANADOR: 09");
+    expect(t).toContain("PARTICIPARON 2 DE 20 NÚMEROS\n05  Beto\n09  Ana");
+    expect(t).toContain("07  Luis: sin pagar");
+    expect(t).toContain("Texto: abc|5,9");
+    expect(t).toContain("terminado en 5678");
+    expect(t).not.toContain("3312345678");
+    expect(t).not.toContain("admin@prueba.mx");
+    expect(t).toContain("12:00:00");
+  });
+
+  test("por fuera dice de dónde salió y no trae semilla", () => {
+    const t = textoActa(aActa({ ...fila, modalidad: "externo", semilla: null, evidencia: "Lotería Nacional" }));
+    expect(t).toContain("De dónde salió el número: Lotería Nacional");
+    expect(t).not.toContain("CÓMO COMPROBARLO");
+  });
+
+  test("textos del historial y de ventas sin boleto", () => {
+    const e = { id: 1, tipo: "liberado", numero: 7, nombre: "Ana", motivo: "ya no quiso", creadoEn: "x" };
+    expect(textoEvento(e, 20)).toBe("Boleto 07 · Ana · Liberado: ya no quiso");
+    expect(textoEvento({ ...e, tipo: "sorteada", motivo: null }, 20)).toBe("Se sorteó: ganó el 07");
+    expect(textoEvento({ ...e, tipo: "cancelada", numero: null }, 20)).toBe("Se canceló: ya no quiso");
+    expect([textoVentasSinBoleto(0), textoVentasSinBoleto(1)]).toEqual([null, "1 venta entregada se quedó sin su boleto."]);
   });
 });

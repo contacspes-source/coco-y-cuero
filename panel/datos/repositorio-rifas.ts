@@ -1,4 +1,4 @@
-import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, Rifa, RifaEditable } from "../../compartido/tipos";
+import type { ActaSorteo, BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, EventoRifa, Rifa, RifaEditable } from "../../compartido/tipos";
 import type { RepositorioRifas } from "./contratos";
 import { faltaEnEsquema, filasSiExiste, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
@@ -7,6 +7,14 @@ import { supabase } from "./supabase";
 const FALTA_025 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de rifas (025, ver el PR).", "falta_migracion");
 
 const FALTA_043 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de la rifa de body mist (043, ver el PR).", "falta_migracion");
+
+const FALTA_045 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración del acta del sorteo (045, ver el PR).", "falta_migracion");
+
+/** Para lo que nació con la 045: si no está, lo dice con su número. */
+function revisar045<T>(r: { data: T | null; error: unknown }): T {
+  if (r.error && faltaEnEsquema(r.error)) throw FALTA_045;
+  return revisar(r);
+}
 
 function revisar<T>(r: { data: T | null; error: unknown }): T {
   if (r.error) {
@@ -35,11 +43,14 @@ export function aRifa(x: Record<string, unknown>): Rifa {
     boletos: num(x.boletos),
     fechaSorteo: texto(x.fecha_sorteo),
     notas: texto(x.notas),
-    estado: x.estado === "sorteada" ? "sorteada" : "abierta",
+    estado: x.estado === "sorteada" || x.estado === "cancelada" ? x.estado : "abierta",
     ganador: x.ganador === null || x.ganador === undefined ? null : num(x.ganador),
     sorteadaEn: texto(x.sorteada_en),
     creadaEn: String(x.creada_en),
     automatica: x.automatica === "decant" || x.automatica === "frasco" || x.automatica === "body_mist" ? x.automatica : null,
+    canceladaEn: texto(x.cancelada_en),
+    cancelacionMotivo: texto(x.cancelacion_motivo),
+    archivadaEn: texto(x.archivada_en),
   };
 }
 
@@ -71,6 +82,30 @@ export function aCompraDeBoleto(x: Record<string, unknown>): CompraDeBoleto {
     creadoEn: String(x.creado_en),
   };
 }
+
+const lista = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+
+export function aActa(x: Record<string, unknown>): ActaSorteo {
+  return {
+    rifaId: num(x.rifa_id),
+    modalidad: x.modalidad === "externo" ? "externo" : "azar",
+    numero: num(x.numero),
+    ganador: String(x.ganador_nombre),
+    telefono: texto(x.ganador_telefono),
+    premio: String(x.premio),
+    rifa: String(x.rifa_nombre),
+    boletos: num(x.boletos),
+    participantes: lista(x.participantes).map((p) => ({ numero: num(p.numero), nombre: String(p.nombre) })),
+    fuera: lista(x.fuera).map((p) => ({ numero: num(p.numero), nombre: String(p.nombre), motivo: p.motivo as ActaSorteo["fuera"][number]["motivo"] })),
+    semilla: texto(x.semilla),
+    evidencia: texto(x.evidencia),
+    sorteadoEn: String(x.sorteado_en),
+    hechoPor: texto(x.hecho_por_correo),
+  };
+}
+
+/** Renglones de la bitácora que se enseñan. */
+const EVENTOS_A_LA_VISTA = 200;
 
 /** Ventas por consulta: los números viajan en la dirección y no debe crecer de más. */
 const VENTAS_POR_CONSULTA = 200;
@@ -144,26 +179,49 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
     revisar(await supabase().from("rifa").delete().eq("id", rifaId));
   }
 
+  async cancelar(rifaId: number, motivo: string): Promise<void> {
+    revisar045(await supabase().rpc("cancelar_rifa", { p_rifa_id: rifaId, p_motivo: motivo }));
+  }
+
+  async archivar(rifaId: number, archivar: boolean): Promise<void> {
+    revisar045(await supabase().rpc("archivar_rifa", { p_rifa_id: rifaId, p_archivar: archivar }));
+  }
+
+  async acta(rifaId: number): Promise<ActaSorteo | null> {
+    const r = await supabase().from("rifa_sorteo").select("*").eq("rifa_id", rifaId).order("lugar").limit(1);
+    if (r.error && faltaEnEsquema(r.error)) return null;
+    const x = (revisar(r) as Record<string, unknown>[])[0];
+    return x ? aActa(x) : null;
+  }
+
+  async historial(rifaId: number): Promise<EventoRifa[]> {
+    const r = await supabase().from("rifa_evento").select("id, tipo, numero, motivo, detalle, creado_en").eq("rifa_id", rifaId).order("id", { ascending: false }).limit(EVENTOS_A_LA_VISTA);
+    return (revisar(r) as Record<string, unknown>[]).map((x) => ({
+      id: num(x.id),
+      tipo: String(x.tipo),
+      numero: x.numero === null ? null : num(x.numero),
+      nombre: x.numero === null ? null : texto((x.detalle as Record<string, unknown> | null)?.nombre),
+      motivo: texto(x.motivo),
+      creadoEn: String(x.creado_en),
+    }));
+  }
+
+  async ventasSinBoleto(): Promise<Map<number, number>> {
+    const r = await supabase().rpc("ventas_sin_boleto");
+    if (r.error && faltaEnEsquema(r.error)) return new Map();
+    return new Map((revisar(r) as Record<string, unknown>[]).map((x) => [num(x.rifa_id), num(x.ventas)]));
+  }
+
   async apartar(rifaId: number, numeros: number[], nombre: string, telefono: string | null, pagado: boolean): Promise<void> {
-    revisar(
-      await supabase()
-        .from("rifa_boleto")
-        .insert(numeros.map((numero) => ({ rifa_id: rifaId, numero, nombre, telefono, pagado })))
-        .select("numero"),
-    );
+    revisar045(await supabase().rpc("apartar_boletos", { p_rifa_id: rifaId, p_numeros: numeros, p_nombre: nombre, p_telefono: telefono, p_pagado: pagado }));
   }
 
-  async cambiarPagado(rifaId: number, numeros: number[], pagado: boolean): Promise<void> {
-    const filas = revisar(
-      await supabase().from("rifa_boleto").update({ pagado }).eq("rifa_id", rifaId).in("numero", numeros).select("numero"),
-    ) as unknown[];
-    // con RLS, una rifa ya sorteada no da error: solo no cambia nada
-    if (filas.length === 0) throw new ErrorDeDatos("regla", "Esa rifa ya se sorteó; ya no se pueden mover sus boletos.");
+  async cambiarPagado(rifaId: number, numeros: number[], pagado: boolean, motivo: string | null): Promise<void> {
+    revisar045(await supabase().rpc("cobrar_boletos", { p_rifa_id: rifaId, p_numeros: numeros, p_pagado: pagado, p_motivo: motivo }));
   }
 
-  async liberar(rifaId: number, numeros: number[]): Promise<void> {
-    const filas = revisar(await supabase().from("rifa_boleto").delete().eq("rifa_id", rifaId).in("numero", numeros).select("numero")) as unknown[];
-    if (filas.length === 0) throw new ErrorDeDatos("regla", "Esa rifa ya se sorteó; ya no se pueden mover sus boletos.");
+  async liberar(rifaId: number, numeros: number[], motivo: string): Promise<void> {
+    revisar045(await supabase().rpc("liberar_boletos", { p_rifa_id: rifaId, p_numeros: numeros, p_motivo: motivo }));
   }
 
   async boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
@@ -190,7 +248,7 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
     return { noQuiso: (noQuiso ?? []).map((x) => num(x.id)), regalo: (regalo ?? []).map((x) => num(x.pedido_id)) };
   }
 
-  async sortear(rifaId: number, numero: number | null): Promise<number> {
-    return num(revisar(await supabase().rpc("sortear_rifa", { p_rifa_id: rifaId, p_numero: numero })));
+  async sortear(rifaId: number, numero: number | null, evidencia: string | null): Promise<number> {
+    return num(revisar045(await supabase().rpc("sortear_rifa", { p_rifa_id: rifaId, p_numero: numero, p_evidencia: evidencia })));
   }
 }
