@@ -5,7 +5,7 @@
  *
  * Aquí van las cuentas y las validaciones; la pantalla solo pinta.
  */
-import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Perfume, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
 import type { RepositorioRifas } from "../datos/contratos";
 import { RepositorioRifasSupabase } from "../datos/repositorio-rifas";
 import { esMostrador } from "./busqueda";
@@ -18,9 +18,10 @@ export function rifaNueva(): RifaEditable {
   return { id: null, nombre: "", premio: "", presentacionId: null, costoPremio: 0, precioBoleto: 50, boletos: 100, fechaSorteo: null, notas: null, automatica: null };
 }
 
-export const NOMBRE_TIPO_AUTOMATICA: Record<TipoRifaAutomatica, { plural: string; cada: string }> = {
-  decant: { plural: "decants", cada: "cada decant vendido" },
-  frasco: { plural: "botellas", cada: "cada botella vendida" },
+export const NOMBRE_TIPO_AUTOMATICA: Record<TipoRifaAutomatica, { plural: string; cada: string; uno: string }> = {
+  decant: { plural: "decants", cada: "cada decant vendido", uno: "un decant" },
+  frasco: { plural: "botellas", cada: "cada botella vendida", uno: "una botella" },
+  body_mist: { plural: "body mist", cada: "cada body mist vendido", uno: "un body mist" },
 };
 
 /** Rifa que se llena sola con las ventas: 50 boletos, gratis con la compra. */
@@ -31,6 +32,54 @@ export function rifaAutomaticaNueva(tipo: TipoRifaAutomatica): RifaEditable {
 /** La rifa automática abierta de ese tipo (solo puede haber una). */
 export function rifaAutomaticaAbierta(datos: DatosRifas, tipo: TipoRifaAutomatica): Rifa | null {
   return datos.rifas.find((r) => r.automatica === tipo && r.estado === "abierta") ?? null;
+}
+
+export interface RifaAbierta {
+  rifa: Rifa;
+  libres: number;
+}
+export type RifasAbiertas = Record<TipoRifaAutomatica, RifaAbierta | null>;
+
+export const SIN_RIFAS_ABIERTAS: RifasAbiertas = { decant: null, frasco: null, body_mist: null };
+
+/** Las rifas automáticas abiertas, con los números que les quedan. */
+export function rifasAbiertas(datos: DatosRifas): RifasAbiertas {
+  const de = (tipo: TipoRifaAutomatica): RifaAbierta | null => {
+    const rifa = rifaAutomaticaAbierta(datos, tipo);
+    return rifa ? { rifa, libres: resumenRifa(rifa, boletosDe(datos, rifa.id)).libres } : null;
+  };
+  return { decant: de("decant"), frasco: de("frasco"), body_mist: de("body_mist") };
+}
+
+/** Lo que hace falta saber de una pieza vendida para saber en qué rifa entra. */
+export interface PiezaParaRifa {
+  esDecant: boolean;
+  esBodyMist: boolean;
+}
+
+/**
+ * En qué rifa entra esa pieza (la misma regla que boleto_por_venta, en la
+ * base): el decant en la de decants; el body mist en la suya y, si no hay
+ * una abierta, en la de botellas; lo demás en la de botellas.
+ */
+export function rifaQueToca<T>(abiertas: Record<TipoRifaAutomatica, T | null>, pieza: PiezaParaRifa): T | null {
+  if (pieza.esDecant) return abiertas.decant;
+  return (pieza.esBodyMist ? abiertas.body_mist : null) ?? abiertas.frasco;
+}
+
+/** Las rifas en las que entran esas piezas, sin repetir. */
+export function rifasQueTocan(abiertas: RifasAbiertas, piezas: PiezaParaRifa[]): RifaAbierta[] {
+  return [...new Set(piezas.map((p) => rifaQueToca(abiertas, p)))].filter((r): r is RifaAbierta => r !== null);
+}
+
+/** Las ventas que dan boleto, juntas por rifa: que una esté llena no le quita su boleto a la otra. */
+export function ventasPorRifa(abiertas: RifasAbiertas, ventas: (PiezaParaRifa & { pedidoId: number })[]): number[][] {
+  return rifasQueTocan(abiertas, ventas).map((r) => ventas.filter((v) => rifaQueToca(abiertas, v) === r).map((v) => v.pedidoId));
+}
+
+/** Las presentaciones que son de un body mist. */
+export function presentacionesBodyMist(perfumes: Pick<Perfume, "tipo" | "presentaciones">[]): Set<number> {
+  return new Set(perfumes.filter((p) => p.tipo === "Body mist").flatMap((p) => p.presentaciones.map((pr) => pr.id)));
 }
 
 /** "Rifa de decants" → "Rifa de decants #2"; "… #2" → "… #3". */
@@ -259,19 +308,24 @@ export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): Pr
 
 /**
  * Clientes que ya te compraron antes de abrir la rifa automática: las
- * ventas entregadas de su tipo (decant o botella), con nombre de cliente,
+ * ventas entregadas de su tipo (decant, botella o body mist), con nombre de cliente,
  * que todavía no han dado boleto en NINGUNA rifa (un perfume, un boleto:
  * una cotización de 5 perfumes son 5 ventas y 5 boletos).
  * La más vieja primero, para que los números sigan el orden de compra.
  */
-export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], todosLosBoletos: BoletoRifa[]): PedidoAdmin[] {
+export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], datos: DatosRifas, bodyMist: ReadonlySet<number>): PedidoAdmin[] {
   if (!r.automatica || r.estado !== "abierta") return [];
-  const conBoleto = new Set(todosLosBoletos.map((b) => b.pedidoId).filter((x): x is number => x !== null));
+  const tipos: Record<TipoRifaAutomatica, Rifa | null> = {
+    decant: rifaAutomaticaAbierta(datos, "decant"),
+    frasco: rifaAutomaticaAbierta(datos, "frasco"),
+    body_mist: rifaAutomaticaAbierta(datos, "body_mist"),
+  };
+  const conBoleto = new Set(datos.boletos.map((b) => b.pedidoId).filter((x): x is number => x !== null));
   return pedidos
     .filter(
       (p) =>
         p.estado === "entregado" &&
-        (r.automatica === "decant" ? p.decantMl !== null : p.decantMl === null) &&
+        rifaQueToca(tipos, { esDecant: p.decantMl !== null, esBodyMist: bodyMist.has(p.presentacionId) })?.id === r.id &&
         !!p.clienteNombre?.trim() &&
         !esMostrador({ nombre: p.clienteNombre }) &&
         !conBoleto.has(p.id),

@@ -3,26 +3,26 @@
  * abierta (y que por eso se piden los datos del cliente) y el boleto que
  * se da al registrar la venta.
  */
-import type { Rifa, TipoRifaAutomatica } from "../../compartido/tipos";
 import { mensajeDe } from "../negocio/errores";
 import type { BoletoDeVenta } from "../../compartido/tipos";
-import { NOMBRE_TIPO_AUTOMATICA, resumenRifa, boletosDe, rifaAutomaticaAbierta, textoBoletosDeVentas } from "../negocio/rifas";
-import { servicios } from "./estado";
+import { NOMBRE_TIPO_AUTOMATICA, SIN_RIFAS_ABIERTAS, presentacionesBodyMist, rifasAbiertas, textoBoletosDeVentas, type RifaAbierta, type RifasAbiertas } from "../negocio/rifas";
+import { estado, servicios } from "./estado";
 import { avisar, h } from "./ui";
 
-/** La rifa automática abierta de ese tipo, con su aviso. Si algo falla (p. ej. sin la 026), no hay rifa. */
-export async function cargarRifaAbierta(tipo: TipoRifaAutomatica): Promise<{ rifa: Rifa; libres: number } | null> {
+/** Las rifas automáticas abiertas. Si algo falla (p. ej. sin la 026), no hay ninguna. */
+export async function cargarRifasAbiertas(): Promise<RifasAbiertas> {
   try {
-    const d = await servicios.rifas.cargar();
-    const rifa = rifaAutomaticaAbierta(d, tipo);
-    return rifa ? { rifa, libres: resumenRifa(rifa, boletosDe(d, rifa.id)).libres } : null;
+    return rifasAbiertas(await servicios.rifas.cargar());
   } catch {
-    return null;
+    return SIN_RIFAS_ABIERTAS;
   }
 }
 
+/** ¿Esa presentación del catálogo es de un body mist? (tiene su propia rifa) */
+export const esPresentacionBodyMist = (presentacionId: number): boolean => presentacionesBodyMist(estado.perfumes).has(presentacionId);
+
 /** "🎟️ Rifa de decants abierta: pon nombre y WhatsApp del cliente para darle su boleto (quedan 43)." */
-export function avisoRifa(a: { rifa: Rifa; libres: number }): HTMLElement {
+export function avisoRifa(a: RifaAbierta): HTMLElement {
   const tipo = NOMBRE_TIPO_AUTOMATICA[a.rifa.automatica ?? "decant"];
   return h(
     "p",

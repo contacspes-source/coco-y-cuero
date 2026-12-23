@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 328 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 348 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -2338,6 +2338,67 @@ begin
   reset role;
   select (cliente_id = dup)::text into r from public.pedido where id = v;
   insert into _p values (342,'unir expedientes sí se lleva el regalo','true',r);
+end $$;
+
+-- ------------------------------------------------------------- 043 rifa de body mist
+do $$
+declare beto bigint; pf bigint; pm bigint; peb bigint; rm bigint; rf bigint;
+        vm1 bigint; vm2 bigint; vm3 bigint; vf bigint; vd bigint; r text; j jsonb;
+begin
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  select pr.id into pf from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id
+   where pe.publicado and pe.tipo <> 'Body mist' order by pr.id limit 1;
+  insert into public.perfume (marca_id, genero_id, categoria_id, nombre, tipo, publicado)
+  select marca_id, genero_id, categoria_id, 'Mist de prueba 043', 'Body mist', false from public.perfume order by id limit 1
+  returning id into peb;
+  insert into public.presentacion (perfume_id, ml, precio_venta) values (peb, 250, 300) returning id into pm;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pm, 'entregado', 300) returning id into vm1;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pm, 'entregado', 300) returning id into vm2;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pm, 'entregado', 300) returning id into vm3;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (beto, pf, 'entregado', 1000) returning id into vf;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (beto, pf, 'entregado', 60, 5) returning id into vd;
+
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  set local role authenticated;
+  -- sin rifa de body mist, cuenta como botella (como antes)
+  rf := public.guardar_rifa(null, 'Rifa botellas', 'Perfume', null, 0, 0, 50, null, null, 'frasco');
+  j := public.boleto_por_venta(vm1);
+  reset role;
+  insert into _p values (400,'sin rifa de body mist, el body mist entra a la de botellas','true', ((j->>'rifa_id')::bigint = rf)::text);
+
+  set local role authenticated;
+  rm := public.guardar_rifa(null, 'Rifa mist', 'Body mist', null, 0, 0, 2, null, null, 'body_mist');
+  begin perform public.guardar_rifa(null, 'Otra mist', 'Body mist', null, 0, 0, 50, null, null, 'body_mist'); r := 'CREO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (401,'dos rifas de body mist abiertas','bloqueado',r);
+
+  set local role authenticated;
+  j := public.boleto_por_venta(vm2);
+  reset role;
+  insert into _p values (402,'con su rifa abierta, el body mist entra ahí','true boleto 1',
+    ((j->>'rifa_id')::bigint = rm)::text || ' ' || (j->>'motivo') || ' ' || (j->>'numero'));
+  set local role authenticated;
+  j := public.boleto_por_venta(vf);
+  reset role;
+  insert into _p values (403,'un perfume no entra a la de body mist','true', ((j->>'rifa_id')::bigint = rf)::text);
+  set local role authenticated;
+  j := public.boleto_por_venta(vd);
+  reset role;
+  insert into _p values (404,'un decant no entra a la de body mist ni a la de botellas','true', (coalesce((j->>'rifa_id')::bigint, 0) not in (rm, rf))::text);
+  -- llena: no se pasa a la de botellas
+  insert into public.rifa_boleto (rifa_id, numero, nombre, pagado) values (rm, 2, 'A mano', true);
+  set local role authenticated;
+  j := public.boleto_por_venta(vm3);
+  reset role;
+  insert into _p values (405,'la de body mist llena avisa y no usa la de botellas','llena true', (j->>'motivo') || ' ' || ((j->>'rifa_id')::bigint = rm)::text);
+
+  perform set_config('request.jwt.claims','{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}', true);
+  set local role authenticated;
+  begin perform public.boleto_por_venta(vm3); r := 'DIO';
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (406,'un cliente no se da boletos de body mist','bloqueado',r);
 end $$;
 
 select n, prueba, esperado, obtenido,

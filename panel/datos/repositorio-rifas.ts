@@ -6,6 +6,8 @@ import { supabase } from "./supabase";
 
 const FALTA_025 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de rifas (025, ver el PR).", "falta_migracion");
 
+const FALTA_043 = new ErrorDeDatos("desconocido", "Falta aplicar en Supabase la migración de la rifa de body mist (043, ver el PR).", "falta_migracion");
+
 function revisar<T>(r: { data: T | null; error: unknown }): T {
   if (r.error) {
     const code = (r.error as { code?: string }).code;
@@ -37,7 +39,7 @@ export function aRifa(x: Record<string, unknown>): Rifa {
     ganador: x.ganador === null || x.ganador === undefined ? null : num(x.ganador),
     sorteadaEn: texto(x.sorteada_en),
     creadaEn: String(x.creada_en),
-    automatica: x.automatica === "decant" || x.automatica === "frasco" ? x.automatica : null,
+    automatica: x.automatica === "decant" || x.automatica === "frasco" || x.automatica === "body_mist" ? x.automatica : null,
   };
 }
 
@@ -116,23 +118,22 @@ export class RepositorioRifasSupabase implements RepositorioRifas {
   }
 
   async guardar(rifa: RifaEditable): Promise<number> {
-    return num(
-      revisar(
-        await supabase().rpc("guardar_rifa", {
-          p_id: rifa.id,
-          p_nombre: rifa.nombre,
-          p_premio: rifa.premio,
-          p_presentacion_id: rifa.presentacionId,
-          p_costo_premio: rifa.costoPremio,
-          p_precio_boleto: rifa.precioBoleto,
-          p_boletos: rifa.boletos,
-          p_fecha_sorteo: rifa.fechaSorteo,
-          p_notas: rifa.notas,
-          // solo si es automática: así sigue sirviendo sin la migración 026
-          ...(rifa.automatica ? { p_automatica: rifa.automatica } : {}),
-        }),
-      ),
-    );
+    const r = await supabase().rpc("guardar_rifa", {
+      p_id: rifa.id,
+      p_nombre: rifa.nombre,
+      p_premio: rifa.premio,
+      p_presentacion_id: rifa.presentacionId,
+      p_costo_premio: rifa.costoPremio,
+      p_precio_boleto: rifa.precioBoleto,
+      p_boletos: rifa.boletos,
+      p_fecha_sorteo: rifa.fechaSorteo,
+      p_notas: rifa.notas,
+      // solo si es automática: así sigue sirviendo sin la migración 026
+      ...(rifa.automatica ? { p_automatica: rifa.automatica } : {}),
+    });
+    // la base todavía no conoce ese tipo de rifa
+    if (rifa.automatica === "body_mist" && r.error?.message.includes("Tipo de rifa automática desconocido")) throw FALTA_043;
+    return num(revisar(r));
   }
 
   async borrar(rifaId: number): Promise<void> {
