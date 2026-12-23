@@ -6,10 +6,10 @@
  *     Boletos     → la cuadrícula: toca números libres para apartarlos,
  *                   o uno ocupado para ver de quién es, qué compró, cobrarlo o liberarlo
  *     Compradores → quién tiene qué números, qué compró y cuánto debe (WhatsApp)
- *     Sorteo      → al azar entre los pagados, o el número que salió por fuera
- *     Datos       → editar o borrar la rifa
+ *     Sorteo      → al azar entre los que participan, o el número que salió por fuera; después, el acta
+ *     Datos       → editar, cancelar o archivar la rifa, y su historial
  */
-import type { BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
+import type { ActaSorteo, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -18,13 +18,18 @@ import {
   compradores,
   enlaceCompartir,
   fmtFechaSorteo,
+  fmtHoraDelSorteo,
   fmtNumero,
   mensajeComprador,
   mensajeGanador,
+  repartirRifas,
   resumenRifa,
   rifaNueva,
+  textoActa,
   textoCompra,
   textoDisponibles,
+  textoEvento,
+  textoVentasSinBoleto,
   validarRifa,
   NOMBRE_TIPO_AUTOMATICA,
   presentacionesBodyMist,
@@ -38,7 +43,7 @@ import {
 import { enlaceWhatsApp } from "../../negocio/ventas";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, servicios } from "../estado";
-import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, vaciar } from "../ui";
+import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, pedirMotivo, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
 
@@ -69,6 +74,10 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   let datos: DatosRifas = { rifas: [], boletos: [] };
   // qué se compró en cada venta con boleto de la rifa abierta; null = no se pudo leer
   let compras: Map<number, CompraDeBoleto> | null = new Map();
+  // el acta de la rifa abierta, si ya se sorteó
+  let acta: ActaSorteo | null = null;
+  // ventas entregadas que se quedaron sin boleto, por rifa
+  let faltantes: Map<number, number> = new Map();
 
   const fallo = (e: unknown) => {
     avisar(mensajeDe(e), "error");
@@ -76,10 +85,18 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   };
 
   async function cargar() {
-    datos = await servicios.rifas.cargar();
+    // sin la cuenta de faltantes la pantalla sirve igual
+    [datos, faltantes] = await Promise.all([servicios.rifas.cargar(), servicios.rifas.ventasSinBoleto().catch(() => new Map<number, number>())]);
     if (typeof abierta === "number" && !datos.rifas.some((r) => r.id === abierta)) abierta = null;
     // sin las compras la rifa se usa igual: solo no se ve el detalle
-    if (typeof abierta === "number") compras = await servicios.rifas.comprasDeBoletos(boletosDe(datos, abierta)).catch(() => null);
+    const r = datos.rifas.find((x) => x.id === abierta);
+    acta = null;
+    if (r) {
+      [compras, acta] = await Promise.all([
+        servicios.rifas.comprasDeBoletos(boletosDe(datos, r.id)).catch(() => null),
+        r.estado === "sorteada" ? servicios.rifas.acta(r.id).catch(() => null) : null,
+      ]);
+    }
   }
 
   vaciar(raiz, cargando("Cargando rifas…"));
@@ -111,7 +128,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
 
   // ---------------------------------------------------------- lista
   function pintarLista() {
-    const rifas = [...datos.rifas].sort((a, b) => Number(a.estado === "sorteada") - Number(b.estado === "sorteada"));
+    const { aLaVista: rifas, archivadas } = repartirRifas(datos.rifas);
     vaciar(
       raiz,
       h(
@@ -122,13 +139,18 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       ),
       rifas.length
         ? h("div", { clase: "rifa-lista" }, rifas.map(tarjetaRifa))
-        : h(
+        : archivadas.length
+          ? h("div", { clase: "vacio" }, h("p", null, "No tienes rifas abiertas."))
+          : h(
             "div",
             { clase: "vacio" },
             h("p", null, "Aún no tienes rifas."),
             h("p", { clase: "panel-ayuda" }, "Crea una con el premio, el precio del boleto y cuántos números hay. Después vas apartando números a nombre de cada quien."),
             h("button", { type: "button", clase: "boton boton-primario", al: { click: () => abrir("nueva") } }, "＋ Crear mi primera rifa"),
           ),
+      archivadas.length
+        ? h("details", { clase: "rifa-archivadas" }, h("summary", null, `Archivadas (${archivadas.length})`), h("div", { clase: "rifa-lista" }, archivadas.map(tarjetaRifa)))
+        : null,
     );
   }
 
@@ -147,22 +169,24 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     const s = resumenRifa(r, b);
     const fecha = fmtFechaSorteo(r.fechaSorteo);
     const ganador = r.ganador !== null ? b.find((x) => x.numero === r.ganador) : undefined;
+    const faltan = textoVentasSinBoleto(faltantes.get(r.id) ?? 0);
     return h(
       "button",
-      { type: "button", clase: `rifa-tarjeta${r.estado === "sorteada" ? " sorteada" : ""}`, al: { click: () => abrir(r.id) } },
+      { type: "button", clase: `rifa-tarjeta${r.estado === "abierta" ? "" : " sorteada"}`, al: { click: () => abrir(r.id) } },
       fotoPremio(r) ?? h("div", { clase: "mini rifa-icono", "aria-hidden": "true" }, "🎟️"),
       h(
         "div",
         { clase: "rifa-tarjeta-texto" },
-        h("p", { clase: "renglon-marca" }, r.estado === "sorteada" ? "Sorteada" : fecha ? `Sorteo: ${fecha}` : "Abierta"),
+        h("p", { clase: "renglon-marca" }, r.estado === "sorteada" ? "Sorteada" : r.estado === "cancelada" ? "Cancelada" : fecha ? `Sorteo: ${fecha}` : "Abierta"),
         h("p", { clase: "renglon-titulo" }, r.nombre),
         h(
           "p",
           { clase: "renglon-detalle" },
           r.estado === "sorteada" && r.ganador !== null
             ? `Ganó el ${fmtNumero(r.ganador, r.boletos)}${ganador ? ` · ${ganador.nombre}` : ""}`
-            : `${r.premio} · ${comoEntran(r)}`,
+            : r.cancelacionMotivo ?? `${r.premio} · ${comoEntran(r)}`,
         ),
+        faltan ? h("p", { clase: "rifa-faltan" }, faltan) : null,
         barra(s.pagados, s.apartados, r.boletos),
       ),
       h(
@@ -390,7 +414,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           "div",
           null,
           h("h1", null, r.nombre),
-          h("p", { clase: "vista-sub" }, [r.premio, comoEntran(r), r.estado === "sorteada" ? "ya sorteada" : fecha ? `sorteo el ${fecha}` : null].filter(Boolean).join(" · ")),
+          h("p", { clase: "vista-sub" }, [r.premio, comoEntran(r), r.estado === "sorteada" ? "ya sorteada" : r.estado === "cancelada" ? "cancelada" : fecha ? `sorteo el ${fecha}` : null].filter(Boolean).join(" · ")),
         ),
       ),
       pestanas,
@@ -552,22 +576,29 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
                   type: "button",
                   clase: `boton boton-chico ${x.pagado ? "boton-fantasma" : "boton-primario"}`,
                   al: {
-                    click: (e) =>
-                      void conBotonOcupado(e.currentTarget as HTMLButtonElement, "Guardando…", async () => {
+                    click: async (e) => {
+                      const bt = e.currentTarget as HTMLButtonElement;
+                      const motivo = x.pagado
+                        ? await pedirMotivo({ titulo: `¿Quitar el pago del ${fmtNumero(x.numero, r.boletos)}?`, texto: `Sigue a nombre de ${x.nombre}, pero debe ${fmtPesos(r.precioBoleto)} y no entra al sorteo.`, aceptar: "Quitar pago", ejemplo: "No llegó la transferencia" })
+                        : null;
+                      if (x.pagado && motivo === null) return;
+                      await conBotonOcupado(bt, "Guardando…", async () => {
                         try {
-                          await servicios.rifas.cambiarPagado(r.id, [x.numero], !x.pagado);
-                          avisar(x.pagado ? "Quitaste el pago." : "Boleto cobrado.", "exito");
+                          await (motivo === null ? servicios.rifas.cobrar(r.id, [x.numero]) : servicios.rifas.quitarPago(r.id, [x.numero], motivo));
+                          avisar(motivo === null ? "Boleto cobrado." : "Quitaste el pago.", "exito");
                           await refrescar();
                         } catch (err) {
                           fallo(err);
                         }
-                      }),
+                      });
+                    },
                   },
                 },
                 x.pagado ? "Quitar pago" : "Ya pagó",
               )
             : null,
-          abiertaR
+          // uno pagado no se libera: primero se quita el pago
+          abiertaR && (r.automatica || !x.pagado)
             ? h(
                 "button",
                 {
@@ -576,10 +607,11 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
                   al: {
                     click: async (e) => {
                       const bt = e.currentTarget as HTMLButtonElement;
-                      if (!(await confirmar({ titulo: `¿Liberar el ${fmtNumero(x.numero, r.boletos)}?`, texto: `Deja de estar a nombre de ${x.nombre} y queda libre otra vez.`, aceptar: "Liberar", peligro: true }))) return;
+                      const motivo = await pedirMotivo({ titulo: `¿Liberar el ${fmtNumero(x.numero, r.boletos)}?`, texto: `Deja de estar a nombre de ${x.nombre} y queda libre otra vez.`, aceptar: "Liberar", ejemplo: "Ya no quiso participar" });
+                      if (motivo === null) return;
                       await conBotonOcupado(bt, "Liberando…", async () => {
                         try {
-                          await servicios.rifas.liberar(r.id, [x.numero]);
+                          await servicios.rifas.liberar(r, [x], motivo);
                           avisar("Número liberado.", "exito");
                           await refrescar();
                         } catch (err) {
@@ -725,11 +757,13 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   function seccionVentasAnteriores(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const tipo = NOMBRE_TIPO_AUTOMATICA[r.automatica!];
     const libres = resumenRifa(r, b).libres;
+    const faltan = textoVentasSinBoleto(faltantes.get(r.id) ?? 0);
     const cuerpo = h("div", { clase: "rifa-anteriores-cuerpo" });
     const abrirLista = h("button", { type: "button", clase: "boton boton-fantasma" }, "Ver clientes que ya me compraron");
     const caja = h(
       "section",
       { clase: "panel rifa-anteriores" },
+      faltan ? h("p", { clase: "rifa-aviso alerta" }, `${faltan} Ábrelas aquí abajo y elige a quién dárselo.`) : null,
       h("h2", null, "¿Ya te habían comprado antes?"),
       h(
         "p",
@@ -925,7 +959,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
                         click: (e) =>
                           void conBotonOcupado(e.currentTarget as HTMLButtonElement, "Guardando…", async () => {
                             try {
-                              await servicios.rifas.cambiarPagado(r.id, sinPagar, true);
+                              await servicios.rifas.cobrar(r.id, sinPagar);
                               avisar(`Cobrado: ${c.nombre}.`, "exito");
                               await refrescar();
                             } catch (err) {
@@ -964,31 +998,79 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     return boton;
   }
 
+  /** Qué pasó en el sorteo, tal como lo guardó la base. */
+  function seccionActa(r: Rifa): HTMLElement {
+    if (!acta) return h("section", { clase: "panel" }, h("h2", null, "Acta del sorteo"), h("p", { clase: "panel-ayuda" }, "No se encontró el acta de esta rifa. Recarga la página; si sigue igual, se sorteó antes de que existieran las actas."));
+    const a = acta;
+    const dato = (nombre: string, valor: string) => h("div", null, h("dt", null, nombre), h("dd", null, valor));
+    const descargar = () => {
+      const url = URL.createObjectURL(new Blob([textoActa(a)], { type: "text/plain;charset=utf-8" }));
+      const enlace = h("a", { href: url, download: `acta-rifa-${r.id}.txt` });
+      document.body.append(enlace);
+      enlace.click();
+      enlace.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    return h(
+      "section",
+      { clase: "panel" },
+      h("h2", null, "Acta del sorteo"),
+      h("p", { clase: "panel-ayuda" }, "La guardó la base al momento de sortear. Nadie puede cambiarla ni borrarla."),
+      h(
+        "dl",
+        { clase: "rifa-acta" },
+        dato("Cuándo", fmtHoraDelSorteo(a.sorteadoEn)),
+        dato("Cómo", a.modalidad === "azar" ? "Al azar, en la base de datos" : `Por fuera: ${a.evidencia ?? ""}`),
+        dato("Participaron", `${a.participantes.length} de ${a.boletos} números`),
+        dato("No participaron", a.fuera.length ? a.fuera.map((x) => fmtNumero(x.numero, a.boletos)).join(", ") : "Ninguno se quedó fuera"),
+        a.hechoPor ? dato("Quién sorteó", a.hechoPor) : null,
+      ),
+      h("button", { type: "button", clase: "boton boton-fantasma", al: { click: descargar } }, "Descargar acta"),
+    );
+  }
+
   function seccionSorteo(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const pagados = b.filter((x) => x.pagado);
     const reparto = repartirParticipacion(b, compras);
     const entran = reparto.participa;
     const noEntran = textoNoParticipan(reparto);
 
+    if (r.estado === "cancelada") {
+      return h(
+        "section",
+        { clase: "panel rifa-ganador" },
+        h("p", { clase: "tarjeta-titulo" }, "Rifa cancelada"),
+        h("p", { clase: "rifa-ganador-nombre" }, "No hubo ganador"),
+        h("p", { clase: "panel-ayuda" }, `Motivo: ${r.cancelacionMotivo ?? "sin motivo"}.`),
+        botonSiguiente(r),
+      );
+    }
+
     if (r.estado === "sorteada" && r.ganador !== null) {
       const g = b.find((x) => x.numero === r.ganador);
       const wa = g ? enlaceWhatsApp(g.telefono, mensajeGanador(r, g)) : null;
       return h(
-        "section",
-        { clase: "panel rifa-ganador" },
-        h("p", { clase: "tarjeta-titulo" }, "Número ganador"),
-        h("p", { clase: "rifa-ganador-numero" }, fmtNumero(r.ganador, r.boletos)),
-        h("p", { clase: "rifa-ganador-nombre" }, g?.nombre ?? "—"),
-        h("p", { clase: "renglon-detalle" }, [g?.telefono ?? "sin WhatsApp", r.premio].join(" · ")),
-        g && detalleCompra(r, g),
-        wa ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Avisarle que ganó") : null,
-        botonSiguiente(r),
+        "div",
+        { clase: "rifa-sorteo" },
+        h(
+          "section",
+          { clase: "panel rifa-ganador" },
+          h("p", { clase: "tarjeta-titulo" }, "Número ganador"),
+          h("p", { clase: "rifa-ganador-numero" }, fmtNumero(r.ganador, r.boletos)),
+          h("p", { clase: "rifa-ganador-nombre" }, g?.nombre ?? "—"),
+          h("p", { clase: "renglon-detalle" }, [g?.telefono ?? "sin WhatsApp", r.premio].join(" · ")),
+          g && detalleCompra(r, g),
+          wa ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Avisarle que ganó") : null,
+          botonSiguiente(r),
+        ),
+        seccionActa(r),
       );
     }
 
     const pantalla = h("p", { clase: "rifa-ganador-numero rifa-girando" }, "?");
     const quien = h("p", { clase: "rifa-ganador-nombre" });
     const numeroFuera = h("input", { type: "number", inputmode: "numeric", min: 1, max: r.boletos, step: "1", placeholder: "Ej. 27" });
+    const deDonde = h("input", { type: "text", maxlength: 500, placeholder: "Lotería Nacional del 24 de diciembre" });
 
     async function sortear(numero: number | null, boton: HTMLButtonElement) {
       const texto = numero === null
@@ -997,7 +1079,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       if (!(await confirmar({ titulo: "¿Sortear ahora?", texto, aceptar: numero === null ? "Sortear" : "Registrar ganador" }))) return;
       await conBotonOcupado(boton, "Sorteando…", async () => {
         try {
-          const ganador = await servicios.rifas.sortear(r, b, numero, compras);
+          const ganador = await servicios.rifas.sortear(r, b, numero, compras, deDonde.value);
           // unos segundos de números pasando, para el en vivo
           if (numero === null) await girar(ganador);
           const g = b.find((x) => x.numero === ganador);
@@ -1071,57 +1153,97 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
         "section",
         { clase: "panel panel-angosto" },
         h("h2", null, "¿Sorteaste por fuera?"),
-        h("p", { clase: "panel-ayuda" }, "Si usaste la Lotería Nacional, una tómbola o una app en vivo, escribe el número que salió."),
-        h("div", { clase: "rifa-fuera" }, campo("Número ganador", numeroFuera, { nombre: "numeroGanador" }), botonFuera),
+        h("p", { clase: "panel-ayuda" }, "Si usaste la Lotería Nacional, una tómbola o una app en vivo, escribe el número que salió y de dónde. Las dos cosas quedan en el acta."),
+        h("div", { clase: "rifa-fuera" }, campo("Número ganador", numeroFuera, { nombre: "numeroGanador" }), campo("¿De dónde salió?", deDonde, { nombre: "evidencia" }), botonFuera),
       ),
     );
   }
 
   // ---------------------------------------------------------- datos
   function seccionDatos(r: Rifa, b: BoletoRifa[]): HTMLElement {
-    const borrar = h(
-      "section",
-      { clase: "panel panel-angosto" },
-      h("h2", null, "Borrar la rifa"),
-      h("p", { clase: "panel-ayuda" }, "Se borra con todos sus boletos. No se puede deshacer."),
-      h(
+    const accion = (texto: string, clase: string, hacer: () => Promise<void>) => {
+      const boton: HTMLButtonElement = h("button", { type: "button", clase: `boton ${clase}` }, texto);
+      boton.addEventListener("click", () => void hacer().catch(fallo));
+      return boton;
+    };
+    const seccion = (titulo: string, ayuda: string, boton: HTMLElement) =>
+      h("section", { clase: "panel panel-angosto" }, h("h2", null, titulo), h("p", { clase: "panel-ayuda" }, ayuda), h("div", null, boton));
+
+    if (r.estado !== "abierta") {
+      const archivada = r.archivadaEn !== null;
+      return h(
         "div",
-        null,
-        h(
-          "button",
-          {
-            type: "button",
-            clase: "boton boton-peligro",
-            al: {
-              click: async (e) => {
-                const bt = e.currentTarget as HTMLButtonElement;
-                const texto = b.length ? `Tiene ${b.length} boletos apartados (${b.filter((x) => x.pagado).length} pagados). Se borran también.` : "No tiene boletos apartados.";
-                if (!(await confirmar({ titulo: `¿Borrar "${r.nombre}"?`, texto, aceptar: "Borrar", peligro: true }))) return;
-                await conBotonOcupado(bt, "Borrando…", async () => {
-                  try {
-                    await servicios.rifas.borrar(r.id);
-                    avisar("Rifa borrada.", "exito");
-                    navegar("#/rifas");
-                  } catch (err) {
-                    fallo(err);
-                  }
-                });
-              },
-            },
-          },
-          "Borrar rifa",
+        { clase: "rifa-datos" },
+        h("p", { clase: "panel-ayuda" }, r.estado === "cancelada" ? `Esta rifa se canceló (${r.cancelacionMotivo ?? "sin motivo"}), así que sus datos ya no cambian.` : "Esta rifa ya se sorteó, así que sus datos ya no cambian."),
+        seccion(
+          archivada ? "Rifa archivada" : "Archivar la rifa",
+          archivada ? "Está guardada con todos sus boletos. Puedes regresarla a la lista." : "Sale de la lista, pero se guarda con sus boletos y su acta. La encuentras abajo, en «Archivadas».",
+          accion(archivada ? "Regresar a la lista" : "Archivar", "boton-fantasma", async () => {
+            await servicios.rifas.archivar(r.id, !archivada);
+            avisar(archivada ? "La rifa regresó a la lista." : "Rifa archivada.", "exito");
+            navegar("#/rifas");
+          }),
         ),
-      ),
-    );
-    if (r.estado === "sorteada") {
-      return h("div", { clase: "rifa-datos" }, h("p", { clase: "panel-ayuda" }, "Esta rifa ya se sorteó, así que sus datos ya no cambian."), borrar);
+        historial(r),
+      );
     }
-    return h(
-      "div",
-      { clase: "rifa-datos" },
-      formularioRifa(aEditable(r), b, () => void refrescar().catch(fallo)),
-      borrar,
-    );
+
+    const pagados = b.filter((x) => x.pagado).length;
+    const cerrar = b.length
+      ? seccion(
+          "Cancelar la rifa",
+          "Se cierra sin ganador. Sus boletos quedan guardados y no se puede deshacer.",
+          accion("Cancelar rifa", "boton-peligro", async () => {
+            const devolver = !r.automatica && pagados ? ` Hay ${pagados === 1 ? "1 boleto pagado" : `${pagados} boletos pagados`}: te toca devolver ${fmtPesos(pagados * r.precioBoleto)}.` : "";
+            const motivo = await pedirMotivo({
+              titulo: `¿Cancelar "${r.nombre}"?`,
+              texto: `Tiene ${b.length === 1 ? "1 boleto" : `${b.length} boletos`} y ya no se podrá sortear.${devolver}${r.automatica ? " Esas ventas podrán entrar a la siguiente rifa." : ""}`,
+              aceptar: "Cancelar rifa",
+              ejemplo: "Cambió el premio",
+            });
+            if (motivo === null) return;
+            await servicios.rifas.cancelar(r.id, motivo);
+            avisar("Rifa cancelada.", "exito");
+            await refrescar();
+          }),
+        )
+      : seccion(
+          "Borrar la rifa",
+          "Todavía no tiene boletos, así que se puede borrar.",
+          accion("Borrar rifa", "boton-peligro", async () => {
+            if (!(await confirmar({ titulo: `¿Borrar "${r.nombre}"?`, texto: "No tiene boletos apartados.", aceptar: "Borrar", peligro: true }))) return;
+            await servicios.rifas.borrar(r.id);
+            avisar("Rifa borrada.", "exito");
+            navegar("#/rifas");
+          }),
+        );
+    return h("div", { clase: "rifa-datos" }, formularioRifa(aEditable(r), b, () => void refrescar().catch(fallo)), historial(r), cerrar);
+  }
+
+  /** La bitácora: se lee al abrirla. */
+  function historial(r: Rifa): HTMLElement {
+    const lista = h("ul", { clase: "rifa-historial" });
+    const caja = h("details", { clase: "panel rifa-historial-caja" }, h("summary", null, "Historial de la rifa"), lista);
+    caja.addEventListener("toggle", () => {
+      if (!caja.open || lista.childElementCount) return;
+      vaciar(lista, h("li", null, "Cargando…"));
+      servicios.rifas
+        .historial(r.id)
+        .then((eventos) =>
+          vaciar(
+            lista,
+            ...(eventos.length
+              ? eventos.map((e) => h("li", null, h("span", null, textoEvento(e, r.boletos)), h("time", { datetime: e.creadoEn }, fmtHoraDelSorteo(e.creadoEn))))
+              : [h("li", null, "Todavía no hay movimientos anotados.")]),
+          ),
+        )
+        .catch((e) => {
+          vaciar(lista);
+          caja.open = false;
+          fallo(e);
+        });
+    });
+    return caja;
   }
 
   return raiz;

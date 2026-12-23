@@ -5,7 +5,7 @@
  *
  * Aquí van las cuentas y las validaciones; la pantalla solo pinta.
  */
-import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Perfume, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
+import type { ActaSorteo, BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, EventoRifa, PedidoAdmin, Perfume, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
 import type { RepositorioRifas } from "../datos/contratos";
 import { RepositorioRifasSupabase } from "../datos/repositorio-rifas";
 import { esMostrador } from "./busqueda";
@@ -342,7 +342,7 @@ export interface Apartado {
 
 export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): ProblemaDeCampo[] {
   const p: ProblemaDeCampo[] = [];
-  if (r.estado !== "abierta") p.push({ campo: "numeros", mensaje: "Esta rifa ya se sorteó." });
+  if (r.estado !== "abierta") p.push({ campo: "numeros", mensaje: yaCerrada(r) });
   const ocupados = new Set(boletos.map((b) => b.numero));
   if (a.numeros.length === 0) p.push({ campo: "numeros", mensaje: "Toca los números que quiere." });
   else if (a.numeros.some((n) => !Number.isInteger(n) || n < 1 || n > r.boletos || ocupados.has(n))) {
@@ -351,6 +351,105 @@ export function validarApartado(r: Rifa, boletos: BoletoRifa[], a: Apartado): Pr
   if (a.nombre.trim().length === 0) p.push({ campo: "nombreComprador", mensaje: "¿A nombre de quién?" });
   if (a.telefono.trim() && !normalizarTelefono(a.telefono)) p.push({ campo: "telefono", mensaje: "WhatsApp de 10 dígitos, o déjalo vacío." });
   return p;
+}
+
+const yaCerrada = (r: Rifa) => (r.estado === "cancelada" ? "Esta rifa se canceló." : "Esta rifa ya se sorteó.");
+
+/** Los que dio una venta y cuentan: los de una rifa cancelada no, y su venta puede entrar a otra. */
+function boletosVigentes(datos: DatosRifas): BoletoRifa[] {
+  const canceladas = new Set(datos.rifas.filter((r) => r.estado === "cancelada").map((r) => r.id));
+  return datos.boletos.filter((b) => b.pedidoId !== null && !canceladas.has(b.rifaId));
+}
+
+/** Las que se ven en la lista (abiertas primero) y las archivadas. */
+export function repartirRifas(rifas: Rifa[]): { aLaVista: Rifa[]; archivadas: Rifa[] } {
+  const cerrada = (r: Rifa) => Number(r.estado !== "abierta");
+  return {
+    aLaVista: rifas.filter((r) => r.archivadaEn === null).sort((a, b) => cerrada(a) - cerrada(b)),
+    archivadas: rifas.filter((r) => r.archivadaEn !== null),
+  };
+}
+
+const horaDelSorteo = new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeStyle: "medium", timeZone: "America/Mexico_City" });
+export const fmtHoraDelSorteo = (instante: string): string => horaDelSorteo.format(new Date(instante));
+
+const MOTIVO_FUERA: Record<ActaSorteo["fuera"][number]["motivo"], string> = {
+  sin_pagar: "sin pagar",
+  sin_entregar: "compra sin entregar",
+  cancelada: "venta cancelada",
+};
+
+/**
+ * El acta para guardar o enseñar. Del ganador solo van los últimos 4
+ * dígitos de su teléfono: este archivo se puede compartir.
+ */
+export function textoActa(a: ActaSorteo): string {
+  const n = (x: number) => fmtNumero(x, a.boletos);
+  const numeros = a.participantes.map((p) => p.numero).join(",");
+  return [
+    "ACTA DE SORTEO · Coco & Cuero",
+    "",
+    `Rifa: ${a.rifa}`,
+    `Premio: ${a.premio}`,
+    `Fecha y hora: ${fmtHoraDelSorteo(a.sorteadoEn)} (hora del centro de México)`,
+    `Modalidad: ${a.modalidad === "azar" ? "al azar, en la base de datos" : "número sorteado por fuera"}`,
+    a.evidencia ? `De dónde salió el número: ${a.evidencia}` : null,
+    "",
+    `NÚMERO GANADOR: ${n(a.numero)}`,
+    `Ganador: ${a.ganador}${a.telefono ? ` (WhatsApp terminado en ${a.telefono.slice(-4)})` : ""}`,
+    "",
+    `PARTICIPARON ${a.participantes.length} DE ${a.boletos} NÚMEROS`,
+    ...a.participantes.map((p) => `${n(p.numero)}  ${p.nombre}`),
+    ...(a.fuera.length ? ["", `NO PARTICIPARON (${a.fuera.length})`, ...a.fuera.map((p) => `${n(p.numero)}  ${p.nombre}: ${MOTIVO_FUERA[p.motivo] ?? p.motivo}`)] : []),
+    ...(a.semilla
+      ? [
+          "",
+          "CÓMO COMPROBARLO",
+          `Semilla: ${a.semilla}`,
+          `Texto: ${a.semilla}|${numeros}`,
+          "1. Calcula el SHA-256 de ese texto.",
+          "2. Toma sus primeros 15 dígitos hexadecimales como un número.",
+          `3. Divídelo entre ${a.participantes.length}. El residuo más 1 es el lugar del ganador en la lista de participantes.`,
+        ]
+      : []),
+    "",
+  ]
+    .filter((x) => x !== null)
+    .join("\n");
+}
+
+const NOMBRE_EVENTO: Record<string, string> = {
+  creada: "Se creó la rifa",
+  editada: "Se cambiaron los datos",
+  sorteada: "Se sorteó",
+  cancelada: "Se canceló",
+  archivada: "Se archivó",
+  restaurada: "Regresó a la lista",
+  apartado: "Apartado",
+  cobrado: "Pagado",
+  pago_quitado: "Se quitó el pago",
+  liberado: "Liberado",
+  cambiado: "Cambió de datos",
+};
+
+/** "Boleto 07 · Ana · Liberado: ya no quiso" */
+export function textoEvento(e: EventoRifa, boletos: number): string {
+  const que = `${NOMBRE_EVENTO[e.tipo] ?? e.tipo}${e.motivo ? `: ${e.motivo}` : ""}`;
+  if (e.numero === null) return que;
+  if (e.tipo === "sorteada") return `${que}: ganó el ${fmtNumero(e.numero, boletos)}`;
+  if (e.tipo === "archivada" || e.tipo === "restaurada") return que;
+  return [`Boleto ${fmtNumero(e.numero, boletos)}`, e.nombre, que].filter(Boolean).join(" · ");
+}
+
+/** "3 ventas se quedaron sin su boleto." null = ninguna. */
+export function textoVentasSinBoleto(ventas: number): string | null {
+  return ventas > 0 ? (ventas === 1 ? "1 venta entregada se quedó sin su boleto." : `${ventas} ventas entregadas se quedaron sin su boleto.`) : null;
+}
+
+function exigirMotivo(motivo: string): string {
+  const m = motivo.trim();
+  if (m.length < 3) throw new ErrorDeValidacion([{ campo: "motivo", mensaje: "Escribe el motivo." }]);
+  return m.slice(0, 300);
 }
 
 /**
@@ -368,7 +467,7 @@ export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], datos: DatosRif
     frasco: rifaAutomaticaAbierta(datos, "frasco"),
     body_mist: rifaAutomaticaAbierta(datos, "body_mist"),
   };
-  const conBoleto = new Set(datos.boletos.map((b) => b.pedidoId).filter((x): x is number => x !== null));
+  const conBoleto = new Set(boletosVigentes(datos).map((b) => b.pedidoId));
   return pedidos
     .filter(
       (p) =>
@@ -387,7 +486,7 @@ export function ventasSinBoleto(r: Rifa, pedidos: PedidoAdmin[], datos: DatosRif
  * cotización entregada: un boleto por perfume) y las ventas que faltan.
  */
 export function boletosDeCompra(datos: DatosRifas, pedidoIds: number[]): { boletos: { rifa: Rifa | null; boleto: BoletoRifa }[]; sinBoleto: number[] } {
-  const porPedido = new Map(datos.boletos.filter((b) => b.pedidoId !== null).map((b) => [b.pedidoId!, b]));
+  const porPedido = new Map(boletosVigentes(datos).map((b) => [b.pedidoId!, b]));
   return {
     boletos: pedidoIds
       .map((id) => porPedido.get(id))
@@ -446,12 +545,41 @@ export class ServicioRifas {
     await this.repo.apartar(r.id, numeros, a.nombre.trim(), a.telefono.trim() ? normalizarTelefono(a.telefono) : null, a.pagado);
   }
 
-  cambiarPagado(rifaId: number, numeros: number[], pagado: boolean): Promise<void> {
-    return this.repo.cambiarPagado(rifaId, numeros, pagado);
+  cobrar(rifaId: number, numeros: number[]): Promise<void> {
+    return this.repo.cambiarPagado(rifaId, numeros, true, null);
   }
 
-  liberar(rifaId: number, numeros: number[]): Promise<void> {
-    return this.repo.liberar(rifaId, numeros);
+  async quitarPago(rifaId: number, numeros: number[], motivo: string): Promise<void> {
+    await this.repo.cambiarPagado(rifaId, numeros, false, exigirMotivo(motivo));
+  }
+
+  /** Un boleto pagado de una rifa que se vende no se libera: primero se quita el pago. */
+  async liberar(r: Rifa, boletos: BoletoRifa[], motivo: string): Promise<void> {
+    if (!r.automatica && boletos.some((b) => b.pagado)) {
+      throw new ErrorDeValidacion([{ campo: "numeros", mensaje: "Ese boleto está pagado: primero quita el pago." }]);
+    }
+    await this.repo.liberar(r.id, boletos.map((b) => b.numero), exigirMotivo(motivo));
+  }
+
+  async cancelar(rifaId: number, motivo: string): Promise<void> {
+    await this.repo.cancelar(rifaId, exigirMotivo(motivo));
+  }
+
+  archivar(rifaId: number, archivar: boolean): Promise<void> {
+    return this.repo.archivar(rifaId, archivar);
+  }
+
+  acta(rifaId: number): Promise<ActaSorteo | null> {
+    return this.repo.acta(rifaId);
+  }
+
+  historial(rifaId: number): Promise<EventoRifa[]> {
+    return this.repo.historial(rifaId);
+  }
+
+  /** Cuántas ventas entregadas se quedaron sin boleto, por rifa automática abierta. */
+  ventasSinBoleto(): Promise<Map<number, number>> {
+    return this.repo.ventasSinBoleto();
   }
 
   /** Después de registrar una venta: el cliente entra solo a la rifa automática abierta. */
@@ -475,8 +603,7 @@ export class ServicioRifas {
    * null = no había nada que dar.
    */
   async boletoAlEntregar(pedidoId: number): Promise<BoletoDeVenta | null> {
-    const { boletos } = await this.repo.cargar();
-    if (boletos.some((b) => b.pedidoId === pedidoId)) return null;
+    if (boletosVigentes(await this.repo.cargar()).some((b) => b.pedidoId === pedidoId)) return null;
     return this.repo.boletoPorVenta(pedidoId);
   }
 
@@ -496,9 +623,9 @@ export class ServicioRifas {
     return { dados, sinLugar: 0 };
   }
 
-  /** numero null = al azar entre los que participan. */
-  async sortear(r: Rifa, boletos: BoletoRifa[], numero: number | null, compras: ReadonlyMap<number, CompraDeBoleto> | null = null): Promise<number> {
-    if (r.estado !== "abierta") throw new ErrorDeValidacion([{ campo: "sorteo", mensaje: "Esta rifa ya se sorteó." }]);
+  /** numero null = al azar entre los que participan. Con número, `evidencia` dice de dónde salió. */
+  async sortear(r: Rifa, boletos: BoletoRifa[], numero: number | null, compras: ReadonlyMap<number, CompraDeBoleto> | null = null, evidencia = ""): Promise<number> {
+    if (r.estado !== "abierta") throw new ErrorDeValidacion([{ campo: "sorteo", mensaje: yaCerrada(r) }]);
     const pagados = boletos.filter((b) => b.pagado);
     if (pagados.length === 0) throw new ErrorDeValidacion([{ campo: "sorteo", mensaje: "Todavía no hay boletos pagados." }]);
     if (numero !== null && !pagados.some((b) => b.numero === numero)) {
@@ -509,7 +636,11 @@ export class ServicioRifas {
     if (numero !== null && !participa.some((b) => b.numero === numero)) {
       throw new ErrorDeValidacion([{ campo: "numeroGanador", mensaje: "Ese número es de una compra que no se ha entregado." }]);
     }
-    return this.repo.sortear(r.id, numero);
+    const de = evidencia.trim();
+    if (numero !== null && de.length < 3) {
+      throw new ErrorDeValidacion([{ campo: "evidencia", mensaje: "Escribe de dónde salió: queda en el acta." }]);
+    }
+    return this.repo.sortear(r.id, numero, numero === null ? null : de.slice(0, 500));
   }
 }
 
