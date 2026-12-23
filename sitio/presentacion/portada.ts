@@ -13,7 +13,7 @@
 import { h } from "../../compartido/dom";
 import { urlDeFoto } from "../../compartido/texto";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
-import { letreroExistencia, notasConFoto, precioDesde } from "../negocio/catalogo";
+import { explosionDe, letreroExistencia, notasConFoto, precioDesde } from "../negocio/catalogo";
 import { crearEstallido, fotoDeNota } from "./estallido";
 import { icono } from "./iconos";
 import { recortar, sinMovimiento } from "./movimiento";
@@ -86,6 +86,8 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
   const onda = h("span", { clase: "escena-onda", "aria-hidden": "true" });
   // las notas del perfume, alrededor del frasco
   const notas = crearEstallido();
+  // la imagen de explosión del perfume (sus notas en círculo), detrás del frasco
+  const explosion = h("div", { clase: "escena-explosion", "aria-hidden": "true" });
 
   const sello = h("span", { clase: "sello sello-mano escena-dato" });
   const marca = h("span", { clase: "escena-marca escena-dato" });
@@ -156,7 +158,48 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     onda.animate([{ transform: "scale(1)", opacity: 0.85 }, { transform: "scale(1.13)", opacity: 0 }], { duration: 1500, easing: suave });
   }
 
-  function mostrar(capa: HTMLElement, p: PerfumePublico, n: number) {
+  /** Una imagen de explosión que ya se empezó a pedir (la del perfume que viene). */
+  function pedirExplosion(p: PerfumePublico): HTMLImageElement | null {
+    const src = explosionDe(p);
+    return src ? h("img", { src, alt: "", decoding: "async", width: 960, height: 960 }) : null;
+  }
+
+  /**
+   * Cambia la imagen de explosión: la anterior se abre y se desvanece, la
+   * nueva estalla desde el centro (crece, se enfoca y gira un poco). Se anima
+   * la <img> misma, nunca su contenedor.
+   */
+  function estallar(img: HTMLImageElement | null) {
+    for (const vieja of explosion.querySelectorAll<HTMLImageElement>("img:not(.sale)")) {
+      vieja.classList.add("sale");
+      if (sinMovimiento() || typeof vieja.animate !== "function") vieja.remove();
+      else
+        vieja
+          .animate([{ opacity: 1 }, { opacity: 0, transform: "scale(1.12)", filter: "blur(6px)" }], { duration: SALIDA, easing: "ease-in", fill: "forwards" })
+          .finished.then(() => vieja.remove(), () => vieja.remove());
+    }
+    if (!img) return;
+    explosion.append(img);
+    if (sinMovimiento() || typeof img.animate !== "function") return;
+    const entrada = img.animate(
+      [
+        { opacity: 0, transform: "scale(.45) rotate(-14deg)", filter: "blur(14px)" },
+        { opacity: 1, transform: "scale(1.06) rotate(2deg)", filter: "blur(0px)", offset: 0.6 },
+        { opacity: 1, transform: "scale(1) rotate(0deg)", filter: "blur(0px)" },
+      ],
+      { duration: 1500, easing: "cubic-bezier(.2,.9,.25,1)", fill: "backwards" },
+    );
+    // si todavía no llega, espera oculta y estalla en cuanto está lista
+    if (!img.complete) {
+      entrada.pause();
+      img.decode().then(
+        () => entrada.play(),
+        () => img.remove(),
+      );
+    }
+  }
+
+  function mostrar(capa: HTMLElement, p: PerfumePublico, n: number, fondo: HTMLImageElement | null) {
     const primera = actual < 0;
     for (const vieja of escena.querySelectorAll<HTMLElement>(".escena-foto")) {
       if (vieja === capa) continue;
@@ -165,7 +208,9 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     }
     capa.classList.remove("entra");
     actual = n;
-    notas.mostrar(notasConFoto(p));
+    // con imagen de explosión propia, las notas sueltas no hacen falta
+    estallar(fondo);
+    notas.mostrar(fondo ? [] : notasConFoto(p));
     if (primera || sinMovimiento()) escribir(p, n);
     else {
       // los datos se apagan un instante, cambian y vuelven uno tras otro
@@ -185,7 +230,10 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       const previa = new Image();
       previa.addEventListener("load", () => void recortar(previa), { once: true });
       previa.src = sigue;
-      for (const clave of notasConFoto(lista[(n + 1) % lista.length]!)) new Image().src = fotoDeNota(clave);
+      const siguiente = lista[(n + 1) % lista.length]!;
+      const fondoQueSigue = explosionDe(siguiente);
+      if (fondoQueSigue) new Image().src = fondoQueSigue;
+      else for (const clave of notasConFoto(siguiente)) new Image().src = fotoDeNota(clave);
     }
   }
 
@@ -197,6 +245,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     pausar("cargando", true);
     const img = conPiso(h("img", { src: urlDeFoto(p.imagenUrl) ?? "", alt: `${p.marca} ${p.nombre}`, decoding: "async", width: 600, height: 600 }));
     const capa = h("div", { clase: "escena-foto entra" }, img);
+    const fondo = pedirExplosion(p);
     // una foto que no llega no detiene la portada: ese perfume se salta
     let errores = 0;
     const saltar = () => {
@@ -230,7 +279,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
           .finally(() => {
             // un cuadro después, para que la entrada parta de su estado oculto
             requestAnimationFrame(() => {
-              if (mio === turno) mostrar(capa, p, n);
+              if (mio === turno) mostrar(capa, p, n, fondo);
               else capa.remove();
             });
           });
@@ -323,7 +372,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       if (!lista.length) return;
       if (!montada) {
         montada = true;
-        escena.append(onda, notas.capa, ficha, pasos);
+        escena.append(explosion, onda, notas.capa, ficha, pasos);
       }
       pasos.hidden = lista.length < 2;
       actual = -1;

@@ -14,6 +14,9 @@ import {
   notasConFoto,
   claveDeNota,
   NOTAS_CON_FOTO,
+  EXPLOSIONES,
+  explosionDe,
+  hayExistencia,
 } from "../sitio/negocio/catalogo";
 
 const nota = (n: string, familia: string | null) => ({ nota: n, familia });
@@ -152,41 +155,56 @@ describe("protagonistas (los perfumes que pasan por la portada)", () => {
     conPiezas(40, 0),
   ];
 
-  test("si hay suficientes en mano, solo salen los que hay en mano", () => {
-    const lista = protagonistas(mixto, 5);
-    expect(lista).toHaveLength(8);
-    expect(lista.every((x) => x.presentaciones.some((y) => (y.piezas ?? 0) > 0))).toBe(true);
+  test("salen perfumes haya o no en mano (variedad), sin inventar disponibilidad", () => {
+    const lista = protagonistas(mixto, 5, 18, {});
+    expect(lista).toHaveLength(18);
+    expect(lista.some((x) => hayExistencia(x))).toBe(true);
+    expect(lista.some((x) => !hayExistencia(x))).toBe(true);
   });
   test("no pasa del tope", () => {
     const muchos = Array.from({ length: 30 }, (_, i) => conPiezas(i + 1, 3));
-    expect(protagonistas(muchos, 5)).toHaveLength(18);
-    expect(protagonistas(muchos, 5, 4)).toHaveLength(4);
+    expect(protagonistas(muchos, 5, 18, {})).toHaveLength(18);
+    expect(protagonistas(muchos, 5, 4, {})).toHaveLength(4);
   });
-  test("con pocos en mano se completa con otros del catálogo, y los de en mano van primero", () => {
-    const pocos = [conPiezas(1, 2), conPiezas(2, 1), ...Array.from({ length: 12 }, (_, i) => conPiezas(i + 20, null))];
-    const lista = protagonistas(pocos, 5);
-    expect(lista).toHaveLength(6);
-    expect(lista.slice(0, 2).map((x) => x.id).sort()).toEqual([1, 2]);
-    expect(new Set(lista.map((x) => x.id)).size).toBe(6);
+  test("los que tienen imagen de explosión van primero", () => {
+    const lista = protagonistas(mixto, 5, 18, { 25: "a", 3: "b" });
+    expect(lista.slice(0, 2).map((x) => x.id).sort((a, b) => a - b)).toEqual([3, 25]);
+    expect(new Set(lista.map((x) => x.id)).size).toBe(18);
   });
-  test("sin existencia registrada salen perfumes del catálogo (sin inventar disponibilidad)", () => {
-    const sobrePedido = Array.from({ length: 10 }, (_, i) => conPiezas(i + 1, null));
-    const lista = protagonistas(sobrePedido, 5);
-    expect(lista).toHaveLength(6);
-    expect(lista.some((x) => x.presentaciones.some((y) => (y.piezas ?? 0) > 0))).toBe(false);
-  });
-  test("nunca salen perfumes sin foto ni los que solo se venden en decant", () => {
-    const lista = protagonistas([conPiezas(1, 3, { imagenUrl: null }), conPiezas(2, 3, { soloDecant: true }), conPiezas(3, 3)], 5);
-    expect(lista.map((x) => x.id)).toEqual([3]);
+  test("sin estuches, sin perfumes sin precio, sin foto ni solo decant", () => {
+    const lista = protagonistas(
+      [
+        conPiezas(1, 3, { nombre: "Asad Estuche 3 piezas" }),
+        p({ id: 3, presentaciones: [] }),
+        conPiezas(4, 3, { imagenUrl: null }),
+        conPiezas(5, 3, { soloDecant: true }),
+        conPiezas(6, null, { nombre: "Asad" }),
+      ],
+      5,
+      18,
+      {},
+    );
+    expect(lista.map((x) => x.id)).toEqual([6]);
   });
   test("el mismo día sale el mismo orden; otro día cambia", () => {
     const hoy = semillaDelDia(new Date(2026, 11, 19));
     expect(protagonistas(mixto, hoy).map((x) => x.id)).toEqual(protagonistas(mixto, hoy).map((x) => x.id));
-    const dias = [0, 1, 2, 3, 4].map((d) => protagonistas(mixto, hoy + d).map((x) => x.id).join());
+    const dias = [0, 1, 2, 3, 4].map((d) => protagonistas(mixto, hoy + d, 8, {}).map((x) => x.id).join());
     expect(new Set(dias).size).toBeGreaterThan(1);
   });
   test("catálogo vacío: lista vacía", () => {
     expect(protagonistas([], 1)).toEqual([]);
+  });
+});
+
+describe("imagen de explosión del perfume", () => {
+  test("solo los que la tienen, con su archivo", () => {
+    expect(explosionDe(p({ id: 18 }), { 18: "yara" })).toBe("/assets/img/explosiones/yara.webp");
+    expect(explosionDe(p({ id: 7 }), { 18: "yara" })).toBeNull();
+  });
+  test("cada imagen de EXPLOSIONES existe en publico/assets/img/explosiones", async () => {
+    const { existsSync } = await import("node:fs");
+    for (const archivo of Object.values(EXPLOSIONES)) expect(existsSync(`publico/assets/img/explosiones/${archivo}.webp`), archivo).toBe(true);
   });
 });
 

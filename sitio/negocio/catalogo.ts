@@ -612,16 +612,42 @@ export function notasConFoto(p: PerfumePublico, conFoto: readonly string[] = NOT
 export const TOPE_PROTAGONISTAS = 18;
 
 /**
- * Los perfumes que pasan por la portada, uno a la vez. Primero los que
- * hay en mano (son los que se pueden entregar hoy); si son pocos, se
- * completa con otros del catálogo. Todos con foto, variados y en un orden
- * que cambia cada día (vitrina).
+ * Perfumes que tienen su propia imagen de explosión (sus notas en círculo,
+ * detrás del frasco de la portada): id del perfume → nombre del archivo en
+ * publico/assets/img/explosiones/<archivo>.webp.
  */
-export function protagonistas(perfumes: PerfumePublico[], semilla: number, tope = TOPE_PROTAGONISTAS, minimo = 6): PerfumePublico[] {
-  const enMano = vitrina(perfumes.filter(hayExistencia), tope, semilla);
-  if (enMano.length >= Math.min(minimo, tope)) return enMano;
-  const otros = vitrina(perfumes.filter((p) => !hayExistencia(p)), Math.min(minimo, tope) - enMano.length, semilla);
-  return [...enMano, ...otros];
+export const EXPLOSIONES: Readonly<Record<number, string>> = {
+  3: "asad",
+  5: "asad-bourbon",
+  18: "yara",
+  19: "yara-elixir",
+  21: "mandarin-sky",
+  62: "9am-dive",
+};
+
+/** La imagen de explosión del perfume, o null si todavía no tiene. */
+export function explosionDe(p: PerfumePublico, explosiones: Readonly<Record<number, string>> = EXPLOSIONES): string | null {
+  const archivo = explosiones[p.id];
+  return archivo ? `/assets/img/explosiones/${archivo}.webp` : null;
+}
+
+/**
+ * Los perfumes que pasan por la portada, uno a la vez: todos los de
+ * presentación individual (sin estuches), haya o no en mano, para que haya
+ * variedad. Van primero los que ya tienen su imagen de explosión y luego
+ * los demás. Todos con foto y precio, variados y en un orden que cambia
+ * cada día (vitrina).
+ */
+export function protagonistas(
+  perfumes: PerfumePublico[],
+  semilla: number,
+  tope = TOPE_PROTAGONISTAS,
+  explosiones: Readonly<Record<number, string>> = EXPLOSIONES,
+): PerfumePublico[] {
+  const individuales = perfumes.filter((p) => !esEstuche(p) && p.presentaciones.length > 0);
+  const conImagen = vitrina(individuales.filter((p) => explosionDe(p, explosiones)), tope, semilla);
+  const resto = vitrina(individuales.filter((p) => !explosionDe(p, explosiones)), tope - conImagen.length, semilla);
+  return [...conImagen, ...resto];
 }
 
 /** Fotos de muestra para una tarjeta de filtro (p. ej. "Dama"). */
