@@ -206,6 +206,8 @@ export interface RepositorioLealtad {
   crearEnlaceContrasena(clienteId: number): Promise<{ codigo: string; venceEn: string }>;
 }
 
+export type PasoDelGanador = "avisado" | "entregado";
+
 export interface RepositorioRifas {
   /** Todas las rifas (la más nueva primero) con sus boletos apartados. Solo admin. */
   cargar(): Promise<DatosRifas>;
@@ -219,6 +221,8 @@ export interface RepositorioRifas {
   cancelar(rifaId: number, motivo: string): Promise<void>;
   /** Saca de la lista (o regresa) una sorteada o cancelada. */
   archivar(rifaId: number, archivar: boolean): Promise<void>;
+  /** Anota (o quita) que ya le avisaste al ganador o que ya tiene su premio. */
+  marcarGanador(rifaId: number, paso: PasoDelGanador, hecho: boolean): Promise<void>;
   /** null = se sorteó antes de que hubiera actas, o falta la migración 045. */
   acta(rifaId: number): Promise<ActaSorteo | null>;
   /** Lo último que pasó en la rifa, lo más nuevo primero. */

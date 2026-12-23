@@ -1319,7 +1319,35 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-sin { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--linea); font-size: 14px; cursor: pointer; }
 .rifa-sin input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--cuero); }
 .rifa-siguiente { margin-top: 10px; }
-.rifa-faltan { margin: 6px 0 0; font-size: 13px; font-weight: 500; color: var(--bajo); }
+.rifa-por-hacer { margin-bottom: 20px; }
+.rifa-por-hacer h2 { margin: 0 0 8px; }
+.rifa-por-hacer .panel-ayuda { margin: 0; }
+.rifa-pendientes { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rifa-pendiente {
+  display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px;
+  width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--linea); border-radius: 12px;
+  background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer;
+}
+.rifa-pendiente:hover { border-color: var(--caramelo); }
+.rifa-pendiente-rifa { font-weight: 500; }
+.rifa-pendiente-texto { color: var(--tinta-suave); }
+.rifa-pendiente.urgente { background: var(--justo-fondo); border-color: transparent; }
+.rifa-pendiente.urgente .rifa-pendiente-texto { color: var(--tinta); }
+.rifa-filtros { margin: 0; }
+.rifa-tarjeta-texto .renglon-marca, .rifa-tarjeta-texto .renglon-titulo, .rifa-tarjeta-texto .renglon-detalle { margin: 0 0 4px; }
+.renglon-marca.rifa-lista-ya { color: var(--sano); font-weight: 600; }
+.rifa-hallados { margin: 6px 0 0; font-size: 14px; font-weight: 500; color: var(--cuero); overflow-wrap: anywhere; }
+.rifa-cuentas { margin-top: 28px; }
+.rifa-cuentas h2 { margin: 0 0 10px; font-size: 20px; }
+.rifa-cuentas .indicadores { margin-bottom: 0; }
+.rifa-seguimiento { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.rifa-seguimiento li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.rifa-seguimiento .hecho { color: var(--sano); }
+@media (max-width: 680px) {
+  .rifa-pendiente { grid-template-columns: minmax(0, 1fr) auto; }
+  .rifa-pendiente-texto { grid-column: 1; }
+  .rifa-pendiente-ir { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
 .rifa-archivadas { margin-top: 24px; }
 .rifa-archivadas summary, .rifa-historial-caja summary { cursor: pointer; padding: 8px 0; font-size: 15px; }
 .rifa-acta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin: 0 0 18px; }

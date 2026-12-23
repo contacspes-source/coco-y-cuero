@@ -355,8 +355,8 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
   }
 
   async renombrarBoletosDePedidos(ids: number[], nombre: string, telefono: string | null): Promise<void> {
-    // con RLS, los boletos de rifas ya sorteadas simplemente no cambian
-    revisar(await supabase().from("rifa_boleto").update({ nombre: nombre.trim().slice(0, 80), telefono }).in("pedido_id", ids).select("numero"));
+    // los boletos de rifas ya sorteadas no cambian
+    revisar(await supabase().rpc("renombrar_boletos", { p_pedidos: ids, p_nombre: nombre, p_telefono: telefono }));
   }
 
   async guardarNotaInterna(pedidoId: number, nota: string | null): Promise<void> {

@@ -1,7 +1,7 @@
 /**
  * Rifas: crea la rifa, aparta boletos tocando los números, cobra y sortea.
  *
- *   Lista de rifas → toca una para abrirla
+ *   Centro de control (rifas-control.ts) → toca una rifa o un pendiente para abrirla
  *   Dentro, en pestañas (para no tener todo abierto a la vez):
  *     Boletos     → la cuadrícula: toca números libres para apartarlos,
  *                   o uno ocupado para ver de quién es, qué compró, cobrarlo o liberarlo
@@ -22,7 +22,6 @@ import {
   fmtNumero,
   mensajeComprador,
   mensajeGanador,
-  repartirRifas,
   resumenRifa,
   rifaNueva,
   textoActa,
@@ -46,6 +45,7 @@ import { estado, recargar, servicios } from "../estado";
 import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, pedirMotivo, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
+import { comoEntran, fotoPremio, pantallaControl } from "./rifas-control";
 
 type Pestana = "boletos" | "compradores" | "sorteo" | "datos";
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
@@ -58,6 +58,8 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
 // la pestaña se recuerda mientras el panel esté abierto (por rifa)
 let pestana: Pestana = "boletos";
 let ultimaAbierta: number | null = null;
+// el boleto que buscaste en el centro de control: se abre ya elegido
+let porVer: number | null = null;
 
 const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 
@@ -91,6 +93,10 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     // sin las compras la rifa se usa igual: solo no se ve el detalle
     const r = datos.rifas.find((x) => x.id === abierta);
     acta = null;
+    if (abierta === null) {
+      const canceladas = new Set(datos.rifas.filter((x) => x.estado === "cancelada").map((x) => x.id));
+      compras = await servicios.rifas.comprasDeBoletos(datos.boletos.filter((b) => !canceladas.has(b.rifaId))).catch(() => null);
+    }
     if (r) {
       [compras, acta] = await Promise.all([
         servicios.rifas.comprasDeBoletos(boletosDe(datos, r.id)).catch(() => null),
@@ -126,92 +132,22 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     location.hash = id === null ? "#/rifas" : `#/rifas/${id}`;
   }
 
-  // ---------------------------------------------------------- lista
+  // ---------------------------------------------------------- centro de control
   function pintarLista() {
-    const { aLaVista: rifas, archivadas } = repartirRifas(datos.rifas);
     vaciar(
       raiz,
-      h(
-        "header",
-        { clase: "vista-cabecera" },
-        h("div", null, h("h1", null, "Rifas"), h("p", { clase: "vista-sub" }, "Aparta boletos tocando los números, cobra y sortea.")),
-        h("div", { clase: "vista-acciones" }, h("button", { type: "button", clase: "boton boton-primario", al: { click: () => abrir("nueva") } }, "＋ Nueva rifa")),
-      ),
-      rifas.length
-        ? h("div", { clase: "rifa-lista" }, rifas.map(tarjetaRifa))
-        : archivadas.length
-          ? h("div", { clase: "vacio" }, h("p", null, "No tienes rifas abiertas."))
-          : h(
-            "div",
-            { clase: "vacio" },
-            h("p", null, "Aún no tienes rifas."),
-            h("p", { clase: "panel-ayuda" }, "Crea una con el premio, el precio del boleto y cuántos números hay. Después vas apartando números a nombre de cada quien."),
-            h("button", { type: "button", clase: "boton boton-primario", al: { click: () => abrir("nueva") } }, "＋ Crear mi primera rifa"),
-          ),
-      archivadas.length
-        ? h("details", { clase: "rifa-archivadas" }, h("summary", null, `Archivadas (${archivadas.length})`), h("div", { clase: "rifa-lista" }, archivadas.map(tarjetaRifa)))
-        : null,
-    );
-  }
-
-  /** "boleto $50" o "1 boleto por cada decant vendido" */
-  const comoEntran = (r: Pick<Rifa, "automatica" | "precioBoleto">) =>
-    r.automatica ? `1 boleto por ${NOMBRE_TIPO_AUTOMATICA[r.automatica].cada}` : `boleto ${fmtPesos(r.precioBoleto)}`;
-
-  function fotoPremio(r: Pick<Rifa, "presentacionId">, clase = "mini"): HTMLElement | null {
-    if (r.presentacionId === null) return null;
-    const p = estado.perfumes.find((x) => x.presentaciones.some((pr) => pr.id === r.presentacionId));
-    return p ? miniatura(p.imagenUrl, "", clase) : null;
-  }
-
-  function tarjetaRifa(r: Rifa): HTMLElement {
-    const b = boletosDe(datos, r.id);
-    const s = resumenRifa(r, b);
-    const fecha = fmtFechaSorteo(r.fechaSorteo);
-    const ganador = r.ganador !== null ? b.find((x) => x.numero === r.ganador) : undefined;
-    const faltan = textoVentasSinBoleto(faltantes.get(r.id) ?? 0);
-    return h(
-      "button",
-      { type: "button", clase: `rifa-tarjeta${r.estado === "abierta" ? "" : " sorteada"}`, al: { click: () => abrir(r.id) } },
-      fotoPremio(r) ?? h("div", { clase: "mini rifa-icono", "aria-hidden": "true" }, "🎟️"),
-      h(
-        "div",
-        { clase: "rifa-tarjeta-texto" },
-        h("p", { clase: "renglon-marca" }, r.estado === "sorteada" ? "Sorteada" : r.estado === "cancelada" ? "Cancelada" : fecha ? `Sorteo: ${fecha}` : "Abierta"),
-        h("p", { clase: "renglon-titulo" }, r.nombre),
-        h(
-          "p",
-          { clase: "renglon-detalle" },
-          r.estado === "sorteada" && r.ganador !== null
-            ? `Ganó el ${fmtNumero(r.ganador, r.boletos)}${ganador ? ` · ${ganador.nombre}` : ""}`
-            : r.cancelacionMotivo ?? `${r.premio} · ${comoEntran(r)}`,
-        ),
-        faltan ? h("p", { clase: "rifa-faltan" }, faltan) : null,
-        barra(s.pagados, s.apartados, r.boletos),
-      ),
-      h(
-        "div",
-        { clase: "rifa-tarjeta-cifras" },
-        h("strong", null, `${s.apartados}/${r.boletos}`),
-        h("span", null, r.automatica ? `automática · ${NOMBRE_TIPO_AUTOMATICA[r.automatica].plural}` : `${fmtPesos(s.recaudado)} cobrado`),
-      ),
-    );
-  }
-
-  /** La CSP no deja usar style="…": el ancho se pone por CSSOM. */
-  function ancho(el: HTMLElement, valor: string): HTMLElement {
-    el.style.width = valor;
-    return el;
-  }
-
-  /** barra de avance: pagados (oscuro) + apartados sin pagar (claro) */
-  function barra(pagados: number, apartados: number, total: number): HTMLElement {
-    const pct = (n: number) => `${Math.min(100, (n / total) * 100).toFixed(1)}%`;
-    return h(
-      "div",
-      { clase: "rifa-barra", role: "img", "aria-label": `${apartados} de ${total} apartados, ${pagados} pagados` },
-      ancho(h("span", { clase: "rifa-barra-pagado" }), pct(pagados)),
-      ancho(h("span", { clase: "rifa-barra-apartado" }), pct(apartados - pagados)),
+      ...pantallaControl({
+        datos,
+        compras,
+        faltantes,
+        nueva: () => abrir("nueva"),
+        abrir: (id, enPestana, numero) => {
+          pestana = enPestana;
+          ultimaAbierta = id;
+          porVer = numero ?? null;
+          abrir(id);
+        },
+      }),
     );
   }
 
@@ -499,7 +435,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   function seccionBoletos(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const porNumero = new Map(b.map((x) => [x.numero, x]));
     const seleccion = new Set<number>();
-    let viendo: number | null = null;
+    let viendo: number | null = porVer !== null && porNumero.has(porVer) ? porVer : null;
+    porVer = null;
     const abiertaR = r.estado === "abierta";
 
     const detalle = h("div", { clase: "rifa-detalle" });
@@ -998,6 +935,36 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     return boton;
   }
 
+  /** Lo que sigue después de sortear. Lo marcas tú: abrir WhatsApp no significa que el mensaje se mandó. */
+  function seccionSeguimiento(r: Rifa): HTMLElement {
+    const paso = (clave: "avisado" | "entregado", fecha: string | null, pendiente: string, hecho: string, marcar: string) => {
+      const boton: HTMLButtonElement = h("button", { type: "button", clase: `boton boton-chico ${fecha ? "boton-fantasma" : "boton-primario"}` }, fecha ? "Quitar marca" : marcar);
+      boton.addEventListener("click", () =>
+        void conBotonOcupado(boton, "Guardando…", async () => {
+          try {
+            await servicios.rifas.marcarGanador(r.id, clave, fecha === null);
+            avisar(fecha ? "Marca quitada." : `${hecho}.`, "exito");
+            await refrescar();
+          } catch (e) {
+            fallo(e);
+          }
+        }),
+      );
+      return h("li", { clase: fecha ? "hecho" : "" }, h("span", null, fecha ? `✓ ${hecho}` : pendiente, fecha ? h("span", { clase: "renglon-detalle" }, ` · ${fechaCorta.format(new Date(fecha))}`) : null), boton);
+    };
+    return h(
+      "section",
+      { clase: "panel" },
+      h("h2", null, "Después del sorteo"),
+      h(
+        "ul",
+        { clase: "rifa-seguimiento" },
+        paso("avisado", r.ganadorAvisadoEn, "Avisarle a quien ganó", "Ya le avisaste", "Ya le avisé"),
+        paso("entregado", r.premioEntregadoEn, "Entregar el premio", "Premio entregado", "Ya lo entregué"),
+      ),
+    );
+  }
+
   /** Qué pasó en el sorteo, tal como lo guardó la base. */
   function seccionActa(r: Rifa): HTMLElement {
     if (!acta) return h("section", { clase: "panel" }, h("h2", null, "Acta del sorteo"), h("p", { clase: "panel-ayuda" }, "No se encontró el acta de esta rifa. Recarga la página; si sigue igual, se sorteó antes de que existieran las actas."));
@@ -1063,6 +1030,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           wa ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Avisarle que ganó") : null,
           botonSiguiente(r),
         ),
+        seccionSeguimiento(r),
         seccionActa(r),
       );
     }
