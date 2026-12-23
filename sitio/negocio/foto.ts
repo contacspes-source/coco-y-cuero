@@ -132,100 +132,89 @@ export function cajaDelProducto(px: ArrayLike<number>, ancho: number, alto: numb
   return { arriba: arriba / alto, abajo: (abajo + 1) / alto, izquierda: izquierda / ancho, derecha: (derecha + 1) / ancho };
 }
 
+/** Una tira vertical de la silueta, en fracciones de la foto (0 a 1). */
+export interface TiraDeFoto {
+  izquierda: number;
+  derecha: number;
+  arriba: number;
+  abajo: number;
+}
+
 /**
- * Hasta dónde baja lo dibujado en cada franja vertical de una imagen
- * transparente (`franjas` franjas, fracción del alto; -1 si la franja
- * está vacía). Sirve para acomodar la corona de notas sobre el frasco:
- * sus puntas pueden bajar a los lados, pero no encimarse.
+ * La silueta del producto en tiras verticales: en cada una, de dónde a dónde
+ * llega. Con ella un ingrediente puede acomodarse en el hueco que queda sobre
+ * un frasco bajo junto a su caja. Pide una foto ya recortada (transparente).
  */
-export function perfilDeAbajo(px: ArrayLike<number>, ancho: number, alto: number, franjas: number): number[] {
-  const perfil = new Array<number>(franjas).fill(-1);
-  if (ancho < 1 || alto < 1 || px.length < ancho * alto * 4) return perfil;
-  for (let x = 0; x < ancho; x++) {
-    const f = Math.min(franjas - 1, Math.floor((x / ancho) * franjas));
-    for (let y = alto - 1; y >= 0; y--) {
-      if (px[(y * ancho + x) * 4 + 3]! < 40) continue;
-      perfil[f] = Math.max(perfil[f]!, (y + 1) / alto);
-      break;
+export function siluetaDelProducto(px: ArrayLike<number>, ancho: number, alto: number, tiras: number): TiraDeFoto[] {
+  const r: TiraDeFoto[] = [];
+  for (let t = 0; t < tiras; t++) {
+    const desde = Math.floor((t * ancho) / tiras);
+    const hasta = Math.max(desde + 1, Math.floor(((t + 1) * ancho) / tiras));
+    let arriba = -1;
+    let abajo = -1;
+    for (let y = 0; y < alto; y++) {
+      let llenos = 0;
+      for (let x = desde; x < hasta; x++) if (px[(y * ancho + x) * 4 + 3]! >= 40) llenos++;
+      if (!llenos) continue;
+      if (arriba < 0) arriba = y;
+      abajo = y;
     }
+    if (arriba >= 0) r.push({ izquierda: desde / ancho, derecha: hasta / ancho, arriba: arriba / alto, abajo: (abajo + 1) / alto });
   }
-  return perfil;
+  return r;
 }
 
-/** La corona de notas de un perfume, medida en su imagen cuadrada. */
-export interface CoronaMedida {
+export interface FotoMedida {
+  /** dónde está el producto dentro de la foto */
   caja: CajaDeFoto;
-  /** perfilDeAbajo de la imagen */
-  perfil: number[];
+  /** tamaño natural de la foto */
+  ancho: number;
+  alto: number;
 }
 
-/** Un cuadrado en pixeles de la escena (la corona o el cuadro del frasco). */
-export interface Cuadro {
+export interface ZonaDelFrasco {
+  izquierda: number;
+  derecha: number;
+  piso: number;
+  /** dónde se quiere el centro del producto */
+  eje: number;
+  anchoMaximo: number;
+  altoMaximo: number;
+  /** superficie que no debe pasar: las cajas cuadradas llenan más que un frasco */
+  areaMaxima: number;
+}
+
+/** Cuánto sube un producto bajito (parte del alto que no usó). */
+const SUBE = 0.24;
+
+export interface Encuadre {
+  /** el cuadro de la foto (cuadrado, `object-fit: contain`) */
   x: number;
   y: number;
   lado: number;
-}
-
-/** El cuadro del frasco como lo deja estilos.css, y cómo queda su foto dentro. */
-export interface FrascoEnEscena {
-  /** centro horizontal y orilla de abajo del cuadro, en px */
-  centro: number;
-  base: number;
-  /** lado del cuadro, en px */
-  lado: number;
-  /** ancho y alto de la foto dentro del cuadro (object-fit: contain), en fracción del lado */
-  fotoAncho: number;
-  fotoAlto: number;
-  /** el producto dentro de la foto */
-  caja: CajaDeFoto;
-  /** cuánto baja la foto para apoyarse en el piso, en fracción del lado */
-  baja: number;
+  /** el rectángulo que ocupa el producto ya en la escena */
+  producto: { x: number; y: number; ancho: number; alto: number };
 }
 
 /**
- * Acomoda la corona de notas y el frasco juntos para que todas las
- * coronas se vean del mismo tamaño: la corona va arriba, con un ancho fijo
- * (`anchoCorona` px de contenido) y centrada con el frasco; el frasco se
- * achica lo necesario (apoyado en su misma base) para quedar debajo de
- * ella con `aire` px, sin encimarse. Las puntas de la corona pueden bajar
- * a los lados del frasco. Si ni con el frasco al mínimo cabe, la corona se
- * achica un poco.
+ * Encuadra el producto, no su foto: así un frasco bajo y ancho pesa en la
+ * portada lo mismo que uno alto. Llena lo más que puede la zona, con la base
+ * en `zona.piso` y lo más cerca posible de `eje`. Uno bajito sube un poco,
+ * para no dejar vacía la mitad de arriba. La foto se apoya en la orilla de
+ * abajo de su cuadro (piso.ts), por eso la base del producto es la del cuadro.
  */
-export function acomodarCorona(
-  corona: CoronaMedida,
-  frasco: FrascoEnEscena,
-  escena: { ancho: number; techo: number },
-  anchoCorona: number,
-  aire: number,
-  frascoMinimo = 0.6,
-): { corona: Cuadro; frasco: Cuadro } | null {
-  const { caja, perfil } = corona;
-  const contenido = caja.derecha - caja.izquierda;
-  if (contenido <= 0 || frasco.lado <= 0 || escena.ancho <= 0 || anchoCorona <= 0 || !perfil.length) return null;
-  const p = frasco.caja;
-  let ancho = Math.min(anchoCorona, escena.ancho * 0.96);
-  for (let vuelta = 0; vuelta < 12; vuelta++, ancho *= 0.92) {
-    const lado = ancho / contenido;
-    let x = frasco.centro - (lado * (caja.izquierda + caja.derecha)) / 2;
-    x = Math.min(Math.max(x, -lado * caja.izquierda), escena.ancho - lado * caja.derecha);
-    const y = escena.techo - lado * caja.arriba;
-    for (let s = 1; s >= frascoMinimo - 1e-9; s -= 0.02) {
-      const l = frasco.lado * s;
-      const fx = frasco.centro - l / 2;
-      const fy = frasco.base - l;
-      const x0 = fx + (l * (1 - frasco.fotoAncho)) / 2 + p.izquierda * frasco.fotoAncho * l;
-      const x1 = fx + (l * (1 - frasco.fotoAncho)) / 2 + p.derecha * frasco.fotoAncho * l;
-      const y0 = fy + (l * (1 - frasco.fotoAlto)) / 2 + p.arriba * frasco.fotoAlto * l + frasco.baja * l;
-      // ¿lo que pasa por encima del frasco queda arriba de su tapa, con aire?
-      const libre = perfil.every((fondo, i) => {
-        if (fondo < 0) return true;
-        const izq = x + (lado * i) / perfil.length;
-        const der = x + (lado * (i + 1)) / perfil.length;
-        if (der < x0 - aire || izq > x1 + aire) return true;
-        return y + lado * fondo <= y0 - aire;
-      });
-      if (libre) return { corona: { x, y, lado }, frasco: { x: fx, y: fy, lado: l } };
-    }
-  }
-  return null;
+export function encuadrar(foto: FotoMedida, zona: ZonaDelFrasco): Encuadre | null {
+  const mayor = Math.max(foto.ancho, foto.alto);
+  const fw = ((foto.caja.derecha - foto.caja.izquierda) * foto.ancho) / mayor;
+  const fh = ((foto.caja.abajo - foto.caja.arriba) * foto.alto) / mayor;
+  const hueco = zona.derecha - zona.izquierda;
+  if (!(fw > 0 && fh > 0 && hueco > 0 && zona.altoMaximo > 0)) return null;
+  const lado = Math.min(Math.min(hueco, zona.anchoMaximo) / fw, zona.altoMaximo / fh, Math.sqrt(zona.areaMaxima / (fw * fh)));
+  const ancho = fw * lado;
+  const alto = fh * lado;
+  const centro = Math.min(Math.max(zona.eje, zona.izquierda + ancho / 2), zona.derecha - ancho / 2);
+  const piso = zona.piso - (zona.altoMaximo - alto) * SUBE;
+  // el producto no siempre viene centrado en su foto
+  const enLaFoto = 0.5 + (((foto.caja.izquierda + foto.caja.derecha) / 2 - 0.5) * foto.ancho) / mayor;
+  return { x: centro - enLaFoto * lado, y: piso - lado, lado, producto: { x: centro - ancho / 2, y: piso - alto, ancho, alto } };
 }

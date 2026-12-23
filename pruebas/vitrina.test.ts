@@ -11,11 +11,6 @@ import {
   iniciarRotacion,
   siguienteCambio,
   protagonistas,
-  notasConFoto,
-  claveDeNota,
-  NOTAS_CON_FOTO,
-  EXPLOSIONES,
-  explosionDe,
   hayExistencia,
 } from "../sitio/negocio/catalogo";
 
@@ -147,6 +142,7 @@ describe("vitrina que rota", () => {
 });
 
 describe("protagonistas (los perfumes que pasan por la portada)", () => {
+  const ninguno = () => false;
   const conPiezas = (id: number, piezas: number | null, extra: Partial<PerfumePublico> = {}) =>
     p({ id, presentaciones: [{ id, ml: 100, precio: 1000, piezas }], ...extra });
   const mixto = [
@@ -156,18 +152,18 @@ describe("protagonistas (los perfumes que pasan por la portada)", () => {
   ];
 
   test("salen perfumes haya o no en mano (variedad), sin inventar disponibilidad", () => {
-    const lista = protagonistas(mixto, 5, 18, {});
+    const lista = protagonistas(mixto, 5, 18, ninguno);
     expect(lista).toHaveLength(18);
     expect(lista.some((x) => hayExistencia(x))).toBe(true);
     expect(lista.some((x) => !hayExistencia(x))).toBe(true);
   });
   test("no pasa del tope", () => {
     const muchos = Array.from({ length: 30 }, (_, i) => conPiezas(i + 1, 3));
-    expect(protagonistas(muchos, 5, 18, {})).toHaveLength(18);
-    expect(protagonistas(muchos, 5, 4, {})).toHaveLength(4);
+    expect(protagonistas(muchos, 5, 18, ninguno)).toHaveLength(18);
+    expect(protagonistas(muchos, 5, 4, ninguno)).toHaveLength(4);
   });
-  test("los que tienen imagen de explosión van primero", () => {
-    const lista = protagonistas(mixto, 5, 18, { 25: "a", 3: "b" });
+  test("los que tienen suficientes ingredientes con foto van primero", () => {
+    const lista = protagonistas(mixto, 5, 18, (x) => x.id === 25 || x.id === 3);
     expect(lista.slice(0, 2).map((x) => x.id).sort((a, b) => a - b)).toEqual([3, 25]);
     expect(new Set(lista.map((x) => x.id)).size).toBe(18);
   });
@@ -182,54 +178,17 @@ describe("protagonistas (los perfumes que pasan por la portada)", () => {
       ],
       5,
       18,
-      {},
+      ninguno,
     );
     expect(lista.map((x) => x.id)).toEqual([6]);
   });
   test("el mismo día sale el mismo orden; otro día cambia", () => {
     const hoy = semillaDelDia(new Date(2026, 11, 19));
     expect(protagonistas(mixto, hoy).map((x) => x.id)).toEqual(protagonistas(mixto, hoy).map((x) => x.id));
-    const dias = [0, 1, 2, 3, 4].map((d) => protagonistas(mixto, hoy + d, 8, {}).map((x) => x.id).join());
+    const dias = [0, 1, 2, 3, 4].map((d) => protagonistas(mixto, hoy + d, 8, ninguno).map((x) => x.id).join());
     expect(new Set(dias).size).toBeGreaterThan(1);
   });
   test("catálogo vacío: lista vacía", () => {
     expect(protagonistas([], 1)).toEqual([]);
   });
-});
-
-describe("imagen de explosión del perfume", () => {
-  test("solo los que la tienen, con su archivo", () => {
-    expect(explosionDe(p({ id: 18 }), { 18: "yara" })).toBe("/assets/img/explosiones/yara.webp");
-    expect(explosionDe(p({ id: 7 }), { 18: "yara" })).toBeNull();
-  });
-  test("cada imagen de EXPLOSIONES existe en publico/assets/img/explosiones", async () => {
-    const { existsSync } = await import("node:fs");
-    for (const archivo of Object.values(EXPLOSIONES)) expect(existsSync(`publico/assets/img/explosiones/${archivo}.webp`), archivo).toBe(true);
-  });
-});
-
-describe("notas con foto (las que estallan alrededor del frasco)", () => {
-  const conNotas = (...notas: string[]) => p({ id: 1, notas: notas.map((n) => nota(n, null)) });
-  test("la clave es el nombre sin acentos ni espacios (el nombre del archivo)", () => {
-    expect(claveDeNota("Ámbar")).toBe("ambar");
-    expect(claveDeNota("flor blanca")).toBe("flor-blanca");
-    expect(claveDeNota("Cítrico")).toBe("citrico");
-  });
-  test("solo salen las notas que tienen foto, en su orden y sin repetir", () => {
-    const perfume = conNotas("amaderado", "ámbar", "vainilla", "Vainilla");
-    expect(notasConFoto(perfume, ["vainilla", "amaderado"])).toEqual(["amaderado", "vainilla"]);
-  });
-  test("sin notas o sin fotos para sus notas: nada", () => {
-    expect(notasConFoto(conNotas())).toEqual([]);
-    expect(notasConFoto(conNotas("cacao", "tabaco"), ["vainilla"])).toEqual([]);
-  });
-  test("la lista de fotos usa claves (sin acentos) y no se repite", () => {
-    expect(NOTAS_CON_FOTO.every((c) => c === claveDeNota(c))).toBe(true);
-    expect(new Set(NOTAS_CON_FOTO).size).toBe(NOTAS_CON_FOTO.length);
-  });
-});
-
-test("cada nota de NOTAS_CON_FOTO tiene su archivo en publico/assets/img/notas", async () => {
-  const { existsSync } = await import("node:fs");
-  for (const clave of NOTAS_CON_FOTO) expect(existsSync(`publico/assets/img/notas/${clave}.webp`), clave).toBe(true);
 });
