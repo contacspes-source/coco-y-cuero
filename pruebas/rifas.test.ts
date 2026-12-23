@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { BoletoDeVenta, BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable } from "../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable } from "../compartido/tipos";
 import type { RepositorioRifas } from "../panel/datos/contratos";
 import { aBoleto, aBoletoDeVenta, aCompraDeBoleto, aRifa } from "../panel/datos/repositorio-rifas";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
@@ -11,6 +11,9 @@ import {
   fmtNumero,
   mensajeComprador,
   mensajeGanador,
+  participacion,
+  repartirParticipacion,
+  textoNoParticipan,
   numerosLibres,
   resumenRifa,
   nombreSiguiente,
@@ -71,7 +74,7 @@ class RepoFalso implements RepositorioRifas {
   }
   async comprasDeBoletos(ids: number[]) {
     this.llamadas.push({ metodo: "comprasDeBoletos", args: [ids] });
-    return ids.map((id) => aCompraDeBoleto({ id, estado: "entregado", precio_pactado: "890", marca: "Lattafa", perfume: "Khamrah", ml: 100, decant_ml: null, imagen_url: null, creado_en: "2026-12-01T06:00:00Z" }));
+    return ids.map((id) => aCompraDeBoleto({ id, estado: "entregado", precio_pactado: "890", saldo: "90", marca: "Lattafa", perfume: "Khamrah", ml: 100, decant_ml: null, imagen_url: null, creado_en: "2026-12-01T06:00:00Z" }));
   }
   async guardar(r: RifaEditable) {
     this.llamadas.push({ metodo: "guardar", args: [r] });
@@ -92,6 +95,13 @@ class RepoFalso implements RepositorioRifas {
   async boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
     this.llamadas.push({ metodo: "boletoPorVenta", args: [pedidoId] });
     return null;
+  }
+  async marcarSinRifa(...args: unknown[]) {
+    this.llamadas.push({ metodo: "marcarSinRifa", args });
+    return true;
+  }
+  async ventasQueNoParticipan() {
+    return { noQuiso: [4, 4], regalo: [9] };
   }
   async sortear(id: number, numero: number | null) {
     this.llamadas.push({ metodo: "sortear", args: [id, numero] });
@@ -441,6 +451,10 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
     expect(boletosDeCompra(datos, [200])).toEqual({ boletos: [], sinBoleto: [200] });
   });
 
+  test("no ofrece las que no dan boleto (regalos o no quiso participar)", () => {
+    expect(ventasSinBoleto(auto, [venta(1), venta(2)], con(auto), sinMist, new Set([1])).map((p) => p.id)).toEqual([2]);
+  });
+
   test("rifas normales o ya sorteadas no ofrecen nada", () => {
     expect(ventasSinBoleto(rifa(), [venta(1)], con(rifa()), sinMist)).toEqual([]);
     expect(ventasSinBoleto({ ...auto, estado: "sorteada" }, [venta(1)], con({ ...auto, estado: "sorteada" }), sinMist)).toEqual([]);
@@ -489,7 +503,7 @@ describe("qué compró cada boleto", () => {
     const compras = await new ServicioRifas(repo).comprasDeBoletos([boleto(1, { pedidoId: 40 }), boleto(2), boleto(3, { pedidoId: 41 }), boleto(4, { pedidoId: 40 })]);
     expect(repo.llamadas).toEqual([{ metodo: "comprasDeBoletos", args: [[40, 41]] }]);
     expect([...compras.keys()]).toEqual([40, 41]);
-    expect(compras.get(40)).toMatchObject({ precioPactado: 890, perfume: "Khamrah", decantMl: null });
+    expect(compras.get(40)).toMatchObject({ precioPactado: 890, saldo: 90, perfume: "Khamrah", decantMl: null });
   });
 
   test("si todos se apartaron a mano no consulta nada", async () => {
@@ -502,5 +516,77 @@ describe("qué compró cada boleto", () => {
     expect(textoCompra({ marca: "Lattafa", perfume: "Khamrah", ml: 100, decantMl: null })).toBe("Lattafa Khamrah · 100 ml");
     expect(textoCompra({ marca: "Versace", perfume: "Eros", ml: 5, decantMl: 5 })).toBe("Versace Eros · decant 5 ml");
     expect(textoCompra({ marca: null, perfume: null, ml: null, decantMl: null })).toBe("Perfume");
+  });
+});
+
+describe("quién entra al sorteo", () => {
+  const compra = (estado: CompraDeBoleto["estado"], saldo = 0) => aCompraDeBoleto({ id: 1, estado, precio_pactado: 100, saldo, creado_en: "2026-12-01T06:00:00Z" });
+  const pagado = (n: number, pedidoId: number | null = null) => boleto(n, { pagado: true, pedidoId });
+
+  test("la compra entregada participa aunque se deba; sin entregar o cancelada, no", () => {
+    expect(participacion(pagado(1, 1), compra("entregado", 100))).toBe("participa");
+    expect(participacion(pagado(1, 1), compra("consultado"))).toBe("sin_entregar");
+    expect(participacion(pagado(1, 1), compra("comprado"))).toBe("sin_entregar");
+    expect(participacion(pagado(1, 1), compra("cancelado"))).toBe("cancelada");
+  });
+
+  test("los apartados a mano participan si están pagados; sin poder leer la compra decide la base", () => {
+    expect(participacion(pagado(1), null)).toBe("participa");
+    expect(participacion(boleto(1), null)).toBe("sin_pagar");
+    expect(repartirParticipacion([pagado(1, 5)], null).participa).toHaveLength(1);
+  });
+
+  test("dice por qué no entran algunos", () => {
+    const compras = new Map([[1, compra("entregado")], [2, compra("apartado")], [3, compra("cancelado")]]);
+    const x = repartirParticipacion([pagado(1, 1), pagado(2, 2), pagado(3, 3), boleto(4)], compras);
+    expect(x.participa.map((b) => b.numero)).toEqual([1]);
+    expect(textoNoParticipan(x)).toBe("No entran: 1 boleto de compras sin entregar (entran cuando las entregues), 1 boleto sin pagar, 1 boleto de ventas canceladas.");
+    expect(textoNoParticipan(repartirParticipacion([pagado(1, 1)], compras))).toBeNull();
+  });
+
+  test("no manda a sortear si nadie participa ni deja ganar una compra sin entregar", async () => {
+    const repo = new RepoFalso();
+    const s = new ServicioRifas(repo);
+    const compras = new Map([[1, compra("entregado")], [2, compra("apartado")]]);
+    await expect(s.sortear(rifa(), [pagado(2, 2)], null, compras)).rejects.toThrow("Ningún boleto participa");
+    await expect(s.sortear(rifa(), [pagado(1, 1), pagado(2, 2)], 2, compras)).rejects.toThrow("no se ha entregado");
+    expect(repo.llamadas).toEqual([]);
+    expect(await s.sortear(rifa(), [pagado(1, 1), pagado(2, 2)], 1, compras)).toBe(1);
+  });
+});
+
+describe("no entra a la rifa", () => {
+  test("se manda sin repetir y no llama a la base sin ventas", async () => {
+    const repo = new RepoFalso();
+    const s = new ServicioRifas(repo);
+    expect(await s.marcarSinRifa([], true)).toBe(true);
+    await s.marcarSinRifa([7, 7, 8], true);
+    expect(repo.llamadas).toEqual([{ metodo: "marcarSinRifa", args: [[7, 8], true] }]);
+    expect(await s.ventasQueNoParticipan()).toEqual({ noQuiso: new Set([4]), regalo: new Set([9]) });
+  });
+
+  test("entiende las respuestas de la base y no las avisa como error", () => {
+    for (const motivo of ["no_participa", "ya_participo", "regalo"] as const) {
+      expect(aBoletoDeVenta({ motivo })).toEqual({ motivo });
+      expect(textoBoletoDeVenta({ motivo })).toBeNull();
+    }
+  });
+});
+
+describe("textos de una rifa gratuita", () => {
+  const auto = rifa({ nombre: "Rifa de decants", automatica: "decant", precioBoleto: 0, boletos: 50, fechaSorteo: null });
+
+  test("la invitación no habla de precio ni de apartar números", () => {
+    const t = textoDisponibles(auto, [boleto(1)]);
+    expect(t).toContain("Llévate un boleto gratis con cada decant que compres. Quedan 49 lugares.");
+    expect(t).not.toMatch(/\$|Aparta|disponibles/);
+    expect(textoDisponibles({ ...auto, automatica: "frasco", boletos: 2 }, [boleto(1)])).toContain("cada botella que compres. Queda 1 lugar.");
+    expect(textoDisponibles({ ...auto, boletos: 2 }, [boleto(1), boleto(2)])).toContain("¡Ya se llenó!");
+  });
+
+  test("al participante no se le habla de pagos", () => {
+    const m = mensajeComprador(auto, compradores([boleto(7, { pagado: true })])[0]!);
+    expect(m).toContain("gracias por tu compra. Tu boleto de la \"Rifa de decants\" (Khamrah 100 ml): 07.");
+    expect(m).not.toMatch(/pagad|pagar/);
   });
 });

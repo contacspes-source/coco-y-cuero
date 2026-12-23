@@ -517,7 +517,8 @@ export type TipoRifaAutomatica = "decant" | "frasco" | "body_mist";
 export type BoletoDeVenta =
   | { motivo: "boleto" | "ya_tenia"; rifaId: number; rifa: string; premio: string; numero: number; boletos: number; libres: number }
   | { motivo: "llena"; rifaId: number; rifa: string }
-  | { motivo: "sin_rifa" | "mostrador" | "cancelada" };
+  /** no_participa: el cliente no quiso. ya_participo: esa venta ya dio su boleto en otra rifa. regalo: decant de la tarjeta de sellos. */
+  | { motivo: "sin_rifa" | "mostrador" | "cancelada" | "no_participa" | "ya_participo" | "regalo" };
 
 /** id null = nueva. */
 export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn"> & { id: number | null };
@@ -535,7 +536,7 @@ export interface BoletoRifa {
 }
 
 /** Lo que se compró en la venta que dio un boleto: para identificarlo en la rifa. */
-export type CompraDeBoleto = Pick<PedidoAdmin, "id" | "estado" | "precioPactado" | "marca" | "perfume" | "ml" | "decantMl" | "imagenUrl" | "creadoEn">;
+export type CompraDeBoleto = Pick<PedidoAdmin, "id" | "estado" | "precioPactado" | "saldo" | "marca" | "perfume" | "ml" | "decantMl" | "imagenUrl" | "creadoEn">;
 
 export interface DatosRifas {
   rifas: Rifa[];

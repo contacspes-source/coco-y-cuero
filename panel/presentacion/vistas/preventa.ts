@@ -49,7 +49,7 @@ import {
 } from "../../negocio/preventa";
 import { SIN_RIFAS_ABIERTAS, boletosDeCompra, fmtNumero, rifaQueToca, rifasAbiertas, rifasQueTocan, ventasPorRifa } from "../../negocio/rifas";
 import { formularioAltaPerfume } from "../alta-perfume";
-import { casillaSinRifa, esPresentacionBodyMist } from "../rifa-en-venta";
+import { casillaSinRifa, esPresentacionBodyMist, recordarSinRifa } from "../rifa-en-venta";
 import { abrirImagenCotizacion } from "../imagen-cotizacion";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarClientes, servicios } from "../estado";
@@ -146,6 +146,8 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
   let lista: Cotizacion[] = [];
   // para los boletos de las rifas (botellas y body mist) al entregar (null si no se pudo cargar)
   let rifas: DatosRifas | null = null;
+  // ventas que no dan boleto (no quiso participar)
+  let sinParticipar: ReadonlySet<number> = new Set();
   const hoy = hoyMx();
 
   const fallo = (e: unknown) => {
@@ -154,7 +156,8 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
   };
 
   async function cargar() {
-    const [l, r] = await Promise.all([servicios.preventa.listar(), servicios.rifas.cargar().catch(() => null)]);
+    const [l, r, x] = await Promise.all([servicios.preventa.listar(), servicios.rifas.cargar().catch(() => null), servicios.rifas.ventasQueNoParticipan().catch(() => null)]);
+    sinParticipar = x?.noQuiso ?? new Set();
     lista = l;
     rifas = r;
   }
@@ -725,6 +728,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
         avisar(`Entregada. ${n} ${n === 1 ? "venta registrada" : "ventas registradas"} en Pedidos.`, "exito");
         // un boleto por cada perfume
         if (conBoleto) await darBoletos(ids, ids);
+        else if (sinRifa.marcada()) await recordarSinRifa(ids);
       } catch (e) {
         if (e instanceof ErrorDeValidacion) avisar(e.problemas[0]?.mensaje ?? "Revisa los datos.", "error");
         else fallo(e);
@@ -737,7 +741,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
     function rifaDeEntregada(): HTMLElement | null {
       const tiene = deCompra.boletos;
       // solo las piezas que tienen una rifa abierta con lugar
-      const faltan = conPieza(deCompra.sinBoleto, c.pedidos).filter((v) => (rifaQueToca(abiertas, v)?.libres ?? 0) > 0);
+      const faltan = conPieza(deCompra.sinBoleto.filter((id) => !sinParticipar.has(id)), c.pedidos).filter((v) => (rifaQueToca(abiertas, v)?.libres ?? 0) > 0);
       if (tiene.length === 0 && faltan.length === 0) return null;
       const lineas: (Node | null)[] = [];
       if (tiene.length) {

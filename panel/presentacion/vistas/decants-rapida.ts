@@ -27,7 +27,7 @@ import { planDeCobro, problemasDeBotellas, type DatosDeCobro } from "../../negoc
 import { crearBuscador } from "../buscador";
 import { compartirEtiqueta, imprimirEtiqueta, imprimirVarias, logoDeMarca, nombreDeEtiqueta, preferencias } from "../etiqueta";
 import { estado, recargar, recargarDecants, recargarVentas, servicios } from "../estado";
-import { avisoRifa, cargarRifasAbiertas, casillaSinRifa, darBoletoDeVenta, esPresentacionBodyMist } from "../rifa-en-venta";
+import { avisoRifa, cargarRifasAbiertas, casillaSinRifa, darBoletoDeVenta, recordarSinRifa, esPresentacionBodyMist } from "../rifa-en-venta";
 import { avisar, conBotonOcupado, fmtPesos, h, marcarErrores, vaciar } from "../ui";
 import { barraFrasco } from "../abrir-frasco";
 import { miniatura } from "./catalogo";
@@ -484,7 +484,8 @@ export function seccionVentaRapida(op: {
         ...idsBotellas.map((pedidoId, i) => ({ ...piezaDeBotella(botellasVendidas[i]!), pedidoId })),
       ];
       void (async () => {
-        if (conBoleto) for (const ids of ventasPorRifa(rifas, conRifa)) await darBoletoDeVenta(ids, texto);
+        if (!conBoleto) return recordarSinRifa(ids);
+        for (const ids of ventasPorRifa(rifas, conRifa)) await darBoletoDeVenta(ids, texto);
       })();
       // los ml del frasco, ya: así la siguiente venta no se pasa
       void recargarDecants().then(() => op.alCambiarFrascos(), () => {});
@@ -533,7 +534,7 @@ export function seccionVentaRapida(op: {
           for (const id of ids) await servicios.decants.borrarVenta(id);
           ticket.push(...vendidos);
           exito.hidden = true;
-          avisar(rifas.decant ? "Venta deshecha: los decants regresaron a la venta. Si le tocó boleto, quítalo en Rifas." : "Venta deshecha: los decants regresaron a la venta para corregirla.", "info");
+          avisar(rifas.decant ? "Venta deshecha: los decants regresaron a la venta y su boleto de la rifa quedó libre." : "Venta deshecha: los decants regresaron a la venta para corregirla.", "info");
           await recargarDecants().catch(() => {});
           op.alCambiarFrascos();
           pintarRejilla();

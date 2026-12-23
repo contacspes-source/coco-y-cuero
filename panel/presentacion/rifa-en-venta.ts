@@ -58,6 +58,15 @@ export async function darBoletoDeVenta(pedidoIds: number | number[], despuesDe?:
   }
 }
 
+/** "No entra a la rifa": queda anotado en la venta para no ofrecerle boleto después. */
+export async function recordarSinRifa(pedidoIds: number[]): Promise<void> {
+  try {
+    await servicios.rifas.marcarSinRifa(pedidoIds, true);
+  } catch (e) {
+    avisar(`La venta quedó, pero no se anotó que no entra a la rifa: ${mensajeDe(e)}.`, "error");
+  }
+}
+
 /** Después de entregar un pedido (perfume o decant): su boleto, si no lo tenía, y lo avisa. */
 export async function darBoletoAlEntregar(pedidoId: number): Promise<void> {
   try {

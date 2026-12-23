@@ -484,7 +484,7 @@ export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: ()
             clase: "boton boton-fantasma boton-chico boton-texto-peligro",
             al: {
               click: async () => {
-                if (!(await confirmar({ titulo: `¿Cancelar el pedido #${p.id}?`, texto: "Ya no se podrá reactivar. Si hubo anticipo, recuerda acordar con el cliente su devolución o cambio.", aceptar: "Cancelar pedido", peligro: true }))) return;
+                if (!(await confirmar({ titulo: `¿Cancelar el pedido #${p.id}?`, texto: "Ya no se podrá reactivar. Si hubo anticipo, recuerda acordar con el cliente su devolución o cambio. Si tiene boleto en una rifa abierta, queda libre.", aceptar: "Cancelar pedido", peligro: true }))) return;
                 try {
                   await servicios.ventas.cambiarEstado(p, "cancelado");
                   avisar(`Pedido #${p.id} cancelado.`, "info");
@@ -918,7 +918,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
             clase: "boton boton-fantasma boton-chico boton-texto-peligro",
             al: {
               click: async () => {
-                if (!(await confirmar({ titulo: `¿Cancelar el pedido #${p.id}?`, texto: "Ya no se podrá reactivar. Si hubo anticipo, recuerda acordar con el cliente su devolución o cambio.", aceptar: "Cancelar pedido", peligro: true }))) return;
+                if (!(await confirmar({ titulo: `¿Cancelar el pedido #${p.id}?`, texto: "Ya no se podrá reactivar. Si hubo anticipo, recuerda acordar con el cliente su devolución o cambio. Si tiene boleto en una rifa abierta, queda libre.", aceptar: "Cancelar pedido", peligro: true }))) return;
                 try {
                   await servicios.ventas.cambiarEstado(p, "cancelado");
                   avisar(`Pedido #${p.id} cancelado.`, "info");
