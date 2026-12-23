@@ -4,13 +4,15 @@
  * Una sola pantalla, sin bajar:
  *   - Arriba buscas (marca o nombre). Sin escribir nada salen tus frascos
  *     abiertos; con los chips ves lo que tienes en existencia o todo.
- *   - En cada perfume tocas "5 ml" o "10 ml": se suma 1 a la lista.
- *     Tocar otra vez suma otra. "＄ Precios" es la etiqueta con el precio
+ *   - En cada perfume tocas "Aa Solo nombre": se suma 1 a la lista (nada
+ *     más el nombre). Tocar otra vez suma otra. "＄ Precios" es la etiqueta con el precio
  *     de cada tamaño de decant; "Precios de cada uno" pone una de
  *     cada perfume que estás viendo. "🏷 Botella" es la de la botella
  *     sellada (precio del frasco); "Botellas en existencia" pone una por
  *     cada pieza que tienes.
- *     "Aa Solo nombre" lleva nada más el nombre del perfume.
+ *     Aquí ya no se piden las de 5 y 10 ml (Jorge, 2026-12-23): esas salen
+ *     al vender el decant o desde Decants → Mi colección, y si llegan a la
+ *     lista se imprimen igual.
  *   - A la derecha (en el teléfono, abajo) está la lista con − / + y el
  *     botón Imprimir. La lista se recuerda en este aparato.
  *   - "Qué lleva la etiqueta" está plegado: campos, fecha y los logos de
@@ -159,7 +161,6 @@ export function seccionEtiquetasLote(): HTMLElement {
   let campos: CamposEtiqueta = preferencias().campos;
   const hoy = diaMexico(new Date());
   const fecha = h("input", { type: "date", value: hoy, "aria-label": "Fecha que se imprime" });
-  const tamanos = tamanosDecant;
 
   // ================================================== buscar
   const opciones = (): Opcion[] => {
@@ -252,25 +253,6 @@ export function seccionEtiquetasLote(): HTMLElement {
           t,
         ),
       ),
-      ...(abiertos.length > 1
-        ? [h(
-            "button",
-            {
-              type: "button",
-              clase: "boton boton-fantasma boton-chico etq-todos",
-              title: "Una etiqueta de cada tamaño de cada frasco abierto",
-              al: {
-                click: () => {
-                  let nuevo = lote;
-                  for (const o of abiertos) for (const ml of tamanos()) nuevo = agregarAlLote(nuevo, { presentacionId: o.presentacionId, ml, cantidad: 1 });
-                  cambiarLote(nuevo);
-                  avisar(`Agregadas ${abiertos.length * tamanos().length} etiquetas de los frascos abiertos.`, "exito");
-                },
-              },
-            },
-            "＋ 1 de cada abierto",
-          )]
-        : []),
     );
   }
 
@@ -306,22 +288,8 @@ export function seccionEtiquetasLote(): HTMLElement {
         h(
           "div",
           { clase: "etq-tams" },
-          ...tamanos().map((ml) => {
-            const ya = lote.find((r) => r.presentacionId === o.presentacionId && r.ml === ml)?.cantidad ?? 0;
-            return h(
-              "button",
-              {
-                type: "button",
-                clase: `rapida-tam etq-tam${ya ? " elegida" : ""}`,
-                "aria-label": `Agregar etiqueta de ${o.p.nombre} ${ml} ml`,
-                al: { click: () => agregar({ presentacionId: o.presentacionId, ml, cantidad: 1 }) },
-              },
-              h("span", { clase: "rapida-tam-ml" }, `${ml} ml`),
-              ya ? h("span", { clase: "rapida-tam-precio" }, `${ya} en lista`) : null,
-            );
-          }),
-          ...(o.precio > 0 ? [botonPrecios(o), botonBotella(o)] : []),
           botonNombre(o),
+          ...(o.precio > 0 ? [botonPrecios(o), botonBotella(o)] : []),
         ),
       );
     });
@@ -596,7 +564,7 @@ export function seccionEtiquetasLote(): HTMLElement {
               d && editando === r.presentacionId ? editorNombre(r.presentacionId, () => { editando = null; pintarLista(); pintarRejilla(); pintarPrevia(); }) : null,
             );
           })
-        : [h("li", { clase: "rapida-ticket-vacio" }, "Toca 5 ml o 10 ml en un perfume para agregar su etiqueta, ＄ Precios para la de precios o Aa Solo nombre si quieres nada más el nombre.")]),
+        : [h("li", { clase: "rapida-ticket-vacio" }, "Toca Aa Solo nombre en un perfume para agregar su etiqueta, ＄ Precios para la de los precios de sus decants o 🏷 Botella para la del frasco completo.")]),
     );
   }
 
@@ -791,7 +759,7 @@ export function seccionEtiquetasLote(): HTMLElement {
     chipsCampos,
     campoFecha,
     cajaLogos,
-    h("p", { clase: "campo-ayuda" }, "Lo que elijas aquí también sale en la etiqueta al vender un decant."),
+    h("p", { clase: "campo-ayuda" }, "Lo que elijas aquí sale en las de precios y botella, y en la etiqueta al vender un decant. La de solo nombre no cambia."),
   );
 
   // ================================================== armar
