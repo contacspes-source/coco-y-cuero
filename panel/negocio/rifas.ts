@@ -344,6 +344,17 @@ export class ServicioRifas {
   }
 
   /**
+   * Al entregar un pedido que se registró antes: su boleto, si esa venta
+   * no dio ya uno (al registrarla, o en una rifa anterior ya sorteada).
+   * null = no había nada que dar.
+   */
+  async boletoAlEntregar(pedidoId: number): Promise<BoletoDeVenta | null> {
+    const { boletos } = await this.repo.cargar();
+    if (boletos.some((b) => b.pedidoId === pedidoId)) return null;
+    return this.repo.boletoPorVenta(pedidoId);
+  }
+
+  /**
    * Le da boleto a cada venta anterior elegida, una por una y en orden
    * (la base pone el siguiente número libre). Si la rifa se llena, para.
    */
