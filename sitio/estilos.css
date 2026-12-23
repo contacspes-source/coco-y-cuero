@@ -423,25 +423,53 @@ html.encabezado-oculto .encabezado{transform:translateY(-100%)}
 .catalogo-cabeza h2,.seccion-cabeza h2{font-size:clamp(36px,3.7vw,54px);font-weight:400;letter-spacing:-.01em}
 .catalogo-nota{max-width:38ch;font-size:14.5px;color:var(--tinta-suave)}
 
-/* ---- tira de aromas: atajo con foto al filtro Aroma */
-.aromas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
-.aroma{display:block;padding:0;border:0;background:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.aroma-foto{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;border-radius:var(--radio);background:#24170f}
-.aroma-foto img{width:100%;height:100%;object-fit:cover;object-position:84% 50%;transition:transform 1.1s var(--suave),opacity .3s ease}
-.aroma-marca{
-  position:absolute;top:10px;right:10px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
-  background:var(--crema);color:var(--ebano);opacity:0;transform:scale(.7);transition:opacity .2s ease,transform .3s var(--suave);
+/* ---- «Encuentra tu aroma»: sensaciones, índice de familias y escena */
+.aroma-sensaciones{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:28px}
+.aroma-sensaciones>span{margin-right:8px;font-size:14.5px;color:var(--tinta-suave)}
+.aroma-chip{
+  min-height:44px;padding:0 17px;border:1px solid var(--linea-fuerte);border-radius:var(--radio-boton);background:none;
+  font-size:14.5px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:background .25s ease,color .25s ease,border-color .25s ease;
 }
-.aroma-marca svg{width:14px;height:14px;stroke-width:2}
-.aroma-pie{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:10px}
-.aroma-pie strong{font-family:var(--display);font-size:20px;font-weight:500;line-height:1.15}
-.aroma-pie small{font-size:12px;color:var(--tinta-suave);white-space:nowrap}
-.aroma[aria-pressed="true"] .aroma-foto{outline:1px solid var(--ebano);outline-offset:3px}
-.aroma[aria-pressed="true"] .aroma-marca{opacity:1;transform:none}
-.aroma.vacia{opacity:.45}
-.aroma:focus-visible{outline-offset:5px}
+.aroma-chip small{margin-left:6px;font-size:12.5px;opacity:.72;font-variant-numeric:tabular-nums}
+.aroma-chip[aria-pressed="true"]{background:var(--ebano);border-color:var(--ebano);color:var(--crema)}
+.aroma-chip:disabled{opacity:.4;cursor:default}
+
+.aroma-explora{display:grid;grid-template-columns:minmax(290px,4fr) 8fr;gap:44px}
+.aroma-indice{display:flex;flex-direction:column;justify-content:space-between;margin:0;padding:0;list-style:none}
+.aroma-indice button{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:5px 0;
+  border:0;border-bottom:1px solid var(--linea);background:none;text-align:left;cursor:pointer;
+  font-family:var(--display);font-size:27px;line-height:1.15;-webkit-tap-highlight-color:transparent;
+  transition:padding .45s var(--suave),color .25s ease,border-color .25s ease;
+}
+.aroma-indice small{font-family:var(--util);font-size:14px;color:var(--tinta-suave);font-variant-numeric:tabular-nums}
+.aroma-indice [aria-pressed="true"]{padding-left:16px;font-style:italic;color:var(--cuero);border-color:var(--cuero)}
+.aroma-indice .vacia{opacity:.45}
+
+.aroma-escena{
+  position:relative;display:flex;flex-direction:column;min-height:580px;padding:40px 44px 36px;overflow:hidden;
+  border-radius:24px;background:var(--luz,var(--piedra));transition:background .7s ease;
+}
+.aroma-escena>:not(.aroma-fotos){position:relative}
+.aroma-escena h3{max-width:7.5em;font-size:clamp(44px,5vw,74px);font-weight:400;line-height:.96;letter-spacing:-.01em}
+.aroma-frase{max-width:31ch;margin-top:16px;font-size:16.5px;line-height:1.45}
+.aroma-fotos{position:absolute;inset:0;pointer-events:none}
+.aroma-fotos img{position:absolute;height:auto;max-height:340px;object-fit:contain;animation:aroma-entra .9s var(--suave) both}
+.aroma-fotos img:nth-child(1){top:5%;right:3%;width:46%;max-width:390px}
+.aroma-fotos img:nth-child(2){top:200px;right:41%;width:22%;max-width:180px;animation-delay:.09s}
+.aroma-fotos img:nth-child(3){top:250px;right:3%;width:19%;max-width:160px;animation-delay:.16s}
+@keyframes aroma-entra{from{opacity:0;transform:translateY(26px) rotate(-4deg) scale(.95)}}
+.aroma-pie{display:grid;gap:24px;justify-items:start;margin-top:auto;padding-top:200px}
+.aroma-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;width:100%}
+.aroma-opciones h4{margin-bottom:9px;font-family:var(--util);font-size:14.5px;font-weight:500}
+.aroma-fila{display:flex;flex-wrap:wrap;gap:8px}
+.aroma-escena .aroma-chip{border-color:transparent;background:rgb(255 253 250/.75)}
+.aroma-escena .aroma-chip[aria-pressed="true"]{background:var(--ebano)}
 @media (hover:hover){
-  .aroma:hover .aroma-foto img{transform:scale(1.05)}
+  .aroma-chip:not(:disabled):hover{border-color:var(--ebano)}
+  .aroma-indice button:hover{padding-left:10px}
+  .aroma-indice [aria-pressed="true"]:hover{padding-left:16px}
 }
 
 /* ---- barra del catálogo: buscar, filtrar (teléfono) y ordenar.
@@ -468,6 +496,17 @@ html.encabezado-oculto .barra{top:0}
   position:absolute;right:2px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--tinta-suave);cursor:pointer;
 }
 .buscador-borrar svg{width:16px;height:16px}
+/* lo que coincide con lo escrito: familias, subfamilias y notas */
+.buscador-ideas{
+  position:absolute;z-index:5;top:calc(100% + 8px);left:0;right:0;display:block;padding:8px;
+  border:1px solid var(--linea);border-radius:18px;background:var(--papel);
+}
+.buscador-ideas button{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:6px 14px;
+  border:0;border-radius:var(--radio-campo);background:none;text-align:left;cursor:pointer;
+}
+.buscador-ideas button:hover,.buscador-ideas button:focus-visible{background:var(--piedra)}
+.buscador-ideas small{font-size:12.5px;color:var(--tinta-suave)}
 .buscador-borrar:hover{color:var(--ebano)}
 
 .barra-filtros{display:none;flex:none;min-height:48px;padding:0 18px;border-color:var(--linea-fuerte);background:var(--papel)}
@@ -1181,7 +1220,10 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .cabecera-acciones{gap:20px}
   .originales-caja{gap:56px}
   .catalogo-cuerpo{grid-template-columns:216px minmax(0,1fr);gap:40px}
-  .aroma-pie{flex-direction:column;gap:1px}
+  .aroma-explora{grid-template-columns:250px minmax(0,1fr);gap:32px}
+  .aroma-indice button{font-size:23px}
+  .aroma-escena{padding:32px}
+  .aroma-dos{grid-template-columns:1fr;gap:18px}
 }
 @media (min-width:1024px) and (max-width:1279px){
   .rotulo-largo{display:none}
@@ -1224,14 +1266,17 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .beneficios-lista li:nth-child(n+3){border-top:1px solid var(--linea)}
 
   .catalogo{padding:72px 0 88px}
-  /* la tira de aromas se desliza con el dedo */
-  .aromas{
-    grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);
-    margin:0 calc(var(--margen) * -1);padding:4px var(--margen);
-    overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 var(--margen);scrollbar-width:none;
+  /* sensaciones y familias se deslizan con el dedo; la escena queda debajo */
+  .aroma-sensaciones,.aroma-indice{
+    flex-direction:row;flex-wrap:nowrap;justify-content:flex-start;margin:0 calc(var(--margen) * -1) 18px;padding:2px var(--margen);
+    overflow-x:auto;scrollbar-width:none;
   }
-  .aromas::-webkit-scrollbar{display:none}
-  .aroma{scroll-snap-align:start}
+  .aroma-sensaciones::-webkit-scrollbar,.aroma-indice::-webkit-scrollbar{display:none}
+  .aroma-sensaciones>*,.aroma-indice li{flex:none}
+  .aroma-explora{display:block}
+  .aroma-indice{gap:22px;margin-bottom:14px}
+  .aroma-indice button{gap:7px;font-size:25px;white-space:nowrap;border-bottom:2px solid transparent}
+  .aroma-indice button,.aroma-indice button:hover,.aroma-indice [aria-pressed="true"],.aroma-indice [aria-pressed="true"]:hover{padding-left:0}
 
   .barra-filtros{display:inline-flex}
   .catalogo-cuerpo{grid-template-columns:minmax(0,1fr);padding-top:20px}
@@ -1296,9 +1341,14 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .catalogo-cabeza{flex-direction:column;align-items:flex-start;gap:12px;margin-bottom:22px}
   .catalogo-cabeza h2,.seccion-cabeza h2{font-size:36px}
   .catalogo-nota{font-size:14px}
-  .aromas{grid-auto-columns:44%;gap:10px}
-  .aroma-pie{flex-direction:column;gap:0;padding-top:8px}
-  .aroma-pie strong{font-size:18px}
+  .aroma-escena{min-height:0;padding:26px 20px 22px;border-radius:22px}
+  .aroma-escena h3{font-size:46px}
+  .aroma-frase{max-width:none;font-size:16px}
+  .aroma-fotos img:nth-child(1){top:140px;right:-5%;width:54%;max-height:210px}
+  .aroma-fotos img:nth-child(2){top:235px;right:auto;left:7%;width:27%}
+  .aroma-fotos img:nth-child(3){display:none}
+  .aroma-pie{padding-top:225px}
+  .aroma-ver{width:100%}
 
   .rotulo-largo{display:none}
   .barra{margin-top:28px}

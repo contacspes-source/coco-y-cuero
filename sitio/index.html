@@ -143,11 +143,17 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <p class="rotulo">Catálogo <span class="rotulo-dato" id="conteo"></span></p>
         <h2 id="catalogo-titulo">Encuentra tu <em>aroma</em>.</h2>
       </div>
-      <p class="catalogo-nota">Empieza por la familia olfativa que más te gusta o busca por nombre, marca o nota.</p>
+      <p class="catalogo-nota">Empieza por una familia, por lo que te gusta sentir o por una nota que ya conoces.</p>
     </header>
 
-    <!-- Atajo a Filtros → Aroma: se pueden elegir varias -->
-    <div class="aromas" id="aromas" role="group" aria-label="Filtrar por aroma"></div>
+    <!-- Familias, subfamilias y sensaciones: las llena presentacion/aromas.ts y son atajos a los filtros -->
+    <div class="aromas" id="aromas">
+      <div class="aroma-sensaciones" id="aroma-sensaciones" role="group" aria-label="¿Qué te gusta sentir?"><span aria-hidden="true">¿Qué te gusta sentir?</span></div>
+      <div class="aroma-explora">
+        <ul class="aroma-indice" id="aroma-indice" aria-label="Familias olfativas"></ul>
+        <div class="aroma-escena" id="aroma-escena"></div>
+      </div>
+    </div>
 
     <div class="barra" id="barra">
       <div class="barra-caja">
@@ -156,6 +162,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <svg class="buscador-icono" aria-hidden="true"><use href="#i-buscar"/></svg>
           <input type="search" id="buscador" placeholder="Busca por nombre, marca o nota" autocomplete="off" enterkeyhint="search">
           <button class="buscador-borrar" id="buscador-borrar" type="button" aria-label="Borrar búsqueda" hidden><svg aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+          <span class="buscador-ideas" id="buscador-ideas" role="group" aria-label="Aromas que coinciden" hidden></span>
         </label>
         <button class="boton boton-linea barra-filtros" id="filtros-abrir" type="button" aria-haspopup="dialog" aria-controls="filtros-hoja">
           <svg aria-hidden="true"><use href="#i-filtros"/></svg>

@@ -131,6 +131,11 @@ export interface Usuario {
 export interface NotaPublica {
   nota: string;
   familia: string | null;
+  /** lugar del acorde: 1 = el que más se siente; null = sin orden registrado (047) */
+  fuerza?: number | null;
+  /** clave de su familia y subfamilia en «Encuentra tu aroma» (047) */
+  aroma?: string | null;
+  subaroma?: string | null;
 }
 
 export interface PerfumePublico {
@@ -156,6 +161,8 @@ export interface PerfumePublico {
   soloDecant?: boolean;
   /** Precios de decant que manda la base (solo para soloDecant). */
   decantPrecios?: { ml: number; precio: number }[] | null;
+  /** Familias que Jorge fijó a mano; vacío = las decide la clasificación (047). */
+  familiasManuales?: { clave: string; papel: "principal" | "secundaria" }[];
 }
 
 // ------------------------------------------------------------------

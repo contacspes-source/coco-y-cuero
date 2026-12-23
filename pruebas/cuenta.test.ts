@@ -6,9 +6,9 @@ import {
   descripcionDe,
   leerPerfumeAbierto,
   mensajeWhatsAppTamano,
-  notasPorFamilia,
   similares,
 } from "../sitio/negocio/catalogo";
+import { notasPorFamilia } from "../sitio/negocio/aromas";
 import {
   DIRECCION_VACIA,
   ErrorDeValidacion,
@@ -68,8 +68,9 @@ describe("detalle del perfume", () => {
   test("notas agrupadas en el orden de las familias", () => {
     const g = notasPorFamilia(p({ id: 1, notas: [nota("cítrico", "Fresco y cítrico"), nota("ámbar", "Ámbar y cuero"), nota("tabaco", "Ámbar y cuero")] }));
     expect(g.map((x) => [x.clave, x.notas])).toEqual([
-      ["cuero", ["ámbar", "tabaco"]],
-      ["fresco", ["cítrico"]],
+      ["cuero", ["tabaco"]],
+      ["ambar", ["ámbar"]],
+      ["citrico", ["cítrico"]],
     ]);
   });
 

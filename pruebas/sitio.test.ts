@@ -2,11 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { PerfumePublico } from "../compartido/tipos";
 import {
   SIN_FILTROS,
-  claveDeFamilia,
   conteos,
   escribirFiltros,
-  familiaPrincipal,
-  familiasDe,
   filtrar,
   hayFiltros,
   leerFiltros,
@@ -15,6 +12,7 @@ import {
   textoNotas,
   type Filtros,
 } from "../sitio/negocio/catalogo";
+import { familiaPrincipal, familiasDe } from "../sitio/negocio/aromas";
 import { CatalogoNoDisponible, FuenteCatalogo, URL_EN_VIVO, URL_PROPIA, URL_RESPALDO, aPerfume } from "../sitio/datos/fuente-catalogo";
 
 const nota = (n: string, familia: string | null) => ({ nota: n, familia });
@@ -53,9 +51,9 @@ describe("jerarquía género → categoría", () => {
 });
 
 describe("aromas", () => {
-  test("una familia", () => expect(ids({ aromas: ["dulce"] })).toEqual([1, 2]));
-  test("varias familias suman (o), no restan", () => expect(ids({ aromas: ["floral", "fresco"] })).toEqual([2, 5]));
-  test("con género", () => expect(ids({ genero: "caballero", aromas: ["dulce"] })).toEqual([1]));
+  test("una familia", () => expect(ids({ aromas: ["gourmand"] })).toEqual([1, 2]));
+  test("varias familias suman (o), no restan", () => expect(ids({ aromas: ["floral", "citrico"] })).toEqual([2, 5]));
+  test("con género", () => expect(ids({ genero: "caballero", aromas: ["gourmand"] })).toEqual([1]));
   test("un perfume sin notas no aparece al filtrar por aroma", () => expect(ids({ aromas: ["amaderado"] })).toEqual([4]));
 });
 
@@ -91,7 +89,10 @@ describe("filtros en la URL", () => {
     const f: Filtros = {
       genero: "dama",
       categoria: "arabes",
-      aromas: ["floral", "dulce"],
+      aromas: ["gourmand"],
+      subfamilia: "vainilla",
+      con: "floral",
+      sensacion: "calido",
       texto: "yara",
       orden: "precio-menor",
       presentacion: "estuches",
@@ -118,11 +119,10 @@ describe("filtros en la URL", () => {
 });
 
 describe("datos de la tarjeta", () => {
-  test("familia principal = la más repetida", () => expect(familiaPrincipal(lista[0]!)).toBe("cuero"));
-  test("en empate gana la más intensa (orden de FAMILIAS)", () => expect(familiaPrincipal(lista[1]!)).toBe("dulce"));
+  test("familia principal = la que más pesa", () => expect(familiaPrincipal(lista[0]!)).toBe("gourmand"));
+  test("la nota que más define gana", () => expect(familiaPrincipal(lista[1]!)).toBe("floral"));
   test("sin notas no hay familia", () => expect(familiaPrincipal(lista[2]!)).toBeNull());
-  test("familias sin repetir", () => expect(familiasDe(lista[0]!)).toEqual(["dulce", "cuero"]));
-  test("una familia nueva en la base recibe clave propia", () => expect(claveDeFamilia("Especiado y cálido")).toBe("especiado-y-calido"));
+  test("familias sin repetir", () => expect(familiasDe(lista[0]!)).toEqual(["gourmand", "ambar"]));
   test("precio desde", () => expect(precioDesde(lista[3]!)).toBe(1500));
   test("sin presentaciones no hay precio", () => expect(precioDesde(p({ id: 9, presentaciones: [] }))).toBeNull());
   test("notas con mayúscula inicial", () => expect(textoNotas(lista[0]!)).toBe("Vainilla, ámbar, cacao"));

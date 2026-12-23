@@ -7,17 +7,16 @@ import {
   GENEROS,
   TIPO_LARGO,
   descripcionDe,
-  familiaPrincipal,
   mensajeWhatsAppDecant,
   decantListo,
   mensajeWhatsAppTamano,
   preciosDecant,
-  notasPorFamilia,
   precioDesde,
   similares,
   textoDisponibilidad,
   disponibilidad,
 } from "../negocio/catalogo";
+import { familiaPrincipal, notasPorFamilia } from "../negocio/aromas";
 import { precioConBienvenida } from "../negocio/cuenta";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO, GARANTIA, PASOS_DE_COMPRA } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";

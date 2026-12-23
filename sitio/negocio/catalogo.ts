@@ -3,12 +3,23 @@
  * (pruebas/sitio.test.ts).
  *
  * Jerarquía de navegación: género → categoría, y encima de eso,
- * filtros por aroma (familia olfativa) y búsqueda libre. "Más filtros"
+ * filtros por aroma (ver aromas.ts) y búsqueda libre. "Más filtros"
  * agrega presentación (estuches), rango de precio, concentración y marca.
  */
 import { EXTRA_POR_OMISION, precioSugeridoDecant } from "../../compartido/decants";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { capitalizar, sinAcentos, slug } from "../../compartido/texto";
+import {
+  AROMA_ANTERIOR,
+  clasificar,
+  FAMILIAS,
+  familiaPorClave,
+  familiaPrincipal,
+  familiasDe,
+  MINIMO_SUBFAMILIA,
+  palabrasDeAroma,
+  SENSACIONES,
+} from "./aromas";
 import { ingredientesDe } from "./ingredientes";
 
 export const GENEROS = [
@@ -22,15 +33,6 @@ export const CATEGORIAS: readonly { clave: ClaveCategoria; nombre: string; singu
   { clave: "nicho", nombre: "Nicho", singular: "Nicho" },
   { clave: "disenador", nombre: "Diseñador", singular: "Diseñador" },
 ];
-
-/** Familias olfativas; el nombre es el de la tabla familia_olfativa. */
-export const FAMILIAS = [
-  { clave: "cuero", nombre: "Ámbar y cuero", corto: "Ámbar y cuero" },
-  { clave: "dulce", nombre: "Dulce y gourmand", corto: "Dulce" },
-  { clave: "floral", nombre: "Floral", corto: "Floral" },
-  { clave: "amaderado", nombre: "Amaderado", corto: "Amaderado" },
-  { clave: "fresco", nombre: "Fresco y cítrico", corto: "Fresco" },
-] as const;
 
 /**
  * Estuche de regalo, el perfume solo o body mist. El estuche se deduce
@@ -64,7 +66,14 @@ export type Orden = "recomendados" | "precio-menor" | "precio-mayor" | "nombre";
 export interface Filtros {
   genero: string | null;
   categoria: ClaveCategoria | null;
+  /** claves de FAMILIAS; varias se combinan con "o" */
   aromas: string[];
+  /** subfamilia: afina la familia elegida ("vainilla") */
+  subfamilia: string | null;
+  /** segunda familia que también debe tener ("floral" con "frutal") */
+  con: string | null;
+  /** clave de SENSACIONES */
+  sensacion: string | null;
   texto: string;
   orden: Orden;
   /** "estuches" | "frascos" | "body-mist" */
@@ -85,6 +94,9 @@ export const SIN_FILTROS: Filtros = {
   genero: null,
   categoria: null,
   aromas: [],
+  subfamilia: null,
+  con: null,
+  sensacion: null,
   texto: "",
   orden: "recomendados",
   presentacion: null,
@@ -96,39 +108,7 @@ export const SIN_FILTROS: Filtros = {
 };
 
 /** Grupos que se pueden ignorar al contar (para mostrar "Estuches (12)"). */
-type Grupo = "genero" | "categoria" | "aromas" | "presentacion" | "precio" | "tipos" | "marca" | "disponible";
-
-// ------------------------------------------------------------------
-// Datos derivados de un perfume
-// ------------------------------------------------------------------
-
-/** "Ámbar y cuero" → "cuero". Una familia nueva en la base recibe su slug. */
-export function claveDeFamilia(nombre: string): string {
-  return FAMILIAS.find((f) => sinAcentos(f.nombre) === sinAcentos(nombre))?.clave ?? slug(nombre);
-}
-
-export function familiasDe(p: PerfumePublico): string[] {
-  return [...new Set(p.notas.filter((n) => n.familia).map((n) => claveDeFamilia(n.familia as string)))];
-}
-
-/**
- * La familia que más se repite en sus notas. En empate gana la que va
- * primero en FAMILIAS (de las más intensas a las más ligeras).
- */
-export function familiaPrincipal(p: PerfumePublico): string | null {
-  const cuenta = new Map<string, number>();
-  for (const n of p.notas) {
-    if (!n.familia) continue;
-    const c = claveDeFamilia(n.familia);
-    cuenta.set(c, (cuenta.get(c) ?? 0) + 1);
-  }
-  if (cuenta.size === 0) return null;
-  const orden = (c: string) => {
-    const i = FAMILIAS.findIndex((f) => f.clave === c);
-    return i < 0 ? 99 : i;
-  };
-  return [...cuenta].sort((a, b) => b[1] - a[1] || orden(a[0]) - orden(b[0]))[0]![0];
-}
+type Grupo = "genero" | "categoria" | "aromas" | "sensacion" | "presentacion" | "precio" | "tipos" | "marca" | "disponible";
 
 // ------------------------------------------------------------------
 // Existencia: lo que Jorge tiene en mano (se registra en el panel)
@@ -287,22 +267,27 @@ export function mensajeWhatsApp(p: PerfumePublico): string {
 function coincideTexto(p: PerfumePublico, texto: string): boolean {
   const palabras = sinAcentos(texto).split(/\s+/).filter(Boolean);
   if (!palabras.length) return true;
-  const pajar = sinAcentos(`${p.marca} ${p.nombre} ${p.tipo} ${p.notas.map((n) => `${n.nota} ${n.familia ?? ""}`).join(" ")}`);
+  const pajar = sinAcentos(`${p.marca} ${p.nombre} ${p.tipo} ${palabrasDeAroma(p)}`);
   return palabras.every((w) => pajar.includes(w));
 }
 
-/** Aromas se combinan con "o": floral o dulce muestra ambos. */
-function coincideAroma(p: PerfumePublico, aromas: string[]): boolean {
-  if (!aromas.length) return true;
+/**
+ * Varias familias se combinan con "o": floral o dulce muestra ambos.
+ * La subfamilia y la segunda familia, en cambio, restan (con "y").
+ */
+function coincideAroma(p: PerfumePublico, f: Pick<Filtros, "aromas" | "subfamilia" | "con">): boolean {
   const propias = familiasDe(p);
-  return aromas.some((a) => propias.includes(a));
+  if (f.aromas.length && !f.aromas.some((a) => propias.includes(a))) return false;
+  if (f.subfamilia && !clasificar(p).subfamilias.includes(f.subfamilia)) return false;
+  return !f.con || propias.includes(f.con);
 }
 
 /** Aplica todos los filtros menos el grupo que se pida ignorar (para contar). */
 function pasa(p: PerfumePublico, f: Filtros, ignorar: Grupo | null = null): boolean {
   if (ignorar !== "genero" && f.genero && p.genero !== f.genero) return false;
   if (ignorar !== "categoria" && f.categoria && p.categoria !== f.categoria) return false;
-  if (ignorar !== "aromas" && !coincideAroma(p, f.aromas)) return false;
+  if (ignorar !== "aromas" && !coincideAroma(p, f)) return false;
+  if (ignorar !== "sensacion" && f.sensacion && !clasificar(p).sensaciones.includes(f.sensacion)) return false;
   if (ignorar !== "presentacion" && f.presentacion && presentacionDe(p) !== f.presentacion) return false;
   if (ignorar !== "precio" && f.precio && !enRango(p, f.precio)) return false;
   if (ignorar !== "tipos" && f.tipos.length && !f.tipos.includes(claveDeTipo(p.tipo))) return false;
@@ -325,9 +310,31 @@ export function filtrar(perfumes: PerfumePublico[], f: Filtros): PerfumePublico[
       return visibles.sort((a, b) => precio(b) - precio(a) || nombre(a).localeCompare(nombre(b)));
     case "nombre":
       return visibles.sort((a, b) => nombre(a).localeCompare(nombre(b)));
-    default:
-      return visibles;
+    default: {
+      // al elegir una familia, primero los perfumes que la tienen como principal
+      if (!f.aromas.length) return visibles;
+      const suya = (p: PerfumePublico) => (f.aromas.includes(familiaPrincipal(p) ?? "") ? 0 : 1);
+      return visibles.sort((a, b) => suya(a) - suya(b));
+    }
   }
+}
+
+/**
+ * Conteos de la sección «Encuentra tu aroma» para una familia: cuántos
+ * perfumes quedarían al afinar con cada subfamilia o combinar con otra
+ * familia, con los demás filtros puestos.
+ */
+export function opcionesDeFamilia(perfumes: PerfumePublico[], f: Filtros, clave: string, cuantasCombinaciones = 4) {
+  const cuantos = (x: Partial<Filtros>) => perfumes.filter((p) => pasa(p, { ...f, aromas: [clave], ...x })).length;
+  const enCatalogo = (sub: string) => perfumes.filter((p) => !p.soloDecant && clasificar(p).subfamilias.includes(sub)).length;
+  const subfamilias = (familiaPorClave(clave)?.subfamilias ?? [])
+    .filter((s) => f.subfamilia === s.clave || enCatalogo(s.clave) >= MINIMO_SUBFAMILIA)
+    .map((s) => ({ clave: s.clave, nombre: s.nombre, n: cuantos({ subfamilia: s.clave }) }));
+  const todas = FAMILIAS.filter((x) => x.clave !== clave)
+    .map((x) => ({ clave: x.clave, nombre: x.nombre, n: cuantos({ con: x.clave }) }))
+    .sort((a, b) => b.n - a.n);
+  const combinaciones = todas.filter((x, i) => (i < cuantasCombinaciones && x.n > 0) || x.clave === f.con);
+  return { subfamilias, combinaciones, n: cuantos({}) };
 }
 
 /**
@@ -348,6 +355,9 @@ export function conteos(perfumes: PerfumePublico[], f: Filtros) {
     ]) as Record<string, number>,
     aromas: Object.fromEntries(
       FAMILIAS.map((a) => [a.clave, contar("aromas", (p) => familiasDe(p).includes(a.clave))]),
+    ) as Record<string, number>,
+    sensaciones: Object.fromEntries(
+      SENSACIONES.map((s) => [s.clave, contar("sensacion", (p) => clasificar(p).sensaciones.includes(s.clave))]),
     ) as Record<string, number>,
     presentaciones: Object.fromEntries(
       PRESENTACIONES.map((x) => [x.clave, contar("presentacion", (p) => presentacionDe(p) === x.clave)]),
@@ -377,7 +387,7 @@ export function cuantosExtra(f: Filtros): number {
 }
 
 export function hayFiltros(f: Filtros): boolean {
-  return Boolean(f.genero || f.categoria || f.aromas.length || f.texto.trim() || cuantosExtra(f) || f.disponible || f.decants);
+  return Boolean(f.genero || f.categoria || f.aromas.length || f.subfamilia || f.con || f.sensacion || f.texto.trim() || cuantosExtra(f) || f.disponible || f.decants);
 }
 
 // ------------------------------------------------------------------
@@ -391,7 +401,15 @@ export function leerFiltros(busqueda: string): Filtros {
   const genero = q.get("genero");
   const categoria = q.get("categoria");
   const orden = q.get("orden") as Orden | null;
-  const familias: string[] = FAMILIAS.map((a) => a.clave);
+  // "familia" es de ahora; "aroma" es el de los enlaces ya compartidos (cinco familias)
+  const familias = [
+    ...(q.get("familia") ?? "").split(","),
+    ...(q.get("aroma") ?? "").split(",").flatMap((a) => (Object.hasOwn(AROMA_ANTERIOR, a) ? AROMA_ANTERIOR[a]! : [])),
+  ];
+  const aromas = FAMILIAS.map((a) => a.clave).filter((a) => familias.includes(a));
+  const subfamilia = q.get("subfamilia");
+  const con = q.get("con");
+  const sensacion = q.get("sensacion");
   const presentacion = q.get("presentacion");
   const precio = q.get("precio");
   const tipos: string[] = CONCENTRACIONES.map((c) => c.clave);
@@ -399,7 +417,11 @@ export function leerFiltros(busqueda: string): Filtros {
   return {
     genero: GENEROS.some((g) => g.clave === genero) ? genero : null,
     categoria: CATEGORIAS.some((c) => c.clave === categoria) ? (categoria as ClaveCategoria) : null,
-    aromas: (q.get("aroma") ?? "").split(",").filter((a) => familias.includes(a)),
+    aromas,
+    // afinar y combinar solo tienen sentido sobre una familia
+    subfamilia: aromas.length === 1 && familiaPorClave(aromas[0])?.subfamilias.some((s) => s.clave === subfamilia) ? subfamilia : null,
+    con: aromas.length === 1 && con !== aromas[0] && familiaPorClave(con) ? con : null,
+    sensacion: SENSACIONES.some((s) => s.clave === sensacion) ? sensacion : null,
     texto: (q.get("q") ?? "").slice(0, 80),
     orden: orden && ORDENES.includes(orden) ? orden : "recomendados",
     presentacion: PRESENTACIONES.some((x) => x.clave === presentacion) ? presentacion : null,
@@ -417,7 +439,10 @@ export function escribirFiltros(f: Filtros): string {
   const q = new URLSearchParams();
   if (f.genero) q.set("genero", f.genero);
   if (f.categoria) q.set("categoria", f.categoria);
-  if (f.aromas.length) q.set("aroma", f.aromas.join(","));
+  if (f.aromas.length) q.set("familia", f.aromas.join(","));
+  if (f.subfamilia) q.set("subfamilia", f.subfamilia);
+  if (f.con) q.set("con", f.con);
+  if (f.sensacion) q.set("sensacion", f.sensacion);
   if (f.presentacion) q.set("presentacion", f.presentacion);
   if (f.precio) q.set("precio", f.precio);
   if (f.tipos.length) q.set("tipo", f.tipos.join(","));
@@ -459,22 +484,6 @@ export function descripcionDe(p: PerfumePublico): string {
   if (notas.length === 0) return `${capitalizar(base)}.`;
   const lista = notas.length === 1 ? notas[0] : `${notas.slice(0, -1).join(", ")} y ${notas.at(-1)}`;
   return `${capitalizar(base)}, con notas de ${lista}.`;
-}
-
-/** Notas agrupadas por familia, en el orden de FAMILIAS. */
-export function notasPorFamilia(p: PerfumePublico): { familia: string; clave: string; notas: string[] }[] {
-  const grupos = new Map<string, string[]>();
-  for (const n of p.notas) {
-    const f = n.familia ?? "Otras notas";
-    grupos.set(f, [...(grupos.get(f) ?? []), n.nota]);
-  }
-  const orden = (f: string) => {
-    const i = FAMILIAS.findIndex((x) => x.nombre === f);
-    return i < 0 ? 99 : i;
-  };
-  return [...grupos]
-    .sort((a, b) => orden(a[0]) - orden(b[0]))
-    .map(([familia, notas]) => ({ familia, clave: claveDeFamilia(familia), notas }));
 }
 
 /**
@@ -634,6 +643,9 @@ export type FiltroActivo =
   | { tipo: "genero"; etiqueta: string }
   | { tipo: "categoria"; etiqueta: string }
   | { tipo: "aroma"; clave: string; etiqueta: string }
+  | { tipo: "subfamilia"; etiqueta: string }
+  | { tipo: "con"; etiqueta: string }
+  | { tipo: "sensacion"; etiqueta: string }
   | { tipo: "presentacion"; etiqueta: string }
   | { tipo: "disponible"; etiqueta: string }
   | { tipo: "decants"; etiqueta: string }
@@ -650,7 +662,11 @@ export function filtrosActivos(f: Filtros, marcas: { clave: string; nombre: stri
   const r: FiltroActivo[] = [];
   if (f.genero) r.push({ tipo: "genero", etiqueta: GENEROS.find((g) => g.clave === f.genero)?.nombre ?? f.genero });
   if (f.categoria) r.push({ tipo: "categoria", etiqueta: CATEGORIAS.find((c) => c.clave === f.categoria)?.nombre ?? f.categoria });
-  for (const a of f.aromas) r.push({ tipo: "aroma", clave: a, etiqueta: FAMILIAS.find((x) => x.clave === a)?.corto ?? a });
+  for (const a of f.aromas) r.push({ tipo: "aroma", clave: a, etiqueta: familiaPorClave(a)?.corto ?? a });
+  if (f.subfamilia)
+    r.push({ tipo: "subfamilia", etiqueta: FAMILIAS.flatMap((x) => x.subfamilias).find((s) => s.clave === f.subfamilia)?.nombre ?? f.subfamilia });
+  if (f.con) r.push({ tipo: "con", etiqueta: `Con ${(familiaPorClave(f.con)?.corto ?? f.con).toLowerCase()}` });
+  if (f.sensacion) r.push({ tipo: "sensacion", etiqueta: SENSACIONES.find((s) => s.clave === f.sensacion)?.nombre ?? f.sensacion });
   if (f.presentacion)
     r.push({ tipo: "presentacion", etiqueta: PRESENTACIONES.find((x) => x.clave === f.presentacion)?.corto ?? f.presentacion });
   if (f.precio) r.push({ tipo: "precio", etiqueta: RANGOS_PRECIO.find((x) => x.clave === f.precio)?.corto ?? f.precio });
@@ -663,6 +679,12 @@ export function filtrosActivos(f: Filtros, marcas: { clave: string; nombre: stri
   return r;
 }
 
+/** Cambia las familias elegidas; al cambiar, lo que afinaba a la anterior ya no aplica. */
+export function conFamilias(f: Filtros, aromas: string[]): Filtros {
+  const misma = aromas.length === 1 && f.aromas.length === 1 && aromas[0] === f.aromas[0];
+  return misma ? f : { ...f, aromas, subfamilia: null, con: null };
+}
+
 export function quitarFiltro(f: Filtros, chip: FiltroActivo): Filtros {
   switch (chip.tipo) {
     case "genero":
@@ -670,7 +692,13 @@ export function quitarFiltro(f: Filtros, chip: FiltroActivo): Filtros {
     case "categoria":
       return { ...f, categoria: null };
     case "aroma":
-      return { ...f, aromas: f.aromas.filter((a) => a !== chip.clave) };
+      return conFamilias(f, f.aromas.filter((a) => a !== chip.clave));
+    case "subfamilia":
+      return { ...f, subfamilia: null };
+    case "con":
+      return { ...f, con: null };
+    case "sensacion":
+      return { ...f, sensacion: null };
     case "presentacion":
       return { ...f, presentacion: null };
     case "precio":
