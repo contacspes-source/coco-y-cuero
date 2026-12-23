@@ -1,0 +1,53 @@
+import { existsSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import type { PerfumePublico } from "../compartido/tipos";
+import { FOTO_DE_INGREDIENTE, FOTOS, fotoDeNota, imagenDeNota, notasConFoto } from "../sitio/negocio/ingredientes";
+
+describe("imagen de cada nota", () => {
+  test("ingredientes de la pirámide: solo la foto que los muestra tal cual", () => {
+    expect(fotoDeNota("Vainilla Bourbon")).toBe("vainilla");
+    expect(fotoDeNota("Raíz de iris")).toBe("iris");
+    expect(fotoDeNota("Pimienta rosa")).toBe("pimienta");
+    // sin foto propia: pendiente, nunca una parecida
+    expect(fotoDeNota("Bergamota")).toBeNull();
+    expect(fotoDeNota("Mandarina")).toBeNull();
+    expect(fotoDeNota("Jazmín")).toBeNull();
+    expect(fotoDeNota("Pimienta negra")).toBeNull();
+    expect(fotoDeNota("Coco")).toBeNull();
+  });
+
+  test("notas del catálogo: la misma foto que usa la portada", () => {
+    expect(fotoDeNota("dulce")).toBe("macaron");
+    expect(fotoDeNota("cítrico")).toBe("citricos");
+    expect(fotoDeNota("musgoso")).toBeNull();
+  });
+
+  test("toda foto asignada existe en sus dos tamaños", () => {
+    for (const foto of Object.values(FOTO_DE_INGREDIENTE)) {
+      expect(FOTOS[foto], foto).toBeDefined();
+      expect(existsSync(`publico/assets/img/ingredientes/${foto}-1.webp`), foto).toBe(true);
+      expect(existsSync(`publico/assets/img/ingredientes/${foto}-1-m.webp`), foto).toBe(true);
+    }
+  });
+
+  test("una sola imagen por nota, igual en todos los perfumes", () => {
+    expect(imagenDeNota("Vainilla")).toEqual(imagenDeNota("vainilla"));
+    expect(imagenDeNota("Vainilla")?.src).toBe("/assets/img/ingredientes/vainilla-1.webp");
+    expect(imagenDeNota("Bergamota")).toBeNull();
+  });
+
+  test("notas principales: con foto, sin repetir foto y con tope", () => {
+    const p = {
+      id: 1,
+      notas: [
+        { nota: "amaderado", familia: "Amaderado" },
+        { nota: "madera", familia: "Amaderado" },
+        { nota: "tabaco", familia: "Ámbar y cuero" },
+        { nota: "musgoso", familia: "Amaderado" },
+        { nota: "vainilla", familia: "Dulce y gourmand" },
+      ],
+    } as unknown as PerfumePublico;
+    expect(notasConFoto(p).map((n) => n.nota)).toEqual(["tabaco", "vainilla", "madera"]);
+    expect(notasConFoto(p, 1)).toHaveLength(1);
+  });
+});
