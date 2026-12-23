@@ -2227,6 +2227,119 @@ begin
   reset role; insert into _p values (329,'el panel ve la tarjeta y cuántos invitó','1',r);
 end $$;
 
+-- 041 · correcciones de la tarjeta (fallas de la auditoría)
+do $$
+declare
+  c_admin text := (select jsonb_build_object('sub', auth_user_id, 'role', 'authenticated')::text from public.cliente where rol = 'admin' and auth_user_id is not null order by id limit 1);
+  pres bigint; fr bigint; pad bigint; pad2 bigint; ami bigint; vie bigint; dup bigint; v bigint; v2 bigint; r text; cod text;
+  u constant text := 'a0410000-0000-0000-0000-00000000000';
+begin
+  select presentacion_id, id into pres, fr from public.decant_frasco where cerrado_en is null order by id desc limit 1;
+  insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+    ((u||'1')::uuid, 'pad41@prueba.mx', now(), '{"nombre":"Paola Padrina","telefono":"3310410001"}');
+  select id into pad from public.cliente where auth_user_id = (u||'1')::uuid;
+  insert into public.cliente_invitacion (cliente_id, codigo) values (pad, 'PADRI041');
+
+  -- 1. la invitación también vale con el enlace de la tienda
+  insert into public.cliente (nombre, telefono) values ('Amigo Tienda', '3310410002') returning id into ami;
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  select codigo into cod from public.crear_enlace_cuenta(ami);
+  reset role;
+  insert into auth.users (id, phone, phone_confirmed_at, raw_user_meta_data)
+  values ((u||'2')::uuid, '523310410002', now(), jsonb_build_object('enlace', cod, 'invita', 'padri041'));
+  select (padrino_id = pad)::text into r from public.cliente_padrino where cliente_id = ami;
+  insert into _p values (330,'la invitación vale aunque abra su cuenta con el enlace de la tienda','true',r);
+
+  insert into public.cliente (nombre, telefono) values ('Otra Padrina', '3310410003') returning id into pad2;
+  insert into public.cliente (nombre, telefono) values ('Amigo Anotado', '3310410004') returning id into dup;
+  set local role authenticated;
+  perform public.guardar_padrino(dup, pad2);
+  select codigo into cod from public.crear_enlace_cuenta(dup);
+  reset role;
+  insert into auth.users (id, phone, phone_confirmed_at, raw_user_meta_data)
+  values ((u||'3')::uuid, '523310410004', now(), jsonb_build_object('enlace', cod, 'invita', 'PADRI041'));
+  select (padrino_id = pad2)::text into r from public.cliente_padrino where cliente_id = dup;
+  insert into _p values (331,'si el panel ya anotó quién lo invitó, se respeta','true',r);
+
+  -- 2. cambiar de teléfono no sirve para invitarse ni para otra bienvenida
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo) values (pad, pres, 'consultado', 500, 0);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', u||'1', 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  update public.cliente set telefono = '3310410009' where auth_user_id = (u||'1')::uuid;
+  reset role;
+  insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+    ((u||'4')::uuid, 'pad41b@prueba.mx', now(), '{"nombre":"Paola Otra","telefono":"3310410001","invita":"PADRI041"}');
+  select count(*)::text into r from public.cliente_padrino cp join public.cliente c on c.id = cp.cliente_id where c.auth_user_id = (u||'4')::uuid;
+  insert into _p values (332,'nadie se invita solo con el teléfono que acaba de dejar','0',r);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', u||'4', 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  r := public.mi_descuento_bienvenida()::text;
+  reset role;
+  insert into _p values (333,'ni repite el descuento de bienvenida','0',r);
+  insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+    ((u||'5')::uuid, 'nuevo41@prueba.mx', now(), '{"nombre":"Nueva Clienta","telefono":"3310410005","invita":"PADRI041"}');
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', u||'5', 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  r := public.mi_descuento_bienvenida()::text;
+  reset role;
+  insert into _p values (334,'una clienta nueva sí tiene su bienvenida','0.10',r);
+  set local role authenticated;
+  update public.cliente set telefono = '3310410001' where auth_user_id = (u||'5')::uuid;
+  reset role;
+  select count(*)::text into r from public.cliente_padrino cp join public.cliente c on c.id = cp.cliente_id where c.auth_user_id = (u||'5')::uuid;
+  insert into _p values (335,'la invitación se revisa también si cambia el teléfono después','0',r);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', u||'2', 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin update public.cliente set telefono = '3310410008' where auth_user_id = (u||'2')::uuid; r := 'CAMBIO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (336,'quien entra con su teléfono no lo cambia desde la página','bloqueado',r);
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  update public.cliente set telefono = '3310410010' where id = pad2;
+  reset role;
+  select count(*)::text into r from privado.telefono_anterior where cliente_id = pad2;
+  insert into _p values (337,'una corrección del panel no guarda el teléfono equivocado','0',r);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', u||'1', 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin perform count(*) from privado.telefono_anterior; r := 'LEYO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (338,'nadie lee los teléfonos anteriores','bloqueado',r);
+
+  -- 3. un cliente viejo no cuenta como amigo nuevo al unir expedientes
+  insert into public.cliente (nombre, telefono) values ('Vera Vieja', '3310410006') returning id into vie;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+  values (vie, pres, 'entregado', 50, 50, 5, fr, now() - interval '5 days');
+  insert into public.cliente (nombre, telefono) values ('Vera Nueva', '3310410007') returning id into dup;
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  perform public.guardar_padrino(dup, pad);
+  perform public.unir_clientes(dup, vie);
+  reset role;
+  select count(*)::text into r from public.cliente_padrino where cliente_id = vie;
+  insert into _p values (339,'al unirse con su expediente viejo deja de ser amigo nuevo','0',r);
+
+  -- 4. un regalo entregado no se pasa a otra persona
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id)
+  values (pad, pres, 'entregado', 0, 0, 5, fr) returning id into v;
+  insert into public.regalo_uso (pedido_id, numero, valor) values (v, 1, 50);
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id)
+  values (pad2, pres, 'entregado', 50, 50, 5, fr) returning id into v2;
+  set local role authenticated;
+  begin update public.pedido set cliente_id = pad2 where id = v; r := 'MOVIO'; exception when raise_exception then r := 'bloqueado'; end;
+  update public.pedido set cliente_id = vie where id = v2;
+  reset role;
+  insert into _p values (340,'un regalo entregado no se pasa a otro cliente','bloqueado',r);
+  select (cliente_id = vie)::text into r from public.pedido where id = v2;
+  insert into _p values (341,'una venta normal sí se pasa a otro cliente','true',r);
+  insert into public.cliente (nombre, telefono) values ('Paola Repetida', '3310410011') returning id into dup;
+  set local role authenticated;
+  perform public.unir_clientes(pad, dup);
+  reset role;
+  select (cliente_id = dup)::text into r from public.pedido where id = v;
+  insert into _p values (342,'unir expedientes sí se lleva el regalo','true',r);
+end $$;
+
 select n, prueba, esperado, obtenido,
        case when obtenido = esperado then 'OK' else 'FALLA' end as estado
 from _p order by n;

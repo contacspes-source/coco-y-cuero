@@ -187,12 +187,12 @@ export class RepositorioCuenta {
    * tienda a ese WhatsApp es la prueba de que el número es suyo; la base
    * rechaza el registro si el enlace no es de ese teléfono (migración 040).
    */
-  async registrarConTelefono(d: { telefono: string; contrasena: string; nombre: string; enlace: string }, captcha: string): Promise<void> {
+  async registrarConTelefono(d: { telefono: string; contrasena: string; nombre: string; enlace: string; invita: string | null }, captcha: string): Promise<void> {
     const db = await supabase();
     const { data, error } = await db.auth.signUp({
       phone: `52${d.telefono}`,
       password: d.contrasena,
-      options: { captchaToken: captcha || undefined, data: { nombre: d.nombre, enlace: d.enlace } },
+      options: { captchaToken: captcha || undefined, data: { nombre: d.nombre, enlace: d.enlace, ...(d.invita ? { invita: d.invita } : {}) } },
     });
     if (error) {
       const todo = `${error.message} ${(error as { code?: string }).code ?? ""}`;

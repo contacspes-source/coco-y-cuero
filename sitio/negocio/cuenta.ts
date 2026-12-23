@@ -389,7 +389,7 @@ export class ServicioCuenta {
   async registrarConTelefono(codigo: string, r: Pick<EnlaceRevisado, "telefono" | "nombre">, contrasena: string, captcha: string) {
     const problema = problemaDeContrasena(contrasena);
     if (problema) throw new ErrorDeValidacion([{ campo: "contrasena", mensaje: problema }]);
-    await this.repo.registrarConTelefono({ telefono: r.telefono!, nombre: r.nombre ?? "", contrasena, enlace: codigo }, captcha);
+    await this.repo.registrarConTelefono({ telefono: r.telefono!, nombre: r.nombre ?? "", contrasena, enlace: codigo, invita: this.repo.invitacionPendiente() }, captcha);
     this.repo.olvidarEnlace();
     this.repo.olvidarInvitacion();
   }

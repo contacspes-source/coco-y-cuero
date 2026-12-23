@@ -102,6 +102,7 @@ describe("página: entrar con WhatsApp o correo", () => {
     const repo = new Proxy({} as ConstructorParameters<typeof ServicioCuenta>[0], {
       get: (_, m) => (...a: unknown[]) => {
         if (m === "enlacePendiente") return enlace;
+        if (m === "invitacionPendiente") return "ABCD1234";
         pasos.push([m, ...a]);
         if (m === "olvidarEnlace") enlace = null;
         if (m === "entrar" && fallaAlEntrar) return Promise.reject(new Error("captcha"));
@@ -119,7 +120,7 @@ describe("página: entrar con WhatsApp o correo", () => {
   test("se registra con el teléfono del enlace y olvida el código", async () => {
     const { s, pasos } = servicio();
     await s.registrarConTelefono("abc", { telefono: "3310400001", nombre: "Ana" }, "Perfume2026", "tok");
-    expect(pasos[0]).toEqual(["registrarConTelefono", { telefono: "3310400001", nombre: "Ana", contrasena: "Perfume2026", enlace: "abc" }, "tok"]);
+    expect(pasos[0]).toEqual(["registrarConTelefono", { telefono: "3310400001", nombre: "Ana", contrasena: "Perfume2026", enlace: "abc", invita: "ABCD1234" }, "tok"]);
     expect(s.enlacePendiente()).toBeNull();
   });
   test("si la contraseña quedó pero no pudo entrar, el enlace ya no se reintenta", async () => {
