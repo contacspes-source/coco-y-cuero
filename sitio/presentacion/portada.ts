@@ -14,7 +14,7 @@ import { h } from "../../compartido/dom";
 import { urlDeFoto } from "../../compartido/texto";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { explosionDe, letreroExistencia, notasConFoto, precioDesde } from "../negocio/catalogo";
-import { cajaDelProducto, colocarCorona, perfilDeAbajo, type CajaDeFoto, type CoronaMedida } from "../negocio/foto";
+import { acomodarCorona, cajaDelProducto, perfilDeAbajo, type CajaDeFoto, type CoronaMedida } from "../negocio/foto";
 import { crearEstallido, fotoDeNota } from "./estallido";
 import { icono } from "./iconos";
 import { recortar, sinMovimiento } from "./movimiento";
@@ -211,34 +211,48 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
   let coronaActual: { img: HTMLImageElement; capa: HTMLElement } | null = null;
 
   /**
-   * Pone la corona arriba del frasco, separada de él y de un tamaño
-   * proporcional a él (negocio/foto.ts: colocarCorona). Devuelve el punto
-   * desde donde estalla (la tapa del frasco), en % de la imagen. Si algo no
-   * se puede medir, la corona se queda en su lugar fijo de estilos.css.
+   * Corona y frasco juntos (negocio/foto.ts: acomodarCorona): la corona,
+   * siempre del mismo tamaño, arriba; el frasco se achica lo necesario para
+   * quedar debajo de ella, separado. Guarda en la corona el punto desde
+   * donde estalla (la tapa del frasco). Si algo no se puede medir, todo se
+   * queda en su lugar fijo de estilos.css.
    */
-  function acomodar(img: HTMLImageElement, capa: HTMLElement): string | null {
+  function acomodar(img: HTMLImageElement, capa: HTMLElement): void {
     const foto = capa.querySelector("img");
+    // el cuadro del frasco como lo deja estilos.css
+    Object.assign(capa.style, { left: "", top: "", right: "", bottom: "", width: "" });
     const corona = medirCorona(img);
     const caja = foto && cajaDeFrasco(foto);
     const w = capa.offsetWidth;
-    if (!foto || !corona || !caja || !w) return null;
+    if (!foto || !corona || !caja || !w || !foto.naturalWidth) return;
     const escala = Math.min(w / foto.naturalWidth, w / foto.naturalHeight);
-    const ancho = foto.naturalWidth * escala;
-    const alto = foto.naturalHeight * escala;
     const baja = foto.classList.contains("al-piso") ? (parseFloat(foto.style.getPropertyValue("--baja")) || 0) / 100 : 0;
-    const izquierda = capa.offsetLeft + (w - ancho) / 2;
-    const producto = {
-      x0: izquierda + caja.izquierda * ancho,
-      x1: izquierda + caja.derecha * ancho,
-      y0: capa.offsetTop + (w - alto) / 2 + caja.arriba * alto + baja * w,
-    };
-    const techo = pasos.hidden ? 4 : pasos.offsetTop + pasos.offsetHeight + 6;
-    const lugar = colocarCorona(corona, producto, { ancho: escena.clientWidth, techo }, Math.max(8, w * 0.035));
-    if (!lugar) return null;
-    Object.assign(img.style, { left: `${lugar.x}px`, top: `${lugar.y}px`, width: `${lugar.lado}px`, height: `${lugar.lado}px` });
-    const ox = (((producto.x0 + producto.x1) / 2 - lugar.x) / lugar.lado) * 100;
-    const oy = ((producto.y0 - lugar.y) / lugar.lado) * 100;
-    return `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+    const ancho = escena.clientWidth;
+    const techo = pasos.hidden ? 4 : pasos.offsetTop + pasos.offsetHeight + 8;
+    const lugar = acomodarCorona(
+      corona,
+      {
+        centro: capa.offsetLeft + w / 2,
+        base: capa.offsetTop + w,
+        lado: w,
+        fotoAncho: (foto.naturalWidth * escala) / w,
+        fotoAlto: (foto.naturalHeight * escala) / w,
+        caja,
+        baja,
+      },
+      { ancho, techo },
+      // el mismo ancho para todas las coronas: casi todo el ancho en teléfono
+      ancho * (ancho < 560 ? 0.74 : 0.62),
+      Math.max(8, w * 0.03),
+    );
+    if (!lugar) return;
+    const c = lugar.corona;
+    const f = lugar.frasco;
+    Object.assign(img.style, { left: `${c.x}px`, top: `${c.y}px`, width: `${c.lado}px`, height: `${c.lado}px` });
+    Object.assign(capa.style, { left: `${f.x}px`, top: `${f.y}px`, right: "auto", bottom: "auto", width: `${f.lado}px` });
+    // estalla desde la tapa del frasco
+    const tapa = f.y + (f.lado * (1 - (foto.naturalHeight * escala) / w)) / 2 + (caja.arriba * foto.naturalHeight * escala * f.lado) / w + baja * f.lado;
+    img.style.transformOrigin = `${(((f.x + f.lado / 2 - c.x) / c.lado) * 100).toFixed(1)}% ${(((tapa - c.y) / c.lado) * 100).toFixed(1)}%`;
   }
   if ("ResizeObserver" in window) {
     new ResizeObserver(() => {
@@ -266,9 +280,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     explosion.append(img);
     const aparecer = () => {
       if (coronaActual?.img !== img) return;
-      const origen = acomodar(img, capa);
       img.style.opacity = "";
-      if (origen) img.style.transformOrigin = origen;
       if (sinMovimiento() || typeof img.animate !== "function") return;
       img.animate(
         [
@@ -361,11 +373,14 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
             img.classList.add("recortada");
             await img.decode().catch(() => undefined);
           })
+          // la corona también tiene que estar lista para acomodar juntos corona y frasco
+          .then(() => fondo?.decode().catch(() => undefined))
           .finally(() => {
             // un cuadro después, para que la entrada parta de su estado oculto
             requestAnimationFrame(() => {
-              if (mio === turno) mostrar(capa, p, n, fondo);
-              else capa.remove();
+              if (mio !== turno) return capa.remove();
+              if (fondo?.complete) acomodar(fondo, capa);
+              mostrar(capa, p, n, fondo);
             });
           });
       },

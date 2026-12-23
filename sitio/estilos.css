@@ -369,7 +369,6 @@ html.encabezado-oculto .encabezado{transform:translateY(-100%)}
 .escena-foto.sale img{opacity:0;transform:translateY(-12px) scale(1.03);filter:blur(8px);transition-duration:.6s,.7s,.6s}
 .escena-foto.entra::before,.escena-foto.sale::before{opacity:0;transition:opacity .3s ease}
 .escena-foto.sale{pointer-events:none}
-.escena-foto.con-corona{right:10%;width:56%}
 
 .escena-ficha{
   position:absolute;left:-20px;bottom:16%;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
@@ -1159,7 +1158,6 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .rotulo-largo{display:none}
   /* la escena es más chica: la ficha se encoge para no tapar el frasco */
   .escena-foto{right:3%;width:62%}
-  .escena-foto.con-corona{right:7%;width:54%}
   .escena-ficha{bottom:10%;width:192px;padding:14px 18px 8px;border-radius:20px}
   .escena-nombre{font-size:26px}
   .escena-precio{font-size:15.5px}
@@ -1251,7 +1249,6 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .escena-halo,.escena-onda{right:4%;width:92%}
   .escena-explosion img{left:4%;top:5%;width:90%}
   .escena-foto{right:11%;bottom:auto;top:calc((100vw - 2 * var(--margen)) * .15);width:78%}
-  .escena-foto.con-corona{right:17%;top:calc((100vw - 2 * var(--margen)) * .27);width:66%}
   .escena-ficha{
     position:relative;left:auto;bottom:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;
     width:auto;margin-top:32px;padding:14px 18px 8px;border-radius:20px; /* aire entre el frasco y su ficha */

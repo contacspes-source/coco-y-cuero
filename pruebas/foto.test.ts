@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apoyoDelProducto, cajaDelProducto, colocarCorona, colocarEnCuadro, perfilDeAbajo, type CoronaMedida } from "../sitio/negocio/foto";
+import { acomodarCorona, apoyoDelProducto, cajaDelProducto, colocarEnCuadro, type FrascoEnEscena, perfilDeAbajo, type CoronaMedida } from "../sitio/negocio/foto";
 
 /** Lienzo blanco de `ancho` × `alto` con rectángulos de color encima. */
 function lienzo(ancho: number, alto: number, rectangulos: { x: number; y: number; w: number; h: number; tono?: number; alfa?: number }[], fondo = 255): Uint8ClampedArray {
@@ -127,43 +127,59 @@ describe("perfil de abajo (corona transparente)", () => {
   });
 });
 
-describe("colocar la corona de notas sobre el frasco", () => {
+describe("acomodar corona y frasco juntos", () => {
   // corona en arco: el centro arriba, las puntas bajan a los lados
   const arco: CoronaMedida = {
     caja: { arriba: 0.1, abajo: 0.6, izquierda: 0.1, derecha: 0.9 },
     perfil: [-1, 0.6, 0.45, 0.3, 0.3, 0.3, 0.3, 0.45, 0.6, -1],
   };
   const escena = { ancho: 600, techo: 50 };
-  const frasco = { x0: 250, x1: 450, y0: 300 };
+  // cuadro de 400 px apoyado en y = 560; producto que ocupa del 20 % al 80 % a lo ancho
+  const frasco = (arriba: number): FrascoEnEscena => ({
+    centro: 380,
+    base: 560,
+    lado: 400,
+    fotoAncho: 1,
+    fotoAlto: 1,
+    caja: { arriba, abajo: 1, izquierda: 0.2, derecha: 0.8 },
+    baja: 0,
+  });
+  const tapa = (f: { x: number; y: number; lado: number }, arriba: number) => f.y + arriba * f.lado;
 
+  it("todas las coronas del mismo tamaño, pegadas arriba", () => {
+    const bajo = acomodarCorona(arco, frasco(0.6), escena, 360, 10)!;
+    const alto = acomodarCorona(arco, frasco(0.1), escena, 360, 10)!;
+    expect(bajo.corona.lado).toBeCloseTo(450);
+    expect(alto.corona.lado).toBeCloseTo(450);
+    expect(bajo.corona.y + 450 * 0.1).toBeCloseTo(50);
+  });
+  it("un frasco bajo se queda de su tamaño; uno alto se achica sobre su misma base", () => {
+    const bajo = acomodarCorona(arco, frasco(0.6), escena, 360, 10)!;
+    const alto = acomodarCorona(arco, frasco(0.1), escena, 360, 10)!;
+    expect(bajo.frasco.lado).toBe(400);
+    expect(alto.frasco.lado).toBeLessThan(400);
+    expect(alto.frasco.y + alto.frasco.lado).toBeCloseTo(560);
+    expect(alto.frasco.x + alto.frasco.lado / 2).toBeCloseTo(380);
+  });
   it("no se enciman: lo que pasa sobre el frasco queda arriba de su tapa, con aire", () => {
-    const l = colocarCorona(arco, frasco, escena, 10)!;
+    const { corona: c, frasco: f } = acomodarCorona(arco, frasco(0.1), escena, 360, 10)!;
+    const x0 = f.x + 0.2 * f.lado;
+    const x1 = f.x + 0.8 * f.lado;
     arco.perfil.forEach((fondo, i) => {
       if (fondo < 0) return;
-      const izq = l.x + (l.lado * i) / arco.perfil.length;
-      const der = l.x + (l.lado * (i + 1)) / arco.perfil.length;
-      if (der < frasco.x0 - 10 || izq > frasco.x1 + 10) return;
-      expect(l.y + l.lado * fondo).toBeLessThanOrEqual(frasco.y0 - 10 + 1e-6);
+      const izq = c.x + (c.lado * i) / arco.perfil.length;
+      const der = c.x + (c.lado * (i + 1)) / arco.perfil.length;
+      if (der < x0 - 10 || izq > x1 + 10) return;
+      expect(c.y + c.lado * fondo).toBeLessThanOrEqual(tapa(f, 0.1) - 10 + 1e-6);
     });
   });
-  it("centrada con el frasco y sin pasar el techo", () => {
-    const l = colocarCorona(arco, frasco, escena, 10)!;
-    expect(l.x + l.lado * 0.5).toBeCloseTo(350, 0);
-    expect(l.y + l.lado * arco.caja.arriba).toBeGreaterThanOrEqual(escena.techo);
-  });
-  it("frasco más ancho, corona más grande (proporcional)", () => {
-    const chico = colocarCorona(arco, { x0: 300, x1: 400, y0: 400 }, escena, 10)!;
-    const grande = colocarCorona(arco, { x0: 220, x1: 480, y0: 400 }, escena, 10)!;
-    expect(grande.lado).toBeGreaterThan(chico.lado);
-  });
-  it("frasco muy alto: la corona se achica para caber", () => {
-    const bajo = colocarCorona(arco, { x0: 250, x1: 450, y0: 420 }, escena, 10)!;
-    const alto = colocarCorona(arco, { x0: 250, x1: 450, y0: 170 }, escena, 10)!;
-    expect(alto.lado).toBeLessThan(bajo.lado);
-    expect(alto.y + alto.lado * arco.caja.arriba).toBeGreaterThanOrEqual(escena.techo);
+  it("si ni con el frasco al mínimo cabe, la corona se achica", () => {
+    const r = acomodarCorona(arco, frasco(0), { ancho: 600, techo: 60 }, 360, 10, 0.9)!;
+    expect(r.corona.lado).toBeLessThan(450);
+    expect(r.frasco.lado).toBeGreaterThanOrEqual(360 - 1e-6);
   });
   it("nunca se sale a los lados de la escena", () => {
-    const l = colocarCorona(arco, { x0: 480, x1: 590, y0: 400 }, escena, 10)!;
-    expect(l.x + l.lado * arco.caja.derecha).toBeLessThanOrEqual(600 + 1e-6);
+    const r = acomodarCorona(arco, { ...frasco(0.6), centro: 560 }, escena, 360, 10)!;
+    expect(r.corona.x + r.corona.lado * arco.caja.derecha).toBeLessThanOrEqual(600 + 1e-6);
   });
 });

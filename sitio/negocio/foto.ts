@@ -154,49 +154,73 @@ export interface CoronaMedida {
   perfil: number[];
 }
 
-/** Dónde va la imagen cuadrada de la corona, en pixeles de la escena. */
-export interface LugarDeCorona {
+/** Un cuadrado en pixeles de la escena (la corona o el cuadro del frasco). */
+export interface Cuadro {
   x: number;
   y: number;
   lado: number;
 }
 
+/** El cuadro del frasco como lo deja estilos.css, y cómo queda su foto dentro. */
+export interface FrascoEnEscena {
+  /** centro horizontal y orilla de abajo del cuadro, en px */
+  centro: number;
+  base: number;
+  /** lado del cuadro, en px */
+  lado: number;
+  /** ancho y alto de la foto dentro del cuadro (object-fit: contain), en fracción del lado */
+  fotoAncho: number;
+  fotoAlto: number;
+  /** el producto dentro de la foto */
+  caja: CajaDeFoto;
+  /** cuánto baja la foto para apoyarse en el piso, en fracción del lado */
+  baja: number;
+}
+
 /**
- * Acomoda la corona sobre el frasco: centrada con él, de un ancho
- * proporcional al frasco y sin encimarse (queda `aire` px arriba de él;
- * las puntas pueden bajar a los lados). Si no cabe entre `techo` y el
- * frasco, se achica. Todo dentro del ancho de la escena.
+ * Acomoda la corona de notas y el frasco juntos para que todas las
+ * coronas se vean del mismo tamaño: la corona va arriba, con un ancho fijo
+ * (`anchoCorona` px de contenido) y centrada con el frasco; el frasco se
+ * achica lo necesario (apoyado en su misma base) para quedar debajo de
+ * ella con `aire` px, sin encimarse. Las puntas de la corona pueden bajar
+ * a los lados del frasco. Si ni con el frasco al mínimo cabe, la corona se
+ * achica un poco.
  */
-export function colocarCorona(
+export function acomodarCorona(
   corona: CoronaMedida,
-  producto: { x0: number; x1: number; y0: number },
+  frasco: FrascoEnEscena,
   escena: { ancho: number; techo: number },
+  anchoCorona: number,
   aire: number,
-): LugarDeCorona | null {
+  frascoMinimo = 0.6,
+): { corona: Cuadro; frasco: Cuadro } | null {
   const { caja, perfil } = corona;
   const contenido = caja.derecha - caja.izquierda;
-  const anchoProducto = producto.x1 - producto.x0;
-  if (contenido <= 0 || anchoProducto <= 0 || escena.ancho <= 0 || !perfil.length) return null;
-  const centro = (producto.x0 + producto.x1) / 2;
-  // la corona un poco más ancha que el frasco, sin quedar diminuta ni salirse
-  let ancho = Math.min(Math.max(anchoProducto * 1.35, escena.ancho * 0.5), escena.ancho * 0.96);
-  for (let vuelta = 0; vuelta < 24; vuelta++) {
+  if (contenido <= 0 || frasco.lado <= 0 || escena.ancho <= 0 || anchoCorona <= 0 || !perfil.length) return null;
+  const p = frasco.caja;
+  let ancho = Math.min(anchoCorona, escena.ancho * 0.96);
+  for (let vuelta = 0; vuelta < 12; vuelta++, ancho *= 0.92) {
     const lado = ancho / contenido;
-    let x = centro - lado * (caja.izquierda + caja.derecha) / 2;
+    let x = frasco.centro - (lado * (caja.izquierda + caja.derecha)) / 2;
     x = Math.min(Math.max(x, -lado * caja.izquierda), escena.ancho - lado * caja.derecha);
-    // lo más abajo posible sin tocar el frasco (ni su aire alrededor)
-    let y = Infinity;
-    perfil.forEach((fondo, i) => {
-      if (fondo < 0) return;
-      const izq = x + (lado * i) / perfil.length;
-      const der = x + (lado * (i + 1)) / perfil.length;
-      if (der < producto.x0 - aire || izq > producto.x1 + aire) return;
-      y = Math.min(y, producto.y0 - aire - lado * fondo);
-    });
-    // nada de la corona pasa sobre el frasco: que su orilla de abajo quede a la altura de la tapa
-    if (!Number.isFinite(y)) y = producto.y0 - aire - lado * caja.abajo;
-    if (y + lado * caja.arriba >= escena.techo) return { x, y, lado };
-    ancho *= 0.92;
+    const y = escena.techo - lado * caja.arriba;
+    for (let s = 1; s >= frascoMinimo - 1e-9; s -= 0.02) {
+      const l = frasco.lado * s;
+      const fx = frasco.centro - l / 2;
+      const fy = frasco.base - l;
+      const x0 = fx + (l * (1 - frasco.fotoAncho)) / 2 + p.izquierda * frasco.fotoAncho * l;
+      const x1 = fx + (l * (1 - frasco.fotoAncho)) / 2 + p.derecha * frasco.fotoAncho * l;
+      const y0 = fy + (l * (1 - frasco.fotoAlto)) / 2 + p.arriba * frasco.fotoAlto * l + frasco.baja * l;
+      // ¿lo que pasa por encima del frasco queda arriba de su tapa, con aire?
+      const libre = perfil.every((fondo, i) => {
+        if (fondo < 0) return true;
+        const izq = x + (lado * i) / perfil.length;
+        const der = x + (lado * (i + 1)) / perfil.length;
+        if (der < x0 - aire || izq > x1 + aire) return true;
+        return y + lado * fondo <= y0 - aire;
+      });
+      if (libre) return { corona: { x, y, lado }, frasco: { x: fx, y: fy, lado: l } };
+    }
   }
   return null;
 }
