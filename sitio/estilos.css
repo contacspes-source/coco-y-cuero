@@ -1017,20 +1017,11 @@ html.con-hoja{overflow:hidden}
 .enlace-beneficios li::marker{color:var(--cuero)}
 .cta-cambio{margin:0;font-size:14px;color:var(--tinta-suave)}
 .cta-form .enlace{align-self:center}
-.cta-tarjeta{
-  display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:14px 0 22px;
-  background:var(--linea);border:1px solid var(--linea);border-radius:var(--radio);overflow:hidden;
-}
-.cta-tarjeta div{background:var(--papel);padding:14px 18px;display:flex;flex-direction:column}
-.cta-tarjeta span{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-suave)}
-.cta-tarjeta strong{font-family:var(--display);font-size:28px;font-weight:500}
-.cta-pestanas{display:flex;gap:24px;border-bottom:1px solid var(--linea);margin-bottom:18px}
-.cta-pestanas button{
-  position:relative;padding:8px 0 12px;border:0;background:none;cursor:pointer;
-  font-family:var(--display);font-size:18px;color:var(--tinta-suave);
-}
-.cta-pestanas button.activa{color:var(--ebano)}
-.cta-pestanas button.activa::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--cuero)}
+.cta-hola{margin-bottom:0}
+.cta-cliente{margin:0 0 16px;font-size:13.5px;color:var(--tinta-suave)}
+.cta-pildoras{display:flex;gap:4px;padding:4px;margin-bottom:18px;border-radius:var(--radio-boton);background:var(--arena)}
+.cta-pildoras button{flex:1;min-height:42px;padding:0 8px;border:0;border-radius:var(--radio-boton);background:none;color:var(--ebano);font:500 14.5px var(--util);cursor:pointer}
+.cta-pildoras button.activa{background:var(--papel)}
 .cta-contenido{display:flex;flex-direction:column;gap:14px}
 .cta-vacio{text-align:center;padding:26px 0;color:var(--tinta-suave)}
 .cta-salir{margin-top:26px}
@@ -1041,15 +1032,18 @@ html.con-hoja{overflow:hidden}
 .cta-resumen-nombre{font-family:var(--display);font-size:20px}
 .cta-resumen-precio{font-size:13.5px;color:var(--tinta-suave)}
 
-.pedido{padding:16px;border:1px solid var(--linea);border-radius:var(--radio);background:var(--papel)}
-.pedido-cabeza{display:flex;gap:12px;align-items:center}
-.pedido-cabeza img,.pedido-sin-foto{width:54px;height:54px;object-fit:contain;border-radius:var(--radio-chico);background:var(--piedra);border:1px solid var(--linea);flex:none}
+.pedido{padding:12px 14px;border:1px solid var(--linea);border-radius:var(--radio);background:var(--papel)}
+.pedido-cabeza{display:flex;gap:12px;align-items:center;cursor:pointer;list-style:none}
+.pedido-cabeza::-webkit-details-marker{display:none}
+.pedido[open]>.pedido-cabeza{margin-bottom:12px}
+.pedido-cabeza img,.pedido-sin-foto{width:50px;height:50px;object-fit:contain;border-radius:var(--radio-chico);background:var(--piedra);mix-blend-mode:multiply;flex:none}
 .pedido p{margin:0}
-.pedido-numero{font-size:12px;color:var(--tinta-suave)}
-.pedido-nombre{font-family:var(--display);font-size:18px;line-height:1.25}
-.pedido-nombre span{font-family:var(--util);font-size:12.5px;color:var(--tinta-suave)}
-.pedido-estado{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--cuero)}
-.pedido-estado .punto{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pedido-quien{flex:1;min-width:0}
+.pedido-numero{font-size:13px;color:var(--tinta-suave)}
+.pedido-nombre{font-family:var(--display);font-size:19px;line-height:1.25}
+.pedido-nombre span{font-family:var(--util);font-size:13px;color:var(--tinta-suave)}
+.pedido-precio{font-weight:500;white-space:nowrap}
+.pedido-estado{font-weight:500;color:var(--cuero)}
 .pedido-entregado .pedido-estado{color:var(--verde)}
 .pedido-cancelado .pedido-estado{color:var(--tinta-suave)}
 .pedido-cancelado{opacity:.75}
@@ -1068,6 +1062,48 @@ html.con-hoja{overflow:hidden}
 .pedido-cifras dd{margin:0;font-family:var(--display);font-size:18px}
 .pedido-acciones{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:12px}
 .pedido-acciones .enlace{font-size:13px}
+
+/* tarjeta de sellos (presentacion/sellos.ts) */
+.sellos{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;list-style:none;margin:0;padding:0}
+.casilla{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1.5px dashed var(--linea-fuerte);font-size:14px;color:var(--cuero)}
+.casilla.lleno{border:0;background:var(--caramelo);color:var(--ebano)}
+.tarjeta-sellos{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:22px;background:var(--ebano);color:var(--crema)}
+.tarjeta-sellos p,.tarjeta-sellos h3{margin:0}
+.tarjeta-sellos h3{font-family:var(--display);font-size:28px;font-weight:500;line-height:1.1;text-wrap:balance}
+.tarjeta-sellos .casilla{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
+.tarjeta-sellos .casilla.lleno{color:var(--ebano)}
+.tarjeta-rotulo{font-size:14px;color:var(--caramelo)}
+.tarjeta-texto{font-size:14.5px;line-height:1.5}
+.tarjeta-nota{font-size:13px;line-height:1.5;color:rgba(248,241,232,.75)}
+.enlace-sellos{padding:16px;border-radius:22px;background:var(--ebano)}
+.enlace-sellos .casilla{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
+.enlace-sellos .casilla.lleno{color:var(--ebano)}
+.cta-bloque{padding:18px;border:1px solid var(--linea);border-radius:22px;background:var(--papel)}
+.cta-bloque h3{margin:0 0 4px;font-family:var(--display);font-size:23px;font-weight:500}
+.cta-bloque-texto{margin:0 0 14px;font-size:14.5px;color:var(--tinta-suave)}
+.invita-otros{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.invita-otros .boton{flex:1}
+.invita-qr{margin-top:14px;text-align:center}
+.invita-qr[hidden]{display:none}
+.invita-qr svg{width:min(220px,70%);height:auto;aspect-ratio:1;stroke:none;background:#fff;border-radius:var(--radio)}
+.amigos,.otra-vez{list-style:none;margin:14px 0 0;padding:0}
+.amigos li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--linea);font-size:14.5px}
+.amigo-listo{color:var(--verde)}
+.amigo-falta{color:var(--tinta-suave)}
+.otra-vez{margin-top:4px}
+.otra-vez li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linea)}
+.otra-vez li:first-child{border-top:0}
+.otra-vez img{width:46px;height:46px;object-fit:contain;mix-blend-mode:multiply;flex:none}
+.otra-vez-nombre{flex:1;min-width:0;font-family:var(--display);font-size:18px;line-height:1.2}
+.otra-vez-nombre small{display:block;font:13px var(--util);color:var(--tinta-suave)}
+.cta-en-curso{display:flex;justify-content:space-between;width:100%;padding:12px 18px;border:0;border-radius:var(--radio-boton);background:var(--arena);color:var(--ebano);font:500 14.5px var(--util);cursor:pointer}
+.usuario-fijo{position:relative;display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:var(--radio-campo);background:var(--arena)}
+.usuario-fijo span{font-size:13px;color:var(--tinta-suave)}
+.usuario-fijo strong{font-size:19px;font-weight:500;font-variant-numeric:tabular-nums}
+.solo-llavero{position:absolute;inset:auto 0 0 auto;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+.campo-clave{position:relative}
+.campo-clave input{width:100%;padding-right:86px}
+.clave-ver{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 12px;border:0;border-radius:var(--radio-boton);background:none;color:var(--cuero);font:500 13.5px var(--util);cursor:pointer}
 
 .campo-asterisco{color:var(--cuero)}
 .cta-obligatorios{margin:0 0 -4px;font-size:12.5px}

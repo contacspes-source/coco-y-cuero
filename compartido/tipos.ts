@@ -2,6 +2,7 @@
  * Tipos del dominio. Los usan las tres capas, por eso viven aquí y no
  * en ninguna de ellas. No contienen lógica.
  */
+import type { TarjetaSellos } from "./lealtad";
 
 export type ClaveCategoria = "arabes" | "nicho" | "disenador";
 /** "Body mist" es el agua corporal (más ligera que una colonia); se vende por botella, igual que un perfume. */
@@ -604,4 +605,24 @@ export interface VentaLigera {
   clienteId: number;
   /** costo registrado en el pedido; null = se estima con el del catálogo */
   costoReal: number | null;
+}
+
+/** La tarjeta de sellos de un cliente, como la ve el panel (migración 040). */
+export interface TarjetaDeCliente {
+  clienteId: number;
+  tarjeta: TarjetaSellos;
+  /** cómo quedaría si abriera su cuenta hoy (igual a `tarjeta` si ya la tiene) */
+  alAbrir: TarjetaSellos;
+  padrinoId: number | null;
+  padrino: string | null;
+  invitados: number;
+}
+
+export interface UsoDeRegalo {
+  clienteId: number;
+  presentacionId: number;
+  ml: number;
+  precioLista: number;
+  /** cómo pagó la diferencia; null si el regalo lo cubre completo */
+  forma: FormaPago | null;
 }

@@ -95,6 +95,20 @@ Precio sugerido = precio del frasco ÷ sus ml × ml del decant **+ $10**, redond
 
 Requiere aplicar una vez `supabase/migrations/20261222000000_039_decant_pesos_extra.sql` en el SQL Editor. Sin ella el panel y la página ya usan los $10, pero los perfumes que en la página solo se venden en decant siguen con el precio anterior y no se pueden editar los tamaños (Panel → Decants → Ajustes). Si cambias el extra de un tamaño en Ajustes, cambia también `DECANTS` en `sitio/negocio/catalogo.ts`: la página usa $10 fijos para los perfumes publicados.
 
+## Tarjeta de sellos y cuenta con teléfono
+
+Ocho sellos = un decant gratis. Da un sello cada decant pagado, la primera compra de decant de cada amigo nuevo que invita y crear la cuenta (una vez). Los frascos no dan sellos. El regalo vale el promedio de lo pagado en la tarjeta, redondeado hacia arriba a la decena; si elige uno más caro, paga la diferencia. Los sellos caducan a los 6 meses sin comprar decants y el regalo a los 60 días. Las compras desde el 4 de diciembre de 2026 cuentan solo si el cliente abre su cuenta.
+
+- **En el panel:** Clientes → Tarjetas de sellos dice quién tiene regalo, a quién le falta poco y a quién mandarle su enlace. La ficha del cliente permite entregar el regalo, decir quién lo invitó y mandarle un enlace para poner otra contraseña.
+- **En la página:** el cliente abre una vez el enlace que le mandas, pone una contraseña y desde entonces entra con su WhatsApp.
+
+Los sellos se calculan de las ventas cada vez, no se guardan en un contador: si cancelas o borras una venta, su sello se quita solo.
+
+Requiere, en este orden:
+
+1. Pegar una vez `supabase/migrations/20261223000000_040_tarjeta_de_sellos.sql` en el SQL Editor. Sin ella el panel y la página funcionan como antes, sin sellos.
+2. Supabase → Authentication → Sign In / Providers → **Phone**: activado, con **Enable phone confirmations** apagado. Nunca antes que la 040: es la que rechaza las cuentas con teléfono que no vienen de un enlace tuyo.
+
 ## Varios decants en una venta (Panel → Decants → Vender)
 
 Si un cliente se lleva varios decants, elige el primero (perfume, ml y precio) y toca **＋ Agregar otro perfume**. Ese decant pasa a la lista "En esta venta" y eliges el siguiente. El cliente y el pago se capturan una sola vez, por el total, y al registrar se guardan todos juntos: si uno no se puede (por ejemplo, al frasco ya no le alcanza), no se guarda ninguno. Al final puedes imprimir todas las etiquetas de una vez. Cada decant sigue siendo su propia venta, así que Ventas, Frascos, Reportes y "borrar venta" funcionan igual. La rifa automática da un boleto por compra.

@@ -25,6 +25,7 @@ import { avisar, campo, confirmar, iconoWhatsApp, conBotonOcupado, fmtPesos, h, 
 import { enlaceVolver } from "../navegacion";
 import { chipEstado } from "./pedidos";
 import { avisoQrCuenta } from "../qr-cuenta";
+import { panelDeSellos } from "../sellos";
 
 const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
 let busqueda = "";
@@ -212,7 +213,7 @@ export function vistaClientes(): HTMLElement {
       "header",
       { clase: "vista-cabecera" },
       h("div", null, h("p", { clase: "rotulo" }, "Clientes"), h("h1", null, "Clientes")),
-      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-primario", href: "#/clientes/nuevo" }, "+ Nuevo cliente")),
+      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-fantasma", href: "#/clientes/sellos" }, "Tarjetas de sellos"), h("a", { clase: "boton boton-primario", href: "#/clientes/nuevo" }, "+ Nuevo cliente")),
     ),
     h(
       "div",
@@ -291,7 +292,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
     h("div", { clase: "campos-2" }, campo("Ciudad", ciudad), campo("¿Cómo nos conoció?", canal)),
     campo("Dirección", direccion, { nombre: "direccion" }),
     h("datalist", { id: "ciudades" }, ["Guadalajara", "Zamora", "Morelia"].map((x) => h("option", { value: x }))),
-    c?.conCuenta ? h("p", { clase: "panel-ayuda" }, `Tiene cuenta en la página (${c.correo}). Si cambias sus datos, también los verá.`) : null,
+    c?.conCuenta ? h("p", { clase: "panel-ayuda" }, `Tiene cuenta en la página (${c.correo ?? "entra con su teléfono"}). Si cambias sus datos, también los verá.`) : null,
     h("div", { clase: "panel-pie" }, boton),
   );
 
@@ -451,6 +452,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
         ? h(
             "aside",
             { clase: "formulario-lateral" },
+            panelDeSellos(c, { alSesionVencida }),
             panelDeNota(),
             h(
               "section",
