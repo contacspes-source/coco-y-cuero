@@ -14,6 +14,7 @@ import { h } from "../../compartido/dom";
 import { urlDeFoto } from "../../compartido/texto";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { explosionDe, letreroExistencia, notasConFoto, precioDesde } from "../negocio/catalogo";
+import { cajaDelProducto, colocarCorona, perfilDeAbajo, type CajaDeFoto, type CoronaMedida } from "../negocio/foto";
 import { crearEstallido, fotoDeNota } from "./estallido";
 import { icono } from "./iconos";
 import { recortar, sinMovimiento } from "./movimiento";
@@ -23,6 +24,48 @@ import { conPiso } from "./piso";
 const PERIODO = 6000;
 /** Lo que tarda en irse el perfume anterior (igual que en estilos.css). */
 const SALIDA = 700;
+
+// ---- medidas de fotos (en un lienzo chico; fallan si la foto es de otro dominio)
+const LADO_MEDIDA = 160;
+const cajasDeFrasco = new Map<string, CajaDeFoto | null>();
+const coronas = new Map<string, CoronaMedida | null>();
+
+function pixeles(img: HTMLImageElement): { px: Uint8ClampedArray; w: number; h: number } | null {
+  try {
+    if (!img.naturalWidth || !img.naturalHeight) return null;
+    const escala = Math.min(1, LADO_MEDIDA / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * escala));
+    const h = Math.max(1, Math.round(img.naturalHeight * escala));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = w;
+    lienzo.height = h;
+    const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+    return { px: ctx.getImageData(0, 0, w, h).data, w, h };
+  } catch {
+    return null;
+  }
+}
+
+function cajaDeFrasco(img: HTMLImageElement): CajaDeFoto | null {
+  const src = img.currentSrc || img.src;
+  if (!cajasDeFrasco.has(src)) {
+    const p = pixeles(img);
+    cajasDeFrasco.set(src, p && cajaDelProducto(p.px, p.w, p.h));
+  }
+  return cajasDeFrasco.get(src) ?? null;
+}
+
+function medirCorona(img: HTMLImageElement): CoronaMedida | null {
+  const src = img.currentSrc || img.src;
+  if (!coronas.has(src)) {
+    const p = pixeles(img);
+    const caja = p && cajaDelProducto(p.px, p.w, p.h);
+    coronas.set(src, p && caja ? { caja, perfil: perfilDeAbajo(p.px, p.w, p.h, 40) } : null);
+  }
+  return coronas.get(src) ?? null;
+}
 
 const pesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 
@@ -164,12 +207,51 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     return src ? h("img", { src, alt: "", decoding: "async", width: 960, height: 960 }) : null;
   }
 
+  /** la corona que está a la vista, con el frasco al que acompaña (para recolocarla) */
+  let coronaActual: { img: HTMLImageElement; capa: HTMLElement } | null = null;
+
+  /**
+   * Pone la corona arriba del frasco, separada de él y de un tamaño
+   * proporcional a él (negocio/foto.ts: colocarCorona). Devuelve el punto
+   * desde donde estalla (la tapa del frasco), en % de la imagen. Si algo no
+   * se puede medir, la corona se queda en su lugar fijo de estilos.css.
+   */
+  function acomodar(img: HTMLImageElement, capa: HTMLElement): string | null {
+    const foto = capa.querySelector("img");
+    const corona = medirCorona(img);
+    const caja = foto && cajaDeFrasco(foto);
+    const w = capa.offsetWidth;
+    if (!foto || !corona || !caja || !w) return null;
+    const escala = Math.min(w / foto.naturalWidth, w / foto.naturalHeight);
+    const ancho = foto.naturalWidth * escala;
+    const alto = foto.naturalHeight * escala;
+    const baja = foto.classList.contains("al-piso") ? (parseFloat(foto.style.getPropertyValue("--baja")) || 0) / 100 : 0;
+    const izquierda = capa.offsetLeft + (w - ancho) / 2;
+    const producto = {
+      x0: izquierda + caja.izquierda * ancho,
+      x1: izquierda + caja.derecha * ancho,
+      y0: capa.offsetTop + (w - alto) / 2 + caja.arriba * alto + baja * w,
+    };
+    const techo = pasos.hidden ? 4 : pasos.offsetTop + pasos.offsetHeight + 6;
+    const lugar = colocarCorona(corona, producto, { ancho: escena.clientWidth, techo }, Math.max(8, w * 0.035));
+    if (!lugar) return null;
+    Object.assign(img.style, { left: `${lugar.x}px`, top: `${lugar.y}px`, width: `${lugar.lado}px`, height: `${lugar.lado}px` });
+    const ox = (((producto.x0 + producto.x1) / 2 - lugar.x) / lugar.lado) * 100;
+    const oy = ((producto.y0 - lugar.y) / lugar.lado) * 100;
+    return `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+  }
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => {
+      if (coronaActual) acomodar(coronaActual.img, coronaActual.capa);
+    }).observe(escena);
+  }
+
   /**
    * Cambia la imagen de explosión: la anterior se abre y se desvanece, la
-   * nueva estalla desde el centro (crece, se enfoca y gira un poco). Se anima
-   * la <img> misma, nunca su contenedor.
+   * nueva estalla desde la tapa del frasco (crece, se enfoca y gira un poco).
+   * Se anima la <img> misma, nunca su contenedor.
    */
-  function estallar(img: HTMLImageElement | null) {
+  function estallar(img: HTMLImageElement | null, capa: HTMLElement) {
     for (const vieja of explosion.querySelectorAll<HTMLImageElement>("img:not(.sale)")) {
       vieja.classList.add("sale");
       if (sinMovimiento() || typeof vieja.animate !== "function") vieja.remove();
@@ -178,25 +260,27 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
           .animate([{ opacity: 1 }, { opacity: 0, transform: "scale(1.12)", filter: "blur(6px)" }], { duration: SALIDA, easing: "ease-in", fill: "forwards" })
           .finished.then(() => vieja.remove(), () => vieja.remove());
     }
+    coronaActual = img ? { img, capa } : null;
     if (!img) return;
+    img.style.opacity = "0";
     explosion.append(img);
-    if (sinMovimiento() || typeof img.animate !== "function") return;
-    const entrada = img.animate(
-      [
-        { opacity: 0, transform: "scale(.45) rotate(-14deg)", filter: "blur(14px)" },
-        { opacity: 1, transform: "scale(1.06) rotate(2deg)", filter: "blur(0px)", offset: 0.6 },
-        { opacity: 1, transform: "scale(1) rotate(0deg)", filter: "blur(0px)" },
-      ],
-      { duration: 1500, easing: "cubic-bezier(.2,.9,.25,1)", fill: "backwards" },
-    );
-    // si todavía no llega, espera oculta y estalla en cuanto está lista
-    if (!img.complete) {
-      entrada.pause();
-      img.decode().then(
-        () => entrada.play(),
-        () => img.remove(),
+    const aparecer = () => {
+      if (coronaActual?.img !== img) return;
+      const origen = acomodar(img, capa);
+      img.style.opacity = "";
+      if (origen) img.style.transformOrigin = origen;
+      if (sinMovimiento() || typeof img.animate !== "function") return;
+      img.animate(
+        [
+          { opacity: 0, transform: "scale(.45) rotate(-14deg)", filter: "blur(14px)" },
+          { opacity: 1, transform: "scale(1.06) rotate(2deg)", filter: "blur(0px)", offset: 0.6 },
+          { opacity: 1, transform: "scale(1) rotate(0deg)", filter: "blur(0px)" },
+        ],
+        { duration: 1500, easing: "cubic-bezier(.2,.9,.25,1)", fill: "backwards" },
       );
-    }
+    };
+    // si todavía no llega, espera oculta y estalla en cuanto está lista
+    img.decode().then(aparecer, () => img.remove());
   }
 
   function mostrar(capa: HTMLElement, p: PerfumePublico, n: number, fondo: HTMLImageElement | null) {
@@ -209,7 +293,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     capa.classList.remove("entra");
     actual = n;
     // con imagen de explosión propia, las notas sueltas no hacen falta
-    estallar(fondo);
+    estallar(fondo, capa);
     notas.mostrar(fondo ? [] : notasConFoto(p));
     if (primera || sinMovimiento()) escribir(p, n);
     else {
@@ -244,8 +328,9 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     const mio = ++turno;
     pausar("cargando", true);
     const img = conPiso(h("img", { src: urlDeFoto(p.imagenUrl) ?? "", alt: `${p.marca} ${p.nombre}`, decoding: "async", width: 600, height: 600 }));
-    const capa = h("div", { clase: "escena-foto entra" }, img);
+    // con corona de notas, el frasco se hace un poco más chico para dejarle lugar arriba
     const fondo = pedirExplosion(p);
+    const capa = h("div", { clase: fondo ? "escena-foto con-corona entra" : "escena-foto entra" }, img);
     // una foto que no llega no detiene la portada: ese perfume se salta
     let errores = 0;
     const saltar = () => {
