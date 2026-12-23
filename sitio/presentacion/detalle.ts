@@ -19,10 +19,12 @@ import {
   disponibilidad,
 } from "../negocio/catalogo";
 import { precioConBienvenida } from "../negocio/cuenta";
+import { notasConFoto } from "../negocio/ingredientes";
 import { piramideDe } from "../negocio/piramide";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO, GARANTIA, PASOS_DE_COMPRA } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
 import { icono as iconoDeJuego, iconoFamilia, iconoWhatsApp } from "./iconos";
+import { galeriaDeNotas, notaConImagen } from "./nota-visual";
 import { conPiso } from "./piso";
 
 const pesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -120,7 +122,7 @@ function seccionPiramide(perfumeId: number): HTMLElement {
           "div",
           { clase: "det-etapa" },
           h("p", { clase: "det-etapa-nombre" }, e.nombre, h("small", null, e.explica)),
-          h("p", { clase: "det-etapa-notas" }, e.notas.join(" · ")),
+          h("div", { clase: "det-etapa-notas" }, e.notas.map((n) => notaConImagen(n, "cuadro"))),
         ),
       ),
     );
@@ -281,6 +283,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
             "section",
             { clase: "det-seccion" },
             h("h3", null, "Notas olfativas"),
+            galeriaDeNotas(notasConFoto(p, 5).map((n) => n.nota)),
             h(
               "div",
               { clase: "det-notas" },
@@ -289,7 +292,7 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
                   "div",
                   { clase: `det-familia${g.clave === familiaPrincipal(p) ? " principal" : ""}` },
                   iconoFamilia(g.clave),
-                  h("div", null, h("strong", null, g.familia), h("span", null, g.notas.join(", "))),
+                  h("div", null, h("strong", null, g.familia), h("div", { clase: "det-familia-notas" }, g.notas.map((n) => notaConImagen(n)))),
                 ),
               ),
             ),

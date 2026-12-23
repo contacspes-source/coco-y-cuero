@@ -139,3 +139,82 @@ export const LADOS = { chica: 320, grande: 560 } as const;
 export function fuentesDeIngrediente(clave: string): { src: string; srcset: string } {
   return { src: `${RUTA}/${clave}.webp`, srcset: `${RUTA}/${clave}-m.webp ${LADOS.chica}w, ${RUTA}/${clave}.webp ${LADOS.grande}w` };
 }
+
+/**
+ * Ingredientes de la pirámide (perfume_piramide guarda texto libre, como
+ * "Haba tonka" o "Raíz de iris") → la foto que los muestra TAL CUAL. Solo
+ * coincidencias exactas: una bergamota no se ilustra con una naranja ni un
+ * jazmín con una gardenia. Lo que no está aquí queda pendiente de foto.
+ */
+export const FOTO_DE_INGREDIENTE: Readonly<Record<string, string>> = {
+  vainilla: "vainilla",
+  "vainilla-bourbon": "vainilla",
+  "vaina-de-vainilla": "vainilla",
+  "orquidea-de-vainilla": "vainilla",
+  caramelo: "caramelo",
+  toffee: "caramelo",
+  canela: "canela",
+  lavanda: "lavanda",
+  "lavanda-silvestre": "lavanda",
+  "lavanda-azul": "lavanda",
+  iris: "iris",
+  "raiz-de-iris": "iris",
+  miel: "miel",
+  tabaco: "tabaco",
+  "hoja-de-tabaco": "tabaco",
+  cuero: "cuero",
+  cacao: "cacao",
+  chocolate: "cacao",
+  peonia: "peonia",
+  pachuli: "pachuli",
+  sandalo: "sandalo",
+  menta: "menta",
+  romero: "romero",
+  ambar: "ambar",
+  durazno: "durazno",
+  melocoton: "durazno",
+  "anis-estrellado": "anis",
+  anis: "anis",
+  "pimienta-rosa": "pimienta",
+  macarons: "macaron",
+  macaron: "macaron",
+  almizcle: "algodon",
+  naranja: "citricos",
+  limon: "citricos",
+  gardenia: "flor-blanca",
+  "flores-blancas": "flor-blanca",
+  "notas-acuaticas": "agua",
+  "notas-marinas": "agua",
+  "hojas-verdes": "hojas",
+  "notas-verdes": "hojas",
+  pina: "tropical",
+};
+
+/** La foto de una nota del catálogo o de la pirámide, o null si aún no tiene. */
+export function fotoDeNota(nota: string): string | null {
+  const s = slug(nota);
+  const foto = INGREDIENTE_DE[s]?.foto ?? FOTO_DE_INGREDIENTE[s];
+  return foto && FOTOS[foto] ? foto : null;
+}
+
+/**
+ * La imagen de una nota (siempre la misma toma, para que el navegador la
+ * baje una sola vez y la reutilice en todos los perfumes que la comparten).
+ * null = foto pendiente: quien la pinta pone la alternativa.
+ */
+export function imagenDeNota(nota: string): { src: string; srcset: string } | null {
+  const foto = fotoDeNota(nota);
+  return foto ? fuentesDeIngrediente(`${foto}-1`) : null;
+}
+
+/** Las notas registradas del perfume que tienen foto, de la más a la menos característica, sin repetir foto. */
+export function notasConFoto(p: PerfumePublico, tope = 5): { nota: string; foto: string }[] {
+  const vistas = new Set<string>();
+  return p.notas
+    .map((n) => ({ nota: n.nota, foto: fotoDeNota(n.nota), peso: INGREDIENTE_DE[slug(n.nota)]?.peso ?? 0.5 }))
+    .filter((n): n is { nota: string; foto: string; peso: number } => n.foto !== null)
+    .sort((a, b) => b.peso - a.peso)
+    .filter((n) => !vistas.has(n.foto) && Boolean(vistas.add(n.foto)))
+    .slice(0, tope)
+    .map(({ nota, foto }) => ({ nota, foto }));
+}
