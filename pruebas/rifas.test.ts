@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { BoletoDeVenta, BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable } from "../compartido/tipos";
 import type { RepositorioRifas } from "../panel/datos/contratos";
-import { aBoleto, aBoletoDeVenta, aRifa } from "../panel/datos/repositorio-rifas";
+import { aBoleto, aBoletoDeVenta, aCompraDeBoleto, aRifa } from "../panel/datos/repositorio-rifas";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
   ServicioRifas,
@@ -21,6 +21,7 @@ import {
   rifaSiguiente,
   textoBoletoDeVenta,
   textoBoletosDeVentas,
+  textoCompra,
   textoDisponibles,
   textoVentasAnteriores,
   validarApartado,
@@ -63,6 +64,10 @@ class RepoFalso implements RepositorioRifas {
   llamadas: { metodo: string; args: unknown[] }[] = [];
   async cargar(): Promise<DatosRifas> {
     return { rifas: [], boletos: [] };
+  }
+  async comprasDeBoletos(ids: number[]) {
+    this.llamadas.push({ metodo: "comprasDeBoletos", args: [ids] });
+    return ids.map((id) => aCompraDeBoleto({ id, estado: "entregado", precio_pactado: "890", marca: "Lattafa", perfume: "Khamrah", ml: 100, decant_ml: null, imagen_url: null, creado_en: "2026-12-01T06:00:00Z" }));
   }
   async guardar(r: RifaEditable) {
     this.llamadas.push({ metodo: "guardar", args: [r] });
@@ -417,5 +422,27 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
   test("sin elegir nadie o sin la migración 026 avisa", async () => {
     await expect(new ServicioRifas(new RepoFalso()).boletosPorVentasAnteriores([])).rejects.toBeInstanceOf(ErrorDeValidacion);
     await expect(new ServicioRifas(new RepoFalso()).boletosPorVentasAnteriores([1])).rejects.toBeInstanceOf(ErrorDeValidacion);
+  });
+});
+
+describe("qué compró cada boleto", () => {
+  test("pide solo las ventas con boleto, sin repetir, y las regresa por número de venta", async () => {
+    const repo = new RepoFalso();
+    const compras = await new ServicioRifas(repo).comprasDeBoletos([boleto(1, { pedidoId: 40 }), boleto(2), boleto(3, { pedidoId: 41 }), boleto(4, { pedidoId: 40 })]);
+    expect(repo.llamadas).toEqual([{ metodo: "comprasDeBoletos", args: [[40, 41]] }]);
+    expect([...compras.keys()]).toEqual([40, 41]);
+    expect(compras.get(40)).toMatchObject({ precioPactado: 890, perfume: "Khamrah", decantMl: null });
+  });
+
+  test("si todos se apartaron a mano no consulta nada", async () => {
+    const repo = new RepoFalso();
+    expect((await new ServicioRifas(repo).comprasDeBoletos([boleto(1)])).size).toBe(0);
+    expect(repo.llamadas).toEqual([]);
+  });
+
+  test("distingue botella de decant y aguanta un perfume sin datos", () => {
+    expect(textoCompra({ marca: "Lattafa", perfume: "Khamrah", ml: 100, decantMl: null })).toBe("Lattafa Khamrah · 100 ml");
+    expect(textoCompra({ marca: "Versace", perfume: "Eros", ml: 5, decantMl: 5 })).toBe("Versace Eros · decant 5 ml");
+    expect(textoCompra({ marca: null, perfume: null, ml: null, decantMl: null })).toBe("Perfume");
   });
 });
