@@ -242,6 +242,8 @@ describe("ServicioVentas", () => {
     async pedido() { return null; }
     async pedidosPendientes() { return { abiertos: [], entregados: 0, cancelados: 0 }; }
     async crearPedido(p: NuevoPedido) { this.creados.push(p); return 1; }
+    async devolverVenta() { return 0; }
+    async buscarDevolucion() { return null; }
     pagos: [number, number, string, string][] = [];
     async registrarPago(id: number, monto: number, forma: string, nota: string) { this.pagos.push([id, monto, forma, nota]); }
     async eliminarPago() {}

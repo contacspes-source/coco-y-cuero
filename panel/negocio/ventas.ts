@@ -4,7 +4,7 @@
  * deciden qué botones mostrar; allá, qué se permite de verdad.
  * Pruebas en pruebas/ventas.test.ts.
  */
-import type { FiltroPedidos, PaginaDePedidos, UnionDeClientes } from "../../compartido/tipos";
+import type { Devolucion, FiltroPedidos, PaginaDePedidos, UnionDeClientes } from "../../compartido/tipos";
 import { PEDIDOS_POR_PAGINA, normalizarFiltro, resumenDePendientes } from "./pedidos-consulta";
 import type {
   CambiosDePedido,
@@ -32,7 +32,7 @@ export const ESTADOS: Record<EstadoPedido, { nombre: string; accion: string; ayu
   apartado: { nombre: "Apartado", accion: "Marcar apartado", ayuda: "Ya pagó anticipo. Toca comprarlo al proveedor." },
   comprado: { nombre: "Comprado", accion: "Marcar comprado", ayuda: "Ya lo tienes. Falta entregarlo y cobrar el saldo." },
   entregado: { nombre: "Entregado", accion: "Marcar entregado", ayuda: "Venta cerrada." },
-  cancelado: { nombre: "Cancelado", accion: "Cancelar pedido", ayuda: "No se concretó." },
+  cancelado: { nombre: "Cancelado", accion: "Cancelar pedido", ayuda: "Se canceló o se devolvió." },
 };
 
 const SIGUIENTE: Partial<Record<EstadoPedido, EstadoPedido>> = {
@@ -42,6 +42,10 @@ const SIGUIENTE: Partial<Record<EstadoPedido, EstadoPedido>> = {
 };
 
 export const siguienteEstado = (e: EstadoPedido): EstadoPedido | null => SIGUIENTE[e] ?? null;
+
+/** Lo entregado no se cancela: se devuelve, y queda escrito por qué. */
+export const sePuedeDevolver = (p: Pick<PedidoAdmin, "estado">) => p.estado === "entregado";
+
 export const esFinal = (e: EstadoPedido) => e === "entregado" || e === "cancelado";
 export const esActivo = (e: EstadoPedido) => !esFinal(e);
 
@@ -586,6 +590,18 @@ export class ServicioVentas {
     if (notaInterna !== undefined && (notaInterna ?? "") !== (p.notaInterna ?? "")) {
       await this.repo.guardarNotaInterna(p.id, notaInterna);
     }
+  }
+
+  /** Deshace una venta entregada. Devuelve cuánto dinero hay que regresarle. */
+  async devolver(p: Pick<PedidoAdmin, "id" | "estado" | "decantMl">, motivo: string, reingreso: boolean): Promise<number> {
+    if (!sePuedeDevolver(p)) throw new ErrorDeValidacion([{ campo: "motivo", mensaje: "Solo se devuelve una venta entregada." }]);
+    const texto = motivo.trim();
+    if (texto.length < 3) throw new ErrorDeValidacion([{ campo: "motivo", mensaje: "Escribe por qué lo devolvió." }]);
+    return this.repo.devolverVenta(p.id, texto.slice(0, 300), reingreso && p.decantMl === null);
+  }
+
+  buscarDevolucion(pedidoId: number): Promise<Devolucion | null> {
+    return this.repo.buscarDevolucion(pedidoId);
   }
 
   /**

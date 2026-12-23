@@ -507,6 +507,10 @@ a.producto-nombre:hover { color: var(--cuero); }
 .cajon-precio[hidden] { display: none; }
 .cajon-precio p { margin: 0; }
 .cajon-precio .campo { margin: 0; }
+.devolucion-reingreso { display: flex; gap: var(--e-2); align-items: center; min-height: 36px; font-size: 14px; cursor: pointer; }
+.libro-circulo { margin-top: var(--e-4); font-size: 14px; }
+.libro-circulo summary { cursor: pointer; }
+.libro-circulo li { margin: var(--e-2) 0; }
 
 /* ------------------------------------------------------------ me deben: modificar y cambiar quién debe */
 .deudor-pedidos li { align-items: center; }

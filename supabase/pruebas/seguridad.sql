@@ -2340,6 +2340,174 @@ begin
   insert into _p values (342,'unir expedientes sí se lleva el regalo','true',r);
 end $$;
 
+-- 042 · libro del Círculo, devoluciones y reintentos
+do $$
+declare
+  c_admin text := (select jsonb_build_object('sub', auth_user_id, 'role', 'authenticated')::text from public.cliente where rol = 'admin' and auth_user_id is not null order by id limit 1);
+  u constant text := 'a0420000-0000-0000-0000-00000000000';
+  k constant uuid := 'b0420000-0000-0000-0000-000000000001';
+  c_ana text := jsonb_build_object('sub', u||'1', 'role', 'authenticated')::text;
+  pres bigint; fr bigint; ana bigint; ven bigint; dup bigint; pad bigint; v bigint; v2 bigint; i int; n0 int; n1 int; r text; j jsonb; j2 jsonb; x record;
+begin
+  set constraints all immediate;
+  update privado.lealtad set arranque = now() - interval '2 years', compras_desde = now() - interval '2 years';
+  select presentacion_id into pres from public.decant_frasco where cerrado_en is null order by id desc limit 1;
+  update public.decant_frasco set cerrado_en = now() where presentacion_id = pres and cerrado_en is null;
+  insert into public.decant_frasco (presentacion_id, ml_inicial, ml_restante, costo) values (pres, 200, 200, 1000) returning id into fr;
+  insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
+    ((u||'1')::uuid, 'ana42@prueba.mx', now() - interval '90 days', '{"nombre":"Ana Libro","telefono":"3310420001"}'),
+    ((u||'2')::uuid, 'ven42@prueba.mx', now() - interval '150 days', '{"nombre":"Vencida Libro","telefono":"3310420002"}');
+  select id into ana from public.cliente where auth_user_id = (u||'1')::uuid;
+  select id into ven from public.cliente where auth_user_id = (u||'2')::uuid;
+  perform set_config('request.jwt.claims', c_admin, true);
+
+  for i in 1..8 loop
+    set local role authenticated;
+    v := public.vender_decant(ana, pres, 5, 50, 0, 50, 'efectivo');
+    reset role;
+    if i = 1 then v2 := v; end if;
+  end loop;
+  insert into _p values (343,'cada venta se anota sola y el regalo queda ganado','1 disponible 50',
+    concat_ws(' ', privado.circulo_saldo(ana), (select estado || ' ' || valor::int from public.circulo_recompensa where cliente_id = ana)));
+  set local role authenticated;
+  select * into x from public.circulo_comparar() where cliente_id = ana;
+  reset role;
+  insert into _p values (344,'el libro y la tarjeta coinciden','t 1 1 disponible $50 disponible $50', concat_ws(' ', x.coincide, x.sellos_tarjeta, x.sellos_libro, x.regalos_tarjeta, x.regalos_libro));
+  select count(*) into n0 from public.circulo_movimiento;
+  set local role authenticated;
+  perform public.circulo_comparar();
+  reset role;
+  select count(*) into n1 from public.circulo_movimiento;
+  insert into _p values (345,'ponerlo al día otra vez no anota nada','0', (n1 - n0)::text);
+
+  -- devolver antes de usar el regalo: el regalo vuelve a ser sellos
+  set local role authenticated;
+  r := public.devolver_venta(v2, 'No le gustó')::int::text;
+  r := r || ' ' || public.devolver_venta(v2, 'No le gustó')::int;
+  reset role;
+  insert into _p values (346,'devolver dos veces la misma venta la devuelve una vez','50 50 1 cancelado',
+    concat_ws(' ', r, (select count(*) from public.pedido_devolucion where pedido_id = v2), (select estado from public.pedido where id = v2)));
+  insert into _p values (347,'la devolución usa primero el sello que sobraba','0 disponible devolucion',
+    concat_ws(' ', privado.circulo_saldo(ana), (select string_agg(estado, ',' order by id) from public.circulo_recompensa where cliente_id = ana),
+      (select motivo from public.circulo_movimiento where cliente_id = ana and fuente = 'compra:' || v2 and cantidad < 0)));
+
+  select max(id) into v from public.pedido where cliente_id = ana and estado = 'entregado';
+  set local role authenticated;
+  perform public.devolver_venta(v, 'Se equivocó de aroma');
+  reset role;
+  insert into _p values (360,'si ya no alcanza, el regalo sin usar vuelve a ser sellos','7 cancelada',
+    concat_ws(' ', privado.circulo_saldo(ana), (select string_agg(estado, ',' order by id) from public.circulo_recompensa where cliente_id = ana)));
+
+  -- con el regalo entregado, borrar una compra no lo mueve
+  set local role authenticated;
+  v := public.vender_decant(ana, pres, 5, 50, 0, 50, 'efectivo');
+  v := public.usar_regalo(ana, pres, 5, 50);
+  perform public.devolver_venta(v, 'Se derramó');
+  reset role;
+  insert into _p values (349,'si se devuelve el regalo, vuelve a estar disponible','disponible',
+    (select estado from public.circulo_recompensa where cliente_id = ana and estado <> 'cancelada'));
+  set local role authenticated;
+  v := public.usar_regalo(ana, pres, 5, 50);
+  reset role;
+  select min(id) into v2 from public.pedido where cliente_id = ana and estado = 'entregado' and precio_pactado > 0;
+  select privado.circulo_saldo(ana) into n0;
+  set local role authenticated;
+  perform public.borrar_venta_decant(v2);
+  reset role;
+  insert into _p values (348,'borrar una compra después del canje deja la deuda y no toca el regalo','-1 usada t',
+    concat_ws(' ', privado.circulo_saldo(ana) - n0, (select r2.estado || ' ' || case when r2.pedido_id = v then 't' else 'f' end from public.circulo_recompensa r2 where r2.cliente_id = ana and r2.estado <> 'cancelada')));
+  set local role authenticated;
+  perform public.devolver_venta(v, 'No le gustó');
+  reset role;
+  insert into _p values (361,'devolver el regalo cuando ya faltaba un sello lo convierte en sellos','7 0',
+    concat_ws(' ', privado.circulo_saldo(ana), (select count(*) from public.circulo_recompensa where cliente_id = ana and estado <> 'cancelada')));
+
+  -- un regalo vencido no revive rehaciendo una venta
+  for i in 1..7 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+    values (ven, pres, 'comprado', 50, 50, 5, fr, now() - interval '100 days') returning id into v;
+    alter table public.pedido disable trigger circulo_al_cambiar;
+    update public.pedido set estado = 'entregado' where id = v;
+    alter table public.pedido enable trigger circulo_al_cambiar;
+    update public.pedido_evento set creado_en = now() - interval '100 days' where pedido_id = v;
+    perform privado.circulo_avisar(ven);
+  end loop;
+  set local role authenticated;
+  perform public.borrar_venta_decant(v);
+  perform public.vender_decant(ven, pres, 5, 50, 0, 50, 'efectivo');
+  reset role;
+  insert into _p values (350,'un regalo vencido no revive al rehacer una venta','0 1 t',
+    concat_ws(' ', privado.circulo_saldo(ven), (select count(*) || ' ' || bool_and(vence_en < now())::text::char(1) from public.circulo_recompensa where cliente_id = ven)));
+
+  -- unir expedientes se lleva el libro
+  insert into public.cliente (nombre, telefono) values ('Ana Repetida', '3310420003') returning id into dup;
+  select privado.circulo_saldo(ana) into n0;
+  -- como en la vida real: el libro se actualiza al terminar la operación
+  set constraints all deferred;
+  set local role authenticated;
+  perform public.unir_clientes(ana, dup);
+  reset role;
+  set constraints all immediate;
+  insert into _p values (351,'al unir expedientes el libro pasa completo', n0 || ' 0',
+    concat_ws(' ', privado.circulo_saldo(dup), (select count(*) from public.circulo_movimiento where cliente_id = ana)));
+
+  -- primera compra de un amigo
+  insert into public.cliente (nombre, telefono) values ('Amiga Libro', '3310420004') returning id into pad;
+  set local role authenticated;
+  perform public.guardar_padrino(pad, dup);
+  perform public.vender_decant(pad, pres, 5, 50, 0, 50, 'efectivo');
+  perform public.vender_decant(pad, pres, 5, 50, 0, 50, 'efectivo');
+  reset role;
+  insert into _p values (352,'la primera compra de una amiga anota un sello a quien la invitó','1', (select sum(cantidad)::text from public.circulo_movimiento where cliente_id = dup and motivo = 'amigo'));
+
+  -- nadie edita el libro ni escribe en él por la API
+  begin update public.circulo_movimiento set cantidad = 5 where cliente_id = dup; r := 'EDITO'; exception when raise_exception then r := 'bloqueado'; end;
+  begin delete from public.circulo_movimiento where cliente_id = dup; r := r || ' BORRO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  insert into _p values (353,'el libro no se edita ni se borra','bloqueado bloqueado',r);
+  r := '';
+  set local role authenticated;
+  begin insert into public.circulo_movimiento (cliente_id, motivo, cantidad, fecha, clave) values (dup, 'compra', 5, now(), 'x'); r := 'ANOTO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  begin insert into public.pedido_devolucion (pedido_id, motivo, reembolso) values (v, 'nada', 0); r := r || ' ANOTO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (354,'ni un administrador escribe directo','bloqueado bloqueado',r);
+  perform set_config('request.jwt.claims', c_ana, true);
+  set local role authenticated;
+  select concat_ws(' ', (select count(*) from public.circulo_movimiento), (select count(*) from public.circulo_recompensa), (select count(*) from public.pedido_devolucion)) into r;
+  begin perform public.circulo_comparar(); r := r || ' LEYO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  begin perform public.devolver_venta(v, 'quiero'); r := r || ' DEVOLVIO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  begin perform public.registrar_una_vez(k, 'registrar_pago', '{}'); r := r || ' COBRO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (355,'una clienta no lee el libro ni devuelve ni cobra','0 0 0 bloqueado bloqueado bloqueado',r);
+  perform set_config('request.jwt.claims', c_admin, true);
+
+  -- reintentos
+  j := jsonb_build_object('p_cliente_id', dup, 'p_presentacion_id', pres, 'p_ml', 5, 'p_precio_lista', 50, 'p_pago', 40, 'p_forma', 'efectivo');
+  set local role authenticated;
+  begin perform public.registrar_una_vez(k, 'vender_decant', j); r := 'VENDIO'; exception when raise_exception then r := 'bloqueado'; end;
+  j := j || '{"p_pago": 50}';
+  j2 := public.registrar_una_vez(k, 'vender_decant', j);
+  r := r || ' ' || (j2 = public.registrar_una_vez(k, 'vender_decant', j));
+  begin perform public.registrar_una_vez(k, 'vender_decant', j || '{"p_ml": 10}'); r := r || ' VENDIO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  begin perform public.registrar_una_vez(gen_random_uuid(), 'borrar_cliente', '{}'); r := r || ' CORRIO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (356,'un cobro repetido devuelve la misma venta y uno fallido se puede reintentar','bloqueado true bloqueado bloqueado',r);
+
+  -- transición y botella
+  set local role authenticated;
+  begin update public.pedido set estado = 'cancelado' where id = (j2#>>'{}')::bigint; r := 'CANCELO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (357,'una venta entregada no se cancela escribiendo en la tabla','bloqueado',r);
+  insert into public.existencia (presentacion_id, piezas) values (pres, 5) on conflict (presentacion_id) do update set piezas = 5;
+  set local role authenticated;
+  v := public.crear_pedido_admin(dup, pres, 5000, 0, 5000, 'efectivo', true);
+  perform public.devolver_venta(v, 'Se arrepintió', true);
+  reset role;
+  insert into _p values (358,'la botella devuelta regresa al inventario','5 cancelado',
+    concat_ws(' ', (select piezas from public.existencia where presentacion_id = pres), (select estado from public.pedido where id = v)));
+  select count(*)::text into r from privado.circulo_pendiente where error is not null;
+  insert into _p values (359,'ninguna venta dejó errores en el libro','0',r);
+end $$;
+
 select n, prueba, esperado, obtenido,
        case when obtenido = esperado then 'OK' else 'FALLA' end as estado
 from _p order by n;
