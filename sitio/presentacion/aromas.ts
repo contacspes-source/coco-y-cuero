@@ -9,6 +9,7 @@
 import { h, vaciar } from "../../compartido/dom";
 import { FAMILIAS, SENSACIONES, familiaPorClave } from "../negocio/aromas";
 import type { Filtros, opcionesDeFamilia } from "../negocio/catalogo";
+import { galeriaDeNotas } from "./nota-visual";
 
 /** Cómo se ve cada familia: luz de fondo, una frase y sus ingredientes (del protagonista al detalle). */
 const ESCENAS: Record<string, { luz: string; frase: string; fotos: readonly string[] }> = {
@@ -34,6 +35,8 @@ export interface EstadoAromas {
   familias: Record<string, number>;
   sensaciones: Record<string, number>;
   opciones: (familia: string) => Opciones;
+  /** las notas que distinguen a la familia, de sus perfumes reales */
+  notas: (familia: string) => string[];
 }
 
 export interface AccionesAromas {
@@ -71,12 +74,13 @@ export function iniciarAromas(partes: { sensaciones: HTMLElement; indice: HTMLEl
   const fotos = h("div", { clase: "aroma-fotos", "aria-hidden": "true" });
   const titulo = h("h3");
   const frase = h("p", { clase: "aroma-frase" });
+  const notas = h("div", { clase: "aroma-notas" });
   const afinar = h("div", { clase: "aroma-opciones", role: "group", "aria-label": "Afina" });
   const combinar = h("div", { clase: "aroma-opciones", role: "group", "aria-label": "Combínalo con" });
   const verTexto = document.createTextNode("");
   let vista = "";
   const ver = h("button", { type: "button", clase: "boton boton-oscuro aroma-ver", al: { click: () => acc.verPerfumes(vista) } }, verTexto);
-  vaciar(escena, fotos, titulo, frase, h("div", { clase: "aroma-pie" }, h("div", { clase: "aroma-dos" }, afinar, combinar), ver));
+  vaciar(escena, fotos, titulo, frase, h("div", { clase: "aroma-pie" }, notas, h("div", { clase: "aroma-dos" }, afinar, combinar), ver));
 
   /** Reutiliza los botones que siguen (así no se pierde el foco al tocarlos). */
   function pintarOpciones(caja: HTMLElement, rotulo: string, lista: { clave: string; nombre: string; n: number }[], activa: string | null, alTocar: (clave: string) => void) {
@@ -96,7 +100,7 @@ export function iniciarAromas(partes: { sensaciones: HTMLElement; indice: HTMLEl
     for (const b of hay.values()) b.remove();
   }
 
-  function pintar({ filtros, familias, sensaciones: nSensaciones, opciones }: EstadoAromas) {
+  function pintar({ filtros, familias, sensaciones: nSensaciones, opciones, notas: notasDe }: EstadoAromas) {
     chipsSensacion.forEach((b, i) => {
       const clave = SENSACIONES[i]!.clave;
       actualizarChip(b, nSensaciones[clave] ?? 0, filtros.sensacion === clave);
@@ -120,6 +124,9 @@ export function iniciarAromas(partes: { sensaciones: HTMLElement; indice: HTMLEl
       escena.style.setProperty("--luz", e.luz);
       titulo.textContent = familia.nombre;
       frase.textContent = e.frase;
+      const galeria = galeriaDeNotas(notasDe(actual));
+      notas.hidden = !galeria;
+      vaciar(notas, h("h4", null, "Notas que vas a encontrar"), galeria);
       vaciar(
         fotos,
         ...e.fotos.map((f) =>

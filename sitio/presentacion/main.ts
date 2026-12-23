@@ -46,7 +46,7 @@ import {
   type Filtros,
   type Orden,
 } from "../negocio/catalogo";
-import { FAMILIAS, SENSACIONES, familiaPorClave, ideasDeAroma, type IdeaDeAroma } from "../negocio/aromas";
+import { FAMILIAS, SENSACIONES, familiaPorClave, ideasDeAroma, notasDeFamilia, type IdeaDeAroma } from "../negocio/aromas";
 import { cargarCatalogo, conviene } from "../negocio/servicio";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO } from "../negocio/tienda";
 import { CONFIG, linkSpes, linkWhatsApp } from "./config";
@@ -536,7 +536,7 @@ function pintarControles() {
   const c = conteos(perfumes, filtros);
   panel.pintar(gruposDeFiltros(c));
 
-  aromas.pintar({ filtros, familias: c.aromas, sensaciones: c.sensaciones, opciones: (clave) => opcionesDeFamilia(perfumes, filtros, clave) });
+  aromas.pintar({ filtros, familias: c.aromas, sensaciones: c.sensaciones, opciones: (clave) => opcionesDeFamilia(perfumes, filtros, clave), notas: (clave) => notasDeFamilia(perfumes, clave) });
 
   // cuántos filtros hay puestos (la búsqueda no cuenta: se ve en su caja)
   const elegidos = filtrosActivos(filtros, marcasDe(perfumes));

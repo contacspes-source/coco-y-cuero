@@ -13,6 +13,7 @@
  */
 import type { NotaPublica, PerfumePublico } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
+import { fotoDeNota } from "./ingredientes";
 
 export interface Subfamilia {
   clave: string;
@@ -310,6 +311,42 @@ export function familiasDe(p: PerfumePublico): string[] {
 }
 
 export const familiaPrincipal = (p: PerfumePublico): string | null => clasificar(p).principal;
+
+/**
+ * Las notas que distinguen a una familia, contadas en sus perfumes reales:
+ * primero las propias de la familia y, si son pocas, las que más la acompañan
+ * en comparación con el resto del catálogo. No repite la foto de otra nota.
+ */
+export function notasDeFamilia(perfumes: readonly PerfumePublico[], familia: string, tope = 5): string[] {
+  const enTodos = new Map<string, number>();
+  const enFamilia = new Map<string, number>();
+  let deLaFamilia = 0;
+  for (const p of perfumes) {
+    const suya = familiasDe(p).includes(familia);
+    if (suya) deLaFamilia++;
+    for (const nota of clasificar(p).acordes) {
+      enTodos.set(nota, (enTodos.get(nota) ?? 0) + 1);
+      if (suya) enFamilia.set(nota, (enFamilia.get(nota) ?? 0) + 1);
+    }
+  }
+  const propia = (nota: string) => FAMILIA_DE_NOTA.get(nota)?.familia === familia;
+  // qué tan de esta familia es la compañera: cuántas veces sale aquí por cada vez que sale en el catálogo
+  const pesoDe = (nota: string, n: number) => (propia(nota) ? n : (n * n) / enTodos.get(nota)!);
+  const candidatas = [...enFamilia]
+    .filter(([nota, n]) => propia(nota) || (FAMILIA_DE_NOTA.has(nota) && n >= deLaFamilia * 0.1))
+    .sort(([a, na], [b, nb]) => Number(propia(b)) - Number(propia(a)) || pesoDe(b, nb) - pesoDe(a, na) || a.localeCompare(b, "es"));
+
+  const fotos = new Set<string>();
+  const salida: string[] = [];
+  for (const [nota] of candidatas) {
+    if (salida.length === tope) break;
+    const foto = fotoDeNota(nota);
+    if (foto && fotos.has(foto)) continue;
+    if (foto) fotos.add(foto);
+    salida.push(nota);
+  }
+  return salida;
+}
 
 /** Palabras por las que se encuentra un perfume al buscar un aroma. */
 export function palabrasDeAroma(p: PerfumePublico): string {

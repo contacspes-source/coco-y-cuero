@@ -11,6 +11,7 @@ import {
   clasificar,
   familiasDe,
   ideasDeAroma,
+  notasDeFamilia,
   notasPorFamilia,
 } from "../sitio/negocio/aromas";
 import { SIN_FILTROS, conFamilias, conteos, escribirFiltros, filtrar, filtrosActivos, leerFiltros, opcionesDeFamilia, quitarFiltro, type Filtros } from "../sitio/negocio/catalogo";
@@ -185,4 +186,19 @@ test("la fila de la base trae fuerza y correcciones, y una fila vieja sigue sirv
   expect(aPerfume(fila)!.familiasManuales).toEqual([]);
   expect(clasificar(aPerfume(fila)!)).toMatchObject({ principal: "floral", subfamilias: ["rosa"], conOrden: true });
   expect(familiasDe(aPerfume({ ...fila, familias_manual: [{ clave: "cuero", papel: "principal" }, { clave: "x", papel: "raro" }] })!)).toEqual(["cuero"]);
+});
+
+describe("notas que se muestran en cada familia", () => {
+  test("salen solo de perfumes reales de esa familia, las propias primero", () => {
+    const lista = [p(["cuero", "tabaco"]), p(["cuero", "picante"]), p(["rosa", "floral"])];
+    expect(notasDeFamilia(lista, "cuero")).toEqual(["cuero", "tabaco", "picante"]);
+    expect(notasDeFamilia(lista, "acuatico")).toEqual([]);
+  });
+  test("no repite la foto de otra nota ni pasa del tope", () => {
+    const lista = [p(["acuático", "marino", "salado", "ozónico", "cítrico", "aromático", "lavanda", "floral"])];
+    const notas = notasDeFamilia(lista, "acuatico");
+    expect(notas).toHaveLength(5);
+    expect(notas).toContain("acuático");
+    expect(notas).not.toContain("marino"); // comparte la foto del agua
+  });
 });

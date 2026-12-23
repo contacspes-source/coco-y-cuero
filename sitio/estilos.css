@@ -457,12 +457,18 @@ html.encabezado-oculto .encabezado{transform:translateY(-100%)}
 .aroma-fotos{position:absolute;inset:0;pointer-events:none}
 .aroma-fotos img{position:absolute;height:auto;max-height:340px;object-fit:contain;animation:aroma-entra .9s var(--suave) both}
 .aroma-fotos img:nth-child(1){top:5%;right:3%;width:46%;max-width:390px}
-.aroma-fotos img:nth-child(2){top:200px;right:41%;width:22%;max-width:180px;animation-delay:.09s}
+.aroma-fotos img:nth-child(2){top:190px;right:41%;width:22%;max-width:180px;max-height:205px;animation-delay:.09s}
 .aroma-fotos img:nth-child(3){top:250px;right:3%;width:19%;max-width:160px;animation-delay:.16s}
 @keyframes aroma-entra{from{opacity:0;transform:translateY(26px) rotate(-4deg) scale(.95)}}
-.aroma-pie{display:grid;gap:24px;justify-items:start;margin-top:auto;padding-top:200px}
+.aroma-pie{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;justify-items:start;margin-top:auto;padding-top:200px}
 .aroma-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;width:100%}
-.aroma-opciones h4{margin-bottom:9px;font-family:var(--util);font-size:14.5px;font-weight:500}
+.aroma-notas{width:100%}
+.aroma-notas .galeria-notas{gap:12px;margin:0}
+.aroma-notas .galeria-foto{background:rgb(255 253 250/.62);box-shadow:none}
+.aroma-notas .nota-pendiente{display:grid;font-size:30px;background:transparent;box-shadow:inset 0 0 0 1px rgb(46 31 22/.2)}
+.aroma-notas .galeria-nota figcaption{text-transform:none}
+.aroma-notas .galeria-nota figcaption::first-letter{text-transform:uppercase}
+.aroma-opciones h4,.aroma-notas h4{margin-bottom:9px;font-family:var(--util);font-size:14.5px;font-weight:500}
 .aroma-fila{display:flex;flex-wrap:wrap;gap:8px}
 .aroma-escena .aroma-chip{border-color:transparent;background:rgb(255 253 250/.75)}
 .aroma-escena .aroma-chip[aria-pressed="true"]{background:var(--ebano)}
@@ -1252,6 +1258,7 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .aroma-indice button{font-size:23px}
   .aroma-escena{padding:32px}
   .aroma-dos{grid-template-columns:1fr;gap:18px}
+  .aroma-fotos img:nth-child(2){top:170px;right:47%;width:17%;max-height:200px}
 }
 @media (min-width:1024px) and (max-width:1279px){
   .rotulo-largo{display:none}
@@ -1372,10 +1379,9 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .aroma-escena{min-height:0;padding:26px 20px 22px;border-radius:22px}
   .aroma-escena h3{font-size:46px}
   .aroma-frase{max-width:none;font-size:16px}
-  .aroma-fotos img:nth-child(1){top:140px;right:-5%;width:54%;max-height:210px}
-  .aroma-fotos img:nth-child(2){top:235px;right:auto;left:7%;width:27%}
-  .aroma-fotos img:nth-child(3){display:none}
-  .aroma-pie{padding-top:225px}
+  .aroma-fotos img:nth-child(1){top:158px;right:-4%;width:54%;max-height:195px}
+  .aroma-fotos img:nth-child(n+2){display:none}
+  .aroma-pie{padding-top:190px}
   .aroma-ver{width:100%}
 
   .rotulo-largo{display:none}
