@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acomodarCorona, apoyoDelProducto, cajaDelProducto, colocarEnCuadro, type FrascoEnEscena, perfilDeAbajo, type CoronaMedida } from "../sitio/negocio/foto";
+import { apoyoDelProducto, cajaDelProducto, colocarEnCuadro, encuadrar, siluetaDelProducto, type ZonaDelFrasco } from "../sitio/negocio/foto";
 
 /** Lienzo blanco de `ancho` × `alto` con rectángulos de color encima. */
 function lienzo(ancho: number, alto: number, rectangulos: { x: number; y: number; w: number; h: number; tono?: number; alfa?: number }[], fondo = 255): Uint8ClampedArray {
@@ -130,68 +130,49 @@ describe("caja del producto", () => {
   });
 });
 
-describe("perfil de abajo (corona transparente)", () => {
-  it("dice hasta dónde baja cada franja y -1 si está vacía", () => {
-    const px = lienzo(100, 100, [{ x: 0, y: 10, w: 50, h: 30 }], 255);
-    // fondo transparente: alfa 0 fuera del rectángulo
-    for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) if (!(x < 50 && y >= 10 && y < 40)) px[(y * 100 + x) * 4 + 3] = 0;
-    expect(perfilDeAbajo(px, 100, 100, 4)).toEqual([0.4, 0.4, -1, -1]);
+describe("silueta del producto en tiras", () => {
+  it("cada tira dice de dónde a dónde llega; las vacías no salen", () => {
+    const px = lienzo(100, 100, []);
+    for (let i = 3; i < px.length; i += 4) px[i] = 0;
+    const pinta = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px[(y * 100 + x) * 4 + 3] = 255;
+    };
+    pinta(25, 50, 20, 90); // caja alta
+    pinta(50, 75, 60, 90); // frasco bajo
+    expect(siluetaDelProducto(px, 100, 100, 4)).toEqual([
+      { izquierda: 0.25, derecha: 0.5, arriba: 0.2, abajo: 0.9 },
+      { izquierda: 0.5, derecha: 0.75, arriba: 0.6, abajo: 0.9 },
+    ]);
   });
 });
 
-describe("acomodar corona y frasco juntos", () => {
-  // corona en arco: el centro arriba, las puntas bajan a los lados
-  const arco: CoronaMedida = {
-    caja: { arriba: 0.1, abajo: 0.6, izquierda: 0.1, derecha: 0.9 },
-    perfil: [-1, 0.6, 0.45, 0.3, 0.3, 0.3, 0.3, 0.45, 0.6, -1],
-  };
-  const escena = { ancho: 600, techo: 50 };
-  // cuadro de 400 px apoyado en y = 560; producto que ocupa del 20 % al 80 % a lo ancho
-  const frasco = (arriba: number): FrascoEnEscena => ({
-    centro: 380,
-    base: 560,
-    lado: 400,
-    fotoAncho: 1,
-    fotoAlto: 1,
-    caja: { arriba, abajo: 1, izquierda: 0.2, derecha: 0.8 },
-    baja: 0,
+describe("encuadrar el frasco en la portada", () => {
+  const zona: ZonaDelFrasco = { izquierda: 220, derecha: 610, piso: 550, eje: 372, anchoMaximo: 390, altoMaximo: 420, areaMaxima: 117_000 };
+  const foto = (izquierda: number, derecha: number, arriba: number, abajo: number) => ({ caja: { izquierda, derecha, arriba, abajo }, ancho: 1000, alto: 1000 });
+  it("uno alto llega al alto máximo y descansa en el piso", () => {
+    const { producto } = encuadrar(foto(0.4, 0.6, 0.05, 0.95), zona)!;
+    expect(producto.alto).toBeCloseTo(420);
+    expect(producto.y + producto.alto).toBeCloseTo(550);
+    expect(producto.x + producto.ancho / 2).toBeCloseTo(372);
   });
-  const tapa = (f: { x: number; y: number; lado: number }, arriba: number) => f.y + arriba * f.lado;
-
-  it("todas las coronas del mismo tamaño, pegadas arriba", () => {
-    const bajo = acomodarCorona(arco, frasco(0.6), escena, 360, 10)!;
-    const alto = acomodarCorona(arco, frasco(0.1), escena, 360, 10)!;
-    expect(bajo.corona.lado).toBeCloseTo(450);
-    expect(alto.corona.lado).toBeCloseTo(450);
-    expect(bajo.corona.y + 450 * 0.1).toBeCloseTo(50);
+  it("uno bajo y ancho crece hasta el ancho que hay y sube un poco", () => {
+    const { producto } = encuadrar(foto(0.05, 0.95, 0.3, 0.75), zona)!;
+    expect(producto.ancho).toBeCloseTo(390);
+    expect(producto.y + producto.alto).toBeLessThan(550);
   });
-  it("un frasco bajo se queda de su tamaño; uno alto se achica sobre su misma base", () => {
-    const bajo = acomodarCorona(arco, frasco(0.6), escena, 360, 10)!;
-    const alto = acomodarCorona(arco, frasco(0.1), escena, 360, 10)!;
-    expect(bajo.frasco.lado).toBe(400);
-    expect(alto.frasco.lado).toBeLessThan(400);
-    expect(alto.frasco.y + alto.frasco.lado).toBeCloseTo(560);
-    expect(alto.frasco.x + alto.frasco.lado / 2).toBeCloseTo(380);
+  it("una caja cuadrada no se come la escena", () => {
+    const { producto } = encuadrar(foto(0.05, 0.95, 0.05, 0.95), zona)!;
+    expect(producto.ancho * producto.alto).toBeLessThanOrEqual(117_000 + 1);
   });
-  it("no se enciman: lo que pasa sobre el frasco queda arriba de su tapa, con aire", () => {
-    const { corona: c, frasco: f } = acomodarCorona(arco, frasco(0.1), escena, 360, 10)!;
-    const x0 = f.x + 0.2 * f.lado;
-    const x1 = f.x + 0.8 * f.lado;
-    arco.perfil.forEach((fondo, i) => {
-      if (fondo < 0) return;
-      const izq = c.x + (c.lado * i) / arco.perfil.length;
-      const der = c.x + (c.lado * (i + 1)) / arco.perfil.length;
-      if (der < x0 - 10 || izq > x1 + 10) return;
-      expect(c.y + c.lado * fondo).toBeLessThanOrEqual(tapa(f, 0.1) - 10 + 1e-6);
-    });
+  it("nunca se sale de su zona, aunque la foto venga descentrada", () => {
+    for (const f of [foto(0, 0.6, 0.2, 0.9), foto(0.5, 1, 0.1, 1), foto(0.1, 0.95, 0.4, 0.8)]) {
+      const { producto } = encuadrar(f, zona)!;
+      expect(producto.x).toBeGreaterThanOrEqual(220 - 1e-6);
+      expect(producto.x + producto.ancho).toBeLessThanOrEqual(610 + 1e-6);
+    }
   });
-  it("si ni con el frasco al mínimo cabe, la corona se achica", () => {
-    const r = acomodarCorona(arco, frasco(0), { ancho: 600, techo: 60 }, 360, 10, 0.9)!;
-    expect(r.corona.lado).toBeLessThan(450);
-    expect(r.frasco.lado).toBeGreaterThanOrEqual(360 - 1e-6);
-  });
-  it("nunca se sale a los lados de la escena", () => {
-    const r = acomodarCorona(arco, { ...frasco(0.6), centro: 560 }, escena, 360, 10)!;
-    expect(r.corona.x + r.corona.lado * arco.caja.derecha).toBeLessThanOrEqual(600 + 1e-6);
+  it("sin espacio o sin producto: null", () => {
+    expect(encuadrar(foto(0.4, 0.4, 0, 1), zona)).toBeNull();
+    expect(encuadrar(foto(0.1, 0.9, 0, 1), { ...zona, derecha: 200 })).toBeNull();
   });
 });

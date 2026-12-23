@@ -9,7 +9,7 @@
 import { EXTRA_POR_OMISION, precioSugeridoDecant } from "../../compartido/decants";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import { capitalizar, sinAcentos, slug } from "../../compartido/texto";
-import { EXPLOSIONES } from "./explosiones";
+import { ingredientesDe } from "./ingredientes";
 
 export const GENEROS = [
   { clave: "caballero", nombre: "Caballero" },
@@ -591,57 +591,29 @@ export function vitrina(perfumes: PerfumePublico[], cuantos: number, semilla: nu
   return elegidos;
 }
 
-/**
- * Notas que ya tienen foto de su ingrediente (publico/assets/img/notas/<clave>.webp).
- * Al agregar una foto, se agrega aquí su clave.
- */
-export const NOTAS_CON_FOTO: readonly string[] = ["amaderado", "aromatico", "dulce", "floral", "rosa", "vainilla"];
-
-/** "Ámbar" → "ambar", "flor blanca" → "flor-blanca": el nombre del archivo de su foto. */
-export const claveDeNota = (nota: string): string => slug(nota);
-
-/**
- * Las notas del perfume que tienen foto, en el orden en que vienen y sin
- * repetir. Son las que "explotan" alrededor del frasco en la portada.
- */
-export function notasConFoto(p: PerfumePublico, conFoto: readonly string[] = NOTAS_CON_FOTO): string[] {
-  const hay = new Set(conFoto);
-  return [...new Set(p.notas.map((n) => claveDeNota(n.nota)))].filter((c) => hay.has(c));
-}
-
 /** Cuántos perfumes pasan, como mucho, por la portada. */
 export const TOPE_PROTAGONISTAS = 18;
 
-/**
- * Perfumes que tienen su propia imagen de explosión (sus notas en círculo,
- * detrás del frasco de la portada): id del perfume → nombre del archivo en
- * publico/assets/img/explosiones/<archivo>.webp.
- */
-export { EXPLOSIONES };
-
-/** La imagen de explosión del perfume, o null si todavía no tiene. */
-export function explosionDe(p: PerfumePublico, explosiones: Readonly<Record<number, string>> = EXPLOSIONES): string | null {
-  const archivo = explosiones[p.id];
-  return archivo ? `/assets/img/explosiones/${archivo}.webp` : null;
-}
+/** Desde cuántos ingredientes con foto un perfume luce en la portada. */
+const LUCE_CON = 3;
 
 /**
  * Los perfumes que pasan por la portada, uno a la vez: todos los de
  * presentación individual (sin estuches), haya o no en mano, para que haya
- * variedad. Van primero los que ya tienen su imagen de explosión y luego
- * los demás. Todos con foto y precio, variados y en un orden que cambia
- * cada día (vitrina).
+ * variedad. Van primero los que tienen suficientes ingredientes con foto
+ * para una composición completa y luego los demás. Todos con foto y precio,
+ * variados y en un orden que cambia cada día (vitrina).
  */
 export function protagonistas(
   perfumes: PerfumePublico[],
   semilla: number,
   tope = TOPE_PROTAGONISTAS,
-  explosiones: Readonly<Record<number, string>> = EXPLOSIONES,
+  luce: (p: PerfumePublico) => boolean = (p) => ingredientesDe(p).length >= LUCE_CON,
 ): PerfumePublico[] {
   const individuales = perfumes.filter((p) => !esEstuche(p) && p.presentaciones.length > 0);
-  const conImagen = vitrina(individuales.filter((p) => explosionDe(p, explosiones)), tope, semilla);
-  const resto = vitrina(individuales.filter((p) => !explosionDe(p, explosiones)), tope - conImagen.length, semilla);
-  return [...conImagen, ...resto];
+  const completos = vitrina(individuales.filter(luce), tope, semilla);
+  const resto = vitrina(individuales.filter((p) => !luce(p)), tope - completos.length, semilla);
+  return [...completos, ...resto];
 }
 
 /** Fotos de muestra para una tarjeta de filtro (p. ej. "Dama"). */

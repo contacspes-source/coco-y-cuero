@@ -9,62 +9,66 @@
  *   el dedo. El cambio automático se detiene mientras el cursor está
  *   encima, al navegar con teclado, con el botón de pausa, si la portada no
  *   está a la vista y cuando la persona pidió menos movimiento.
+ * - "Luxury Floating Notes": los ingredientes del perfume flotan alrededor
+ *   del frasco. Aquí se mide la escena; qué sale y dónde lo deciden
+ *   negocio/ingredientes.ts y negocio/composicion.ts.
  */
 import { h } from "../../compartido/dom";
 import { urlDeFoto } from "../../compartido/texto";
 import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
-import { explosionDe, letreroExistencia, notasConFoto, precioDesde } from "../negocio/catalogo";
-import { acomodarCorona, cajaDelProducto, perfilDeAbajo, type CajaDeFoto, type CoronaMedida } from "../negocio/foto";
-import { crearEstallido, fotoDeNota } from "./estallido";
+import { letreroExistencia, precioDesde } from "../negocio/catalogo";
+import { componer, type Pieza, type Rect } from "../negocio/composicion";
+import { cajaDelProducto, encuadrar, siluetaDelProducto, type CajaDeFoto, type TiraDeFoto } from "../negocio/foto";
+import { ESPECIALES, ingredientesDe, luzDe } from "../negocio/ingredientes";
 import { icono } from "./iconos";
 import { recortar, sinMovimiento } from "./movimiento";
+import { crearNotasFlotantes } from "./notas-flotantes";
 import { conPiso } from "./piso";
 
 /** Cada cuánto cambia el perfume de la portada. */
 const PERIODO = 6000;
 /** Lo que tarda en irse el perfume anterior (igual que en estilos.css). */
 const SALIDA = 700;
+/** Lo que mide la ficha con su contenido más largo (px): sello, dos renglones de nombre y precio. */
+const FICHA_ALTA = 244;
 
-// ---- medidas de fotos (en un lienzo chico; fallan si la foto es de otro dominio)
+/** En teléfono la ficha va debajo del frasco (igual que en estilos.css). */
+const telefono = matchMedia("(max-width: 620px)");
+
+// ---- medidas de la foto del frasco (en un lienzo chico; falla si es de otro dominio)
 const LADO_MEDIDA = 160;
-const cajasDeFrasco = new Map<string, CajaDeFoto | null>();
-const coronas = new Map<string, CoronaMedida | null>();
+const TIRAS = 16;
+interface MedidaDeFrasco {
+  caja: CajaDeFoto;
+  silueta: TiraDeFoto[];
+}
+const medidas = new Map<string, MedidaDeFrasco | null>();
 
-function pixeles(img: HTMLImageElement): { px: Uint8ClampedArray; w: number; h: number } | null {
+function medirFrasco(img: HTMLImageElement): MedidaDeFrasco | null {
+  const src = img.currentSrc || img.src;
+  const guardada = medidas.get(src);
+  if (guardada !== undefined) return guardada;
+  let medida: MedidaDeFrasco | null = null;
   try {
-    if (!img.naturalWidth || !img.naturalHeight) return null;
     const escala = Math.min(1, LADO_MEDIDA / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.max(1, Math.round(img.naturalWidth * escala));
-    const h = Math.max(1, Math.round(img.naturalHeight * escala));
+    const w = Math.round(img.naturalWidth * escala);
+    const alto = Math.round(img.naturalHeight * escala);
     const lienzo = document.createElement("canvas");
     lienzo.width = w;
-    lienzo.height = h;
-    const ctx = lienzo.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, w, h);
-    return { px: ctx.getImageData(0, 0, w, h).data, w, h };
+    lienzo.height = alto;
+    const ctx = w && alto ? lienzo.getContext("2d", { willReadFrequently: true }) : null;
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, w, alto);
+      const px = ctx.getImageData(0, 0, w, alto).data;
+      const caja = cajaDelProducto(px, w, alto);
+      // sin recortar (blanco opaco) la silueta sería el cuadro entero: se usa la caja
+      medida = caja && { caja, silueta: img.classList.contains("recortada") ? siluetaDelProducto(px, w, alto, TIRAS) : [] };
+    }
   } catch {
-    return null;
+    medida = null;
   }
-}
-
-function cajaDeFrasco(img: HTMLImageElement): CajaDeFoto | null {
-  const src = img.currentSrc || img.src;
-  if (!cajasDeFrasco.has(src)) {
-    const p = pixeles(img);
-    cajasDeFrasco.set(src, p && cajaDelProducto(p.px, p.w, p.h));
-  }
-  return cajasDeFrasco.get(src) ?? null;
-}
-
-function medirCorona(img: HTMLImageElement): CoronaMedida | null {
-  const src = img.currentSrc || img.src;
-  if (!coronas.has(src)) {
-    const p = pixeles(img);
-    const caja = p && cajaDelProducto(p.px, p.w, p.h);
-    coronas.set(src, p && caja ? { caja, perfil: perfilDeAbajo(p.px, p.w, p.h, 40) } : null);
-  }
-  return coronas.get(src) ?? null;
+  medidas.set(src, medida);
+  return medida;
 }
 
 const pesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -125,12 +129,8 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
   /** motivos por los que el cambio automático está detenido */
   const pausas = new Set<string>();
 
-  const halo = escena.querySelector<HTMLElement>(".escena-halo");
-  const onda = h("span", { clase: "escena-onda", "aria-hidden": "true" });
-  // las notas del perfume, alrededor del frasco
-  const notas = crearEstallido();
-  // la imagen de explosión del perfume (sus notas en círculo), detrás del frasco
-  const explosion = h("div", { clase: "escena-explosion", "aria-hidden": "true" });
+  // los ingredientes del perfume, alrededor del frasco
+  const notas = crearNotasFlotantes();
 
   const sello = h("span", { clase: "sello sello-mano escena-dato" });
   const marca = h("span", { clase: "escena-marca escena-dato" });
@@ -152,6 +152,8 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
   function marchar() {
     const corre = pausas.size === 0 && lista.length > 1 && !sinMovimiento();
     escena.classList.toggle("en-pausa", !corre);
+    // sin nadie que la vea, los ingredientes tampoco se mecen
+    escena.classList.toggle("dormida", pausas.has("lejos") || pausas.has("oculta"));
     if (!reloj) return;
     if (corre) reloj.play();
     else reloj.pause();
@@ -193,120 +195,83 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     pausa.setAttribute("aria-label", `Perfume ${n + 1} de ${lista.length}. ${pausas.has("usuario") ? "Reanudar" : "Pausar"} el cambio automático`);
   }
 
-  /** Un latido del halo y una onda que se abre: avisan que llegó otro perfume. */
-  function latir() {
-    if (sinMovimiento() || !reloj) return;
-    const suave = "cubic-bezier(.22,.8,.3,1)";
-    halo?.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)", offset: 0.35 }, { transform: "scale(1)" }], { duration: 1500, easing: suave });
-    onda.animate([{ transform: "scale(1)", opacity: 0.85 }, { transform: "scale(1.13)", opacity: 0 }], { duration: 1500, easing: suave });
-  }
+  /** el perfume a la vista y su frasco, para recolocar si cambia la pantalla */
+  let puesto: { p: PerfumePublico; capa: HTMLElement; ancho: number } | null = null;
 
-  /** Una imagen de explosión que ya se empezó a pedir (la del perfume que viene). */
-  function pedirExplosion(p: PerfumePublico): HTMLImageElement | null {
-    const src = explosionDe(p);
-    return src ? h("img", { src, alt: "", decoding: "async", width: 960, height: 960 }) : null;
-  }
-
-  /** la corona que está a la vista, con el frasco al que acompaña (para recolocarla) */
-  let coronaActual: { img: HTMLImageElement; capa: HTMLElement } | null = null;
+  /** Cuántos ingredientes caben sin amontonar. */
+  const tope = () => (telefono.matches ? 4 : 5);
 
   /**
-   * Corona y frasco juntos (negocio/foto.ts: acomodarCorona): la corona,
-   * siempre del mismo tamaño, arriba; el frasco se achica lo necesario para
-   * quedar debajo de ella, separado. Guarda en la corona el punto desde
-   * donde estalla (la tapa del frasco). Si algo no se puede medir, todo se
-   * queda en su lugar fijo de estilos.css.
+   * Encuadra el frasco (grande, con la base en el piso, sin meterse bajo la
+   * ficha) y acomoda sus ingredientes en el espacio que queda libre. Si la
+   * foto no se puede medir, el frasco se queda en su lugar de estilos.css y
+   * los ingredientes respetan el cuadro de la foto.
    */
-  function acomodar(img: HTMLImageElement, capa: HTMLElement): void {
+  function acomodar(p: PerfumePublico, capa: HTMLElement): { piezas: Pieza[]; frasco: Rect } {
     const foto = capa.querySelector("img");
-    // el cuadro del frasco como lo deja estilos.css
     Object.assign(capa.style, { left: "", top: "", right: "", bottom: "", width: "" });
-    const corona = medirCorona(img);
-    const caja = foto && cajaDeFrasco(foto);
-    const w = capa.offsetWidth;
-    if (!foto || !corona || !caja || !w || !foto.naturalWidth) return;
-    const escala = Math.min(w / foto.naturalWidth, w / foto.naturalHeight);
-    const baja = foto.classList.contains("al-piso") ? (parseFloat(foto.style.getPropertyValue("--baja")) || 0) / 100 : 0;
+    const enTelefono = telefono.matches;
     const ancho = escena.clientWidth;
-    const techo = pasos.hidden ? 4 : pasos.offsetTop + pasos.offsetHeight + 8;
-    const lugar = acomodarCorona(
-      corona,
-      {
-        centro: capa.offsetLeft + w / 2,
-        base: capa.offsetTop + w,
-        lado: w,
-        fotoAncho: (foto.naturalWidth * escala) / w,
-        fotoAlto: (foto.naturalHeight * escala) / w,
-        caja,
-        baja,
-      },
-      { ancho, techo },
-      // el mismo ancho para todas las coronas: casi todo el ancho en teléfono
-      ancho * (ancho < 560 ? 0.74 : 0.62),
-      Math.max(8, w * 0.03),
-    );
-    if (!lugar) return;
-    const c = lugar.corona;
-    const f = lugar.frasco;
-    Object.assign(img.style, { left: `${c.x}px`, top: `${c.y}px`, width: `${c.lado}px`, height: `${c.lado}px` });
-    Object.assign(capa.style, { left: `${f.x}px`, top: `${f.y}px`, right: "auto", bottom: "auto", width: `${f.lado}px` });
-    // estalla desde la tapa del frasco
-    const tapa = f.y + (f.lado * (1 - (foto.naturalHeight * escala) / w)) / 2 + (caja.arriba * foto.naturalHeight * escala * f.lado) / w + baja * f.lado;
-    img.style.transformOrigin = `${(((f.x + f.lado / 2 - c.x) / c.lado) * 100).toFixed(1)}% ${(((tapa - c.y) / c.lado) * 100).toFixed(1)}%`;
+    const alto = enTelefono ? ficha.offsetTop - 26 : escena.clientHeight;
+    // la ficha cambia de alto con cada perfume y crece hacia arriba: se reserva la más alta
+    const fichaAlto = Math.max(ficha.offsetHeight, FICHA_ALTA);
+    const deFicha: Rect = enTelefono
+      ? { x: 0, y: ficha.offsetTop, ancho, alto: ficha.offsetHeight }
+      : // hasta el piso: un ingrediente solo debajo de la ficha se ve perdido
+        { x: ficha.offsetLeft, y: ficha.offsetTop + ficha.offsetHeight - fichaAlto, ancho: ficha.offsetWidth, alto: alto - ficha.offsetTop - ficha.offsetHeight + fichaAlto };
+    const dePasos: Rect = { x: pasos.offsetLeft, y: pasos.offsetTop, ancho: pasos.offsetWidth, alto: pasos.offsetHeight };
+
+    const medida = foto && medirFrasco(foto);
+    const encuadre =
+      foto && medida
+        ? encuadrar(
+            { caja: medida.caja, ancho: foto.naturalWidth, alto: foto.naturalHeight },
+            enTelefono
+              ? { izquierda: ancho * 0.06, derecha: ancho * 0.94, piso: alto - 12, eje: ancho * 0.5, anchoMaximo: ancho * 0.76, altoMaximo: alto * 0.72, areaMaxima: ancho * alto * 0.4 }
+              : { izquierda: deFicha.x + deFicha.ancho + 18, derecha: ancho * 0.985, piso: alto * 0.965, eje: ancho * 0.6, anchoMaximo: ancho * 0.63, altoMaximo: alto * 0.74, areaMaxima: ancho * alto * 0.33 },
+          )
+        : null;
+    let frasco: Rect;
+    let silueta: Rect[] = [];
+    if (foto && medida && encuadre) {
+      const { x, y, lado, producto } = encuadre;
+      Object.assign(capa.style, { left: `${x}px`, top: `${y}px`, right: "auto", bottom: "auto", width: `${lado}px` });
+      frasco = producto;
+      const mayor = Math.max(foto.naturalWidth, foto.naturalHeight);
+      const w = (foto.naturalWidth / mayor) * lado;
+      const hh = (foto.naturalHeight / mayor) * lado;
+      const x0 = x + (lado - w) / 2;
+      const y0 = producto.y - medida.caja.arriba * hh;
+      silueta = medida.silueta.map((t) => ({ x: x0 + t.izquierda * w, y: y0 + t.arriba * hh, ancho: (t.derecha - t.izquierda) * w, alto: (t.abajo - t.arriba) * hh }));
+    } else {
+      const w = capa.offsetWidth;
+      frasco = { x: capa.offsetLeft + w * 0.08, y: capa.offsetTop + w * 0.06, ancho: w * 0.84, alto: w * 0.94 };
+    }
+    const piezas = componer(ingredientesDe(p, tope()), { ancho, alto, frasco, silueta, evitar: pasos.hidden ? [deFicha] : [deFicha, dePasos] }, p.id, ESPECIALES[p.id]);
+    return { piezas, frasco };
   }
   if ("ResizeObserver" in window) {
     new ResizeObserver(() => {
-      if (coronaActual) acomodar(coronaActual.img, coronaActual.capa);
+      if (!puesto || puesto.ancho === escena.clientWidth) return;
+      puesto.ancho = escena.clientWidth;
+      const { piezas, frasco } = acomodar(puesto.p, puesto.capa);
+      notas.recolocar(piezas, frasco);
     }).observe(escena);
   }
 
-  /**
-   * Cambia la imagen de explosión: la anterior se abre y se desvanece, la
-   * nueva estalla desde la tapa del frasco (crece, se enfoca y gira un poco).
-   * Se anima la <img> misma, nunca su contenedor.
-   */
-  function estallar(img: HTMLImageElement | null, capa: HTMLElement) {
-    for (const vieja of explosion.querySelectorAll<HTMLImageElement>("img:not(.sale)")) {
-      vieja.classList.add("sale");
-      if (sinMovimiento() || typeof vieja.animate !== "function") vieja.remove();
-      else
-        vieja
-          .animate([{ opacity: 1 }, { opacity: 0, transform: "scale(1.12)", filter: "blur(6px)" }], { duration: SALIDA, easing: "ease-in", fill: "forwards" })
-          .finished.then(() => vieja.remove(), () => vieja.remove());
-    }
-    coronaActual = img ? { img, capa } : null;
-    if (!img) return;
-    img.style.opacity = "0";
-    explosion.append(img);
-    const aparecer = () => {
-      if (coronaActual?.img !== img) return;
-      img.style.opacity = "";
-      if (sinMovimiento() || typeof img.animate !== "function") return;
-      img.animate(
-        [
-          { opacity: 0, transform: "scale(.45) rotate(-14deg)", filter: "blur(14px)" },
-          { opacity: 1, transform: "scale(1.06) rotate(2deg)", filter: "blur(0px)", offset: 0.6 },
-          { opacity: 1, transform: "scale(1) rotate(0deg)", filter: "blur(0px)" },
-        ],
-        { duration: 1500, easing: "cubic-bezier(.2,.9,.25,1)", fill: "backwards" },
-      );
-    };
-    // si todavía no llega, espera oculta y estalla en cuanto está lista
-    img.decode().then(aparecer, () => img.remove());
-  }
-
-  function mostrar(capa: HTMLElement, p: PerfumePublico, n: number, fondo: HTMLImageElement | null) {
+  function mostrar(capa: HTMLElement, p: PerfumePublico, n: number) {
     const primera = actual < 0;
     for (const vieja of escena.querySelectorAll<HTMLElement>(".escena-foto")) {
       if (vieja === capa) continue;
       vieja.classList.add("sale");
       setTimeout(() => vieja.remove(), SALIDA);
     }
+    const { piezas, frasco } = acomodar(p, capa);
+    puesto = { p, capa, ancho: escena.clientWidth };
     capa.classList.remove("entra");
     actual = n;
-    // con imagen de explosión propia, las notas sueltas no hacen falta
-    estallar(fondo, capa);
-    notas.mostrar(fondo ? [] : notasConFoto(p));
+    notas.mostrar(piezas, frasco);
+    escena.style.setProperty("--luz", luzDe(p));
     if (primera || sinMovimiento()) escribir(p, n);
     else {
       // los datos se apagan un instante, cambian y vuelven uno tras otro
@@ -315,7 +280,6 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
         if (lista[actual]) escribir(lista[actual]!, actual);
         ficha.classList.remove("cambia");
       }, 230);
-      latir();
     }
     escena.classList.add("lista");
     pausas.delete("cargando");
@@ -327,9 +291,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       previa.addEventListener("load", () => void recortar(previa), { once: true });
       previa.src = sigue;
       const siguiente = lista[(n + 1) % lista.length]!;
-      const fondoQueSigue = explosionDe(siguiente);
-      if (fondoQueSigue) new Image().src = fondoQueSigue;
-      else for (const clave of notasConFoto(siguiente)) new Image().src = fotoDeNota(clave);
+      notas.precargar(ingredientesDe(siguiente, tope()).map((x) => x.clave), escena.clientWidth * 0.24);
     }
   }
 
@@ -340,9 +302,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
     const mio = ++turno;
     pausar("cargando", true);
     const img = conPiso(h("img", { src: urlDeFoto(p.imagenUrl) ?? "", alt: `${p.marca} ${p.nombre}`, decoding: "async", width: 600, height: 600 }));
-    // con corona de notas, el frasco se hace un poco más chico para dejarle lugar arriba
-    const fondo = pedirExplosion(p);
-    const capa = h("div", { clase: fondo ? "escena-foto con-corona entra" : "escena-foto entra" }, img);
+    const capa = h("div", { clase: "escena-foto entra" }, img);
     // una foto que no llega no detiene la portada: ese perfume se salta
     let errores = 0;
     const saltar = () => {
@@ -373,14 +333,11 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
             img.classList.add("recortada");
             await img.decode().catch(() => undefined);
           })
-          // la corona también tiene que estar lista para acomodar juntos corona y frasco
-          .then(() => fondo?.decode().catch(() => undefined))
           .finally(() => {
             // un cuadro después, para que la entrada parta de su estado oculto
             requestAnimationFrame(() => {
               if (mio !== turno) return capa.remove();
-              if (fondo?.complete) acomodar(fondo, capa);
-              mostrar(capa, p, n, fondo);
+              mostrar(capa, p, n);
             });
           });
       },
@@ -472,7 +429,7 @@ function iniciarEscena(escena: HTMLElement, acciones: Acciones) {
       if (!lista.length) return;
       if (!montada) {
         montada = true;
-        escena.append(explosion, onda, notas.capa, ficha, pasos);
+        escena.append(notas.capa, ficha, pasos);
       }
       pasos.hidden = lista.length < 2;
       actual = -1;
