@@ -1227,6 +1227,11 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-detalle-numero { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 500; line-height: 1; color: var(--cuero); font-variant-numeric: lining-nums; }
 .rifa-detalle-texto { flex: 1; min-width: 160px; }
 .rifa-detalle-texto .renglon-titulo { white-space: normal; }
+.rifa-compra { display: flex; align-items: center; gap: 12px; margin-top: 8px; text-align: left; }
+.rifa-compra .ac-foto { width: 56px; height: 56px; border: 1px solid var(--linea); border-radius: 12px; }
+.rifa-compra-texto { min-width: 0; }
+.rifa-ganador .rifa-compra { margin-bottom: 12px; }
+.rifa-compra-perfume { margin: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
 .rifa-detalle-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .rifa-apartar {
@@ -1251,6 +1256,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .rifa-comprador-texto { min-width: 0; flex: 1; }
 .rifa-comprador-texto .renglon-titulo { white-space: normal; }
 .rifa-comprador-numeros { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.rifa-comprador-compras { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.rifa-comprador-compras li { display: flex; align-items: baseline; gap: 8px; }
+.rifa-comprador-compras .rifa-chip { flex: none; }
 .rifa-chip { padding: 3px 9px; border-radius: 999px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rifa-chip.apartado { background: var(--justo-fondo); color: var(--justo); }
 .rifa-chip.pagado { background: var(--cuero); color: #fff; }

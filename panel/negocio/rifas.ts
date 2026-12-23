@@ -5,7 +5,7 @@
  *
  * Aquí van las cuentas y las validaciones; la pantalla solo pinta.
  */
-import type { BoletoDeVenta, BoletoRifa, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
+import type { BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
 import type { RepositorioRifas } from "../datos/contratos";
 import { RepositorioRifasSupabase } from "../datos/repositorio-rifas";
 import { esMostrador } from "./busqueda";
@@ -294,6 +294,12 @@ export function boletosDeCompra(datos: DatosRifas, pedidoIds: number[]): { bolet
   };
 }
 
+/** "Lattafa Khamrah · 100 ml" o "Versace Eros · decant 5 ml". */
+export function textoCompra(c: Pick<CompraDeBoleto, "marca" | "perfume" | "ml" | "decantMl">): string {
+  const perfume = [c.marca, c.perfume].filter(Boolean).join(" ") || "Perfume";
+  return `${perfume}${c.decantMl ? ` · decant ${c.decantMl} ml` : c.ml ? ` · ${c.ml} ml` : ""}`;
+}
+
 export interface ResultadoVentasAnteriores {
   dados: number;
   /** ventas que se quedaron sin boleto porque la rifa se llenó */
@@ -311,6 +317,13 @@ export class ServicioRifas {
 
   cargar(): Promise<DatosRifas> {
     return this.repo.cargar();
+  }
+
+  /** Qué compró cada boleto, por número de venta. Los apartados a mano no tienen venta. */
+  async comprasDeBoletos(boletos: BoletoRifa[]): Promise<Map<number, CompraDeBoleto>> {
+    const ids = [...new Set(boletos.map((b) => b.pedidoId).filter((x): x is number => x !== null))];
+    if (ids.length === 0) return new Map();
+    return new Map((await this.repo.comprasDeBoletos(ids)).map((c) => [c.id, c]));
   }
 
   async guardar(r: RifaEditable, apartados: BoletoRifa[] = []): Promise<number> {
@@ -340,6 +353,17 @@ export class ServicioRifas {
 
   /** Después de registrar una venta: el cliente entra solo a la rifa automática abierta. */
   boletoPorVenta(pedidoId: number): Promise<BoletoDeVenta | null> {
+    return this.repo.boletoPorVenta(pedidoId);
+  }
+
+  /**
+   * Al entregar un pedido que se registró antes: su boleto, si esa venta
+   * no dio ya uno (al registrarla, o en una rifa anterior ya sorteada).
+   * null = no había nada que dar.
+   */
+  async boletoAlEntregar(pedidoId: number): Promise<BoletoDeVenta | null> {
+    const { boletos } = await this.repo.cargar();
+    if (boletos.some((b) => b.pedidoId === pedidoId)) return null;
     return this.repo.boletoPorVenta(pedidoId);
   }
 
