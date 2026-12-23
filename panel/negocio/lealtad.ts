@@ -5,7 +5,7 @@
  * lleva la base (migración 040).
  */
 import { HASH_MI_CUENTA, faltan, regalosDisponibles, type Regalo, type TarjetaSellos } from "../../compartido/lealtad";
-import type { FormaPago, TarjetaDeCliente } from "../../compartido/tipos";
+import type { ComparacionDeLibro, FormaPago, TarjetaDeCliente } from "../../compartido/tipos";
 import type { RepositorioLealtad } from "../datos/contratos";
 import { RepositorioLealtadSupabase } from "../datos/repositorio-lealtad";
 import { ErrorDeValidacion } from "./errores";
@@ -98,6 +98,12 @@ export class ServicioLealtad {
   /** Todas las tarjetas; null si falta la migración 040. */
   cargarTodas(): Promise<TarjetaDeCliente[] | null> {
     return this.repo.cargar(null);
+  }
+
+  /** Libro del Círculo contra la tarjeta; null si falta la migración 042. Primero lo que no coincide. */
+  async cargarComparacion(): Promise<ComparacionDeLibro[] | null> {
+    const r = await this.repo.compararLibro();
+    return r && [...r].sort((a, b) => Number(a.coincide) - Number(b.coincide) || a.clienteId - b.clienteId);
   }
 
   guardarPadrino(clienteId: number, padrinoId: number | null): Promise<void> {

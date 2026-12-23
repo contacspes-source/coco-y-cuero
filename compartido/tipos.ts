@@ -629,3 +629,22 @@ export interface UsoDeRegalo {
   /** cómo pagó la diferencia; null si el regalo lo cubre completo */
   forma: FormaPago | null;
 }
+
+/** Una venta entregada que se devolvió. */
+export interface Devolucion {
+  motivo: string;
+  reembolso: number;
+  /** la botella volvió al inventario */
+  reingreso: boolean;
+  creadoEn: string;
+}
+
+/** Libro del Círculo contra la tarjeta de sellos de un cliente. */
+export interface ComparacionDeLibro {
+  clienteId: number;
+  sellosTarjeta: number;
+  sellosLibro: number;
+  regalosTarjeta: string;
+  regalosLibro: string;
+  coincide: boolean;
+}

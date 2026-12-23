@@ -4,6 +4,8 @@
  * se le puede pasar un repositorio falso en memoria.
  */
 import type {
+  ComparacionDeLibro,
+  Devolucion,
   TarjetaDeCliente,
   UsoDeRegalo,
   NotaDeCliente,
@@ -127,6 +129,10 @@ export interface RepositorioVentas {
   registrarPago(pedidoId: number, monto: number, forma: FormaPago, nota: string): Promise<void>;
   eliminarPago(pagoId: number): Promise<void>;
   actualizarPedido(id: number, cambios: CambiosDePedido): Promise<void>;
+  /** Deshace una venta entregada (migración 042). Devuelve cuánto dinero hay que regresar. */
+  devolverVenta(pedidoId: number, motivo: string, reingreso: boolean): Promise<number>;
+  /** Por qué se devolvió, o null si no fue una devolución. */
+  buscarDevolucion(pedidoId: number): Promise<Devolucion | null>;
   /** Pasa pedidos a otro cliente, todos o ninguno. */
   cambiarClienteDePedidos(ids: number[], clienteId: number): Promise<void>;
   /** Boletos de esas ventas en rifas abiertas, a nombre del cliente nuevo. Las sorteadas no cambian. */
@@ -192,6 +198,8 @@ export interface RepositorioLealtad {
   guardarPadrino(clienteId: number, padrinoId: number | null): Promise<void>;
   /** Registra la entrega del regalo; devuelve el número de pedido. */
   usarRegalo(u: UsoDeRegalo): Promise<number>;
+  /** Libro del Círculo contra la tarjeta, por cliente. null si falta la migración 042. */
+  compararLibro(): Promise<ComparacionDeLibro[] | null>;
   /** Para quien entra con su teléfono y olvidó su contraseña. */
   crearEnlaceContrasena(clienteId: number): Promise<{ codigo: string; venceEn: string }>;
 }

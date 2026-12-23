@@ -22,17 +22,46 @@ let grupo: GrupoDeTarjetas = "regalo";
 
 export function vistaSellos(alSesionVencida: () => void): HTMLElement {
   const cuerpo = h("div", null, cargando());
+  const libro = h("div");
   const cargar = async () => {
     vaciar(cuerpo, cargando());
     try {
       const tarjetas = await servicios.lealtad.cargarTodas();
       if (!tarjetas) vaciar(cuerpo, h("p", { clase: "nota-suave" }, "La tarjeta de sellos se activa al aplicar la migración 040 en Supabase."));
-      else pintar(ordenarTarjetas(tarjetas));
+      else {
+        pintar(ordenarTarjetas(tarjetas));
+        void cargarLibro();
+      }
     } catch (e) {
       vaciar(cuerpo, estadoDeError(mensajeDe(e), () => void cargar()));
       if (esDeSesion(e)) alSesionVencida();
     }
   };
+
+  /** El libro del Círculo trabaja en paralelo: aquí se ve si da lo mismo que las tarjetas. */
+  async function cargarLibro() {
+    try {
+      const filas = await servicios.lealtad.cargarComparacion();
+      if (!filas) return;
+      const distintas = filas.filter((f) => !f.coincide);
+      const nombre = (id: number) => estado.clientes.find((c) => c.id === id)?.nombre ?? `Cliente ${id}`;
+      const lado = (sellos: number, regalos: string) => `${sellos === 1 ? "1 sello" : `${sellos} sellos`}${regalos ? `, regalo ${regalos.replaceAll("_", " ")}` : ""}`;
+      vaciar(
+        libro,
+        distintas.length
+          ? h(
+              "details",
+              { clase: "libro-circulo" },
+              h("summary", null, `Libro del Círculo (en prueba): ${distintas.length} de ${filas.length} no coinciden`),
+              h("p", { clase: "nota-suave" }, "Es normal si se borró, se devolvió o se corrigió una venta vieja: el libro no cambia lo que ya había pasado."),
+              h("ul", null, distintas.map((f) => h("li", null, h("a", { clase: "enlace", href: `#/clientes/${f.clienteId}` }, nombre(f.clienteId)), `. Tarjeta: ${lado(f.sellosTarjeta, f.regalosTarjeta)}. Libro: ${lado(f.sellosLibro, f.regalosLibro)}.`))),
+            )
+          : h("p", { clase: "nota-suave libro-circulo" }, `Libro del Círculo (en prueba): coincide con las ${filas.length} tarjetas.`),
+      );
+    } catch {
+      /* es una comprobación: si falla, las tarjetas se ven igual */
+    }
+  }
 
   function pintar(tarjetas: TarjetaDeCliente[]) {
     const visibles = tarjetas.filter((t) => estaEnGrupoDeTarjetas(t, grupo));
@@ -86,5 +115,6 @@ export function vistaSellos(alSesionVencida: () => void): HTMLElement {
     { clase: "vista" },
     h("header", { clase: "vista-cabecera" }, h("div", null, enlaceVolver("#/clientes"), h("h1", null, "Tarjetas de sellos"), h("p", { clase: "vista-sub" }, "8 sellos = 1 decant gratis. Un sello por cada decant pagado, por cada amigo nuevo que compra y por abrir su cuenta."))),
     cuerpo,
+    libro,
   );
 }

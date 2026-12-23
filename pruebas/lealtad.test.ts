@@ -77,7 +77,7 @@ describe("panel", () => {
 
   test("entregar: pide perfume, tamaño y forma de pago solo si hay diferencia", async () => {
     const usos: UsoDeRegalo[] = [];
-    const repo: RepositorioLealtad = { cargar: async () => null, guardarPadrino: async () => {}, crearEnlaceContrasena: async () => ({ codigo: "", venceEn: "" }), usarRegalo: async (u) => (usos.push(u), 9) };
+    const repo: RepositorioLealtad = { cargar: async () => null, compararLibro: async () => null, guardarPadrino: async () => {}, crearEnlaceContrasena: async () => ({ codigo: "", venceEn: "" }), usarRegalo: async (u) => (usos.push(u), 9) };
     const s = new ServicioLealtad(repo);
     await expect(s.usarRegalo(1, regalo, { presentacionId: null, ml: 5, precioLista: 50, forma: null })).rejects.toBeInstanceOf(ErrorDeValidacion);
     await expect(s.usarRegalo(1, regalo, { presentacionId: 3, ml: 10, precioLista: 120, forma: null })).rejects.toThrow("diferencia");
