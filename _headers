@@ -28,3 +28,7 @@
 # si cambiaron mientras se muestra la guardada
 /assets/img/hd/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# siluetas para recortar las fotos: igual que las restauradas
+/assets/img/siluetas/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
