@@ -188,6 +188,7 @@ Tú lo registras en el panel ─┘        (anticipo)   (ya lo tienes)  (saldo c
 | Titular de la portada, franja de beneficios, pasos de "Cómo pedir" y sección "Originales" | `sitio/index.html` |
 | Perfume de la portada: cuáles pasan (primero los que hay en mano) y cuántos | `protagonistas` y `TOPE_PROTAGONISTAS` en `sitio/negocio/catalogo.ts` |
 | Cada cuánto cambia el perfume de la portada (hoy 6 s) | `PERIODO` en `sitio/presentacion/portada.ts` |
+| Foto restaurada de un perfume (la original se queda como respaldo) | `publico/assets/img/hd/<mismo nombre>.webp` **y** el nombre de la original en `compartido/fotos-mejoradas.ts`; no se toca la base |
 | Fotos de las notas que estallan alrededor del perfume de la portada | `publico/assets/img/notas/<nota>.webp` (fondo transparente, nombre sin acentos: `ambar.webp`, `flor-blanca.webp`) **y** su clave en `NOTAS_CON_FOTO` de `sitio/negocio/catalogo.ts` |
 | Términos y condiciones de compra | `sitio/terminos.html` (cambia también la fecha de "Última actualización") |
 | Porcentaje de bienvenida (hoy 10 %) | `DESCUENTO_BIENVENIDA` en `sitio/negocio/tienda.ts` **y** `privado.porcentaje_bienvenida()` en la base: deben coincidir |

@@ -1,4 +1,5 @@
 /** Utilidades de texto puras que comparten el panel y el sitio. */
+import { fotoMejorada } from "./fotos-mejoradas";
 
 /** "Ámbar" y "ambar" deben encontrarse igual. */
 export function sinAcentos(s: string): string {
@@ -20,6 +21,8 @@ export function capitalizar(s: string): string {
   return s.charAt(0).toLocaleUpperCase("es-MX") + s.slice(1);
 }
 
+/** Solo las nuestras: del sitio (ruta relativa) o del bucket "perfumes". */
+const fotoDelCatalogo = (url: string) => !/^https?:\/\//.test(url) || FOTOS_EN_SUPABASE.test(url);
 const FOTOS_EN_SUPABASE = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/perfumes\/([^/?#]+)$/;
 let fotosPorNuestroDominio = false;
 
@@ -35,9 +38,12 @@ export function usarFotosPorNuestroDominio(activo: boolean): void {
 /**
  * Las fotos del catálogo original viven en el sitio ("assets/img/…");
  * las que sube el panel viven en Supabase Storage (URL completa).
+ * Si la foto tiene versión restaurada (fotos-mejoradas.ts), se usa esa.
  */
 export function urlDeFoto(url: string | null): string | null {
   if (!url) return null;
+  const mejorada = fotoDelCatalogo(url) ? fotoMejorada(url) : null;
+  if (mejorada) return `/${mejorada}`;
   if (!/^https?:\/\//.test(url)) return `/${url.replace(/^\/+/, "")}`;
   const enSupabase = fotosPorNuestroDominio ? FOTOS_EN_SUPABASE.exec(url) : null;
   return enSupabase ? `/fotos/${enSupabase[1]}` : url;
