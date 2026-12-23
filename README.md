@@ -147,6 +147,15 @@ Requiere aplicar una vez `supabase/migrations/20261224020000_045_sorteo_con_acta
 
 **Probar la base en tu computadora:** con un PostgreSQL 16 local vacío, `PGHOST=localhost PGUSER=postgres supabase/pruebas/correr.sh` aplica todas las migraciones, corre `seguridad.sql` y prueba dos conexiones a la vez (`concurrencia.sh`). GitHub lo corre en cada PR.
 
+## Centro de control de Rifas (Panel → Rifas)
+
+- **Por hacer** junta lo pendiente de todas las rifas: llenas o con el sorteo encima, ventas sin su boleto, apartados sin pagar, participantes sin WhatsApp, ganadores sin avisar y premios sin entregar. Cada renglón abre la rifa donde se resuelve. Las reservas todavía no vencen solas, así que no salen ahí.
+- El buscador encuentra por rifa, premio, persona, WhatsApp o número de boleto, también en las archivadas.
+- Las cuentas de las rifas gratuitas (vienen con la compra) y las de las que se venden van aparte y nunca se suman. Las canceladas no cuentan.
+- En la pestaña Sorteo marcas cuándo avisaste al ganador y cuándo entregaste el premio. Lo marcas tú: abrir WhatsApp no cuenta como avisar.
+
+Requiere aplicar una vez `supabase/migrations/20261224050000_048_seguimiento_del_ganador.sql` en el SQL Editor, después de la 045. También quita la escritura directa en `rifa_boleto`: los boletos solo cambian por sus funciones. Reglas en `panel/negocio/rifas-control.ts`.
+
 ## Inventario (Panel → Inventario)
 
 Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.

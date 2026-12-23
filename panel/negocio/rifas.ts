@@ -6,7 +6,7 @@
  * Aquí van las cuentas y las validaciones; la pantalla solo pinta.
  */
 import type { ActaSorteo, BoletoDeVenta, BoletoRifa, CompraDeBoleto, DatosRifas, EventoRifa, PedidoAdmin, Perfume, Rifa, RifaEditable, TipoRifaAutomatica } from "../../compartido/tipos";
-import type { RepositorioRifas } from "../datos/contratos";
+import type { PasoDelGanador, RepositorioRifas } from "../datos/contratos";
 import { RepositorioRifasSupabase } from "../datos/repositorio-rifas";
 import { esMostrador } from "./busqueda";
 import { ErrorDeValidacion, type ProblemaDeCampo } from "./errores";
@@ -425,6 +425,10 @@ const NOMBRE_EVENTO: Record<string, string> = {
   cancelada: "Se canceló",
   archivada: "Se archivó",
   restaurada: "Regresó a la lista",
+  ganador_avisado: "Se le avisó al ganador",
+  aviso_quitado: "Se quitó el aviso al ganador",
+  premio_entregado: "Se entregó el premio",
+  entrega_quitada: "Se quitó la entrega del premio",
   apartado: "Apartado",
   cobrado: "Pagado",
   pago_quitado: "Se quitó el pago",
@@ -432,12 +436,15 @@ const NOMBRE_EVENTO: Record<string, string> = {
   cambiado: "Cambió de datos",
 };
 
+/** Hablan de la rifa ya sorteada, no de un boleto, aunque traigan el número ganador. */
+const DE_LA_RIFA = new Set(["archivada", "restaurada", "editada", "ganador_avisado", "aviso_quitado", "premio_entregado", "entrega_quitada"]);
+
 /** "Boleto 07 · Ana · Liberado: ya no quiso" */
 export function textoEvento(e: EventoRifa, boletos: number): string {
   const que = `${NOMBRE_EVENTO[e.tipo] ?? e.tipo}${e.motivo ? `: ${e.motivo}` : ""}`;
   if (e.numero === null) return que;
   if (e.tipo === "sorteada") return `${que}: ganó el ${fmtNumero(e.numero, boletos)}`;
-  if (e.tipo === "archivada" || e.tipo === "restaurada") return que;
+  if (DE_LA_RIFA.has(e.tipo)) return que;
   return [`Boleto ${fmtNumero(e.numero, boletos)}`, e.nombre, que].filter(Boolean).join(" · ");
 }
 
@@ -567,6 +574,10 @@ export class ServicioRifas {
 
   archivar(rifaId: number, archivar: boolean): Promise<void> {
     return this.repo.archivar(rifaId, archivar);
+  }
+
+  marcarGanador(rifaId: number, paso: PasoDelGanador, hecho: boolean): Promise<void> {
+    return this.repo.marcarGanador(rifaId, paso, hecho);
   }
 
   acta(rifaId: number): Promise<ActaSorteo | null> {

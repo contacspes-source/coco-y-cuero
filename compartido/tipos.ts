@@ -520,6 +520,9 @@ export interface Rifa {
   cancelacionMotivo: string | null;
   /** guardada fuera de la lista (sorteada o cancelada) */
   archivadaEn: string | null;
+  /** tú marcas cuándo le avisaste; abrir WhatsApp no cuenta */
+  ganadorAvisadoEn: string | null;
+  premioEntregadoEn: string | null;
 }
 
 /** Acta de un sorteo: la escribe la base y no se edita. */
@@ -562,7 +565,7 @@ export type BoletoDeVenta =
   | { motivo: "sin_rifa" | "mostrador" | "cancelada" | "no_participa" | "ya_participo" | "regalo" };
 
 /** id null = nueva. */
-export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn" | "canceladaEn" | "cancelacionMotivo" | "archivadaEn"> & { id: number | null };
+export type RifaEditable = Omit<Rifa, "id" | "estado" | "ganador" | "sorteadaEn" | "creadaEn" | "canceladaEn" | "cancelacionMotivo" | "archivadaEn" | "ganadorAvisadoEn" | "premioEntregadoEn"> & { id: number | null };
 
 export interface BoletoRifa {
   rifaId: number;
@@ -577,7 +580,7 @@ export interface BoletoRifa {
 }
 
 /** Lo que se compró en la venta que dio un boleto: para identificarlo en la rifa. */
-export type CompraDeBoleto = Pick<PedidoAdmin, "id" | "estado" | "precioPactado" | "saldo" | "marca" | "perfume" | "ml" | "decantMl" | "imagenUrl" | "creadoEn">;
+export type CompraDeBoleto = Pick<PedidoAdmin, "id" | "clienteId" | "estado" | "precioPactado" | "saldo" | "marca" | "perfume" | "ml" | "decantMl" | "imagenUrl" | "creadoEn">;
 
 export interface DatosRifas {
   rifas: Rifa[];

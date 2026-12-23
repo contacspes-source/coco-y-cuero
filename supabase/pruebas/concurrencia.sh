@@ -19,6 +19,8 @@ panel() {
   { echo "select set_config('request.jwt.claims','{\"sub\":\"$ADMIN\",\"role\":\"authenticated\"}',false) \\g /dev/null"
     echo "set role authenticated;"; echo "$1"; } | psql -X -q -At -d "$COPIA" 2>&1 || true
 }
+# directo en la tabla, como dueño de la base: lo cuidan los disparadores
+directo() { psql -X -q -At -d "$COPIA" -c "$1" 2>&1 || true; }
 nueva() {
   psql -X -q -d postgres -c "drop database if exists $COPIA" -c "create database $COPIA template $ORIGEN"
   sql <<SQL
@@ -36,18 +38,19 @@ revisa() { # nombre, esperado, obtenido
 }
 
 for modo in funcion tabla; do
+  if [ $modo = funcion ]; then COMO=panel; else COMO=directo; fi
   # 1 · apartar mientras se sortea
   nueva; R=$(rifa 50 null); panel "select public.apartar_boletos($R, array[1], 'Ana', null, true);" >/dev/null
   if [ $modo = funcion ]; then TARDE="select public.apartar_boletos($R, array[2], 'Tarde', null, true);"; else TARDE="insert into public.rifa_boleto (rifa_id, numero, nombre, pagado) values ($R, 2, 'Tarde', true);"; fi
   panel "begin; select public.sortear_rifa($R); select pg_sleep(1.5); commit;" >/dev/null & sleep 0.6
-  SALIDA=$(panel "$TARDE"); wait
+  SALIDA=$($COMO "$TARDE"); wait
   revisa "$modo: apartar durante el sorteo no entra" "*ya se*|1" "$SALIDA|$(sql -c "select count(*) from public.rifa_boleto where rifa_id = $R")"
 
   # 2 · bajar los boletos mientras se aparta el 10
   nueva; R=$(rifa 50 null)
   if [ $modo = funcion ]; then DIEZ="select public.apartar_boletos($R, array[10], 'Fuera');"; else DIEZ="insert into public.rifa_boleto (rifa_id, numero, nombre) values ($R, 10, 'Fuera');"; fi
   panel "begin; select public.guardar_rifa($R, 'Rifa', 'Premio', null, 0, 50, 5); select pg_sleep(1.5); commit;" >/dev/null & sleep 0.6
-  panel "$DIEZ" >/dev/null; wait
+  $COMO "$DIEZ" >/dev/null; wait
   revisa "$modo: no queda un boleto fuera del rango" "5|0" "$(sql -c "select boletos, (select count(*) from public.rifa_boleto where rifa_id = $R) from public.rifa where id = $R")"
 
   # 3 · a mano el mismo número que está dando una venta
@@ -55,7 +58,7 @@ for modo in funcion tabla; do
   if [ $modo = funcion ]; then MANO="select public.apartar_boletos($R, array[2], 'Mano');"; else MANO="insert into public.rifa_boleto (rifa_id, numero, nombre, pagado) values ($R, 2, 'Mano', true);"; fi
   T=$(mktemp)
   panel "begin; select public.boleto_por_venta($(venta 0)); select pg_sleep(1.5); select public.boleto_por_venta($(venta 1)); commit;" >"$T" & sleep 0.6
-  SALIDA=$(panel "$MANO"); wait
+  SALIDA=$($COMO "$MANO"); wait
   TRABADO=$(cat "$T" <(echo "$SALIDA") | grep -ci deadlock || true)
   revisa "$modo: apartar a mano y vender a la vez no se traban" "0|1,2" "$TRABADO|$(sql -c "select string_agg(numero::text, ',' order by numero) from public.rifa_boleto where rifa_id = $R and pedido_id is not null")"
   rm -f "$T"

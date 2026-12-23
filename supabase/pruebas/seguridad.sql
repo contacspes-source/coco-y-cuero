@@ -1068,7 +1068,8 @@ begin
   perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
   set local role authenticated;
   rf := public.guardar_rifa(null, 'Rifa de prueba', 'Khamrah', null, 600, 50, 10, current_date + 7);
-  insert into public.rifa_boleto (rifa_id, numero, nombre, telefono, pagado) values (rf, 3, 'Ana', '3312345678', true), (rf, 7, 'Luis', null, false);
+  perform public.apartar_boletos(rf, array[3], 'Ana', '3312345678', true);
+  perform public.apartar_boletos(rf, array[7], 'Luis');
   reset role;
   insert into _p values (169,'admin crea rifa y aparta boletos','2 1',
     (select count(*) || ' ' || count(*) filter (where pagado and pagado_en is not null) from public.rifa_boleto where rifa_id = rf));
@@ -1112,8 +1113,8 @@ begin
 
   g := public.sortear_rifa(rf);
 
-  update public.rifa_boleto set pagado = true where rifa_id = rf and numero = 7;
-  get diagnostics n = row_count;
+  begin perform public.cobrar_boletos(rf, array[7]); n := 1;
+  exception when raise_exception then n := 0; end;
   begin perform public.guardar_rifa(rf, 'Otra', 'Khamrah', null, 600, 50, 10); r := 'CAMBIO';
   exception when raise_exception then r := 'bloqueado'; end;
   reset role;
@@ -2043,7 +2044,7 @@ begin
   reset role;
   insert into _p values (404,'un decant no entra a la de body mist ni a la de botellas','true', (coalesce((j->>'rifa_id')::bigint, 0) not in (rm, rf))::text);
   -- llena: no se pasa a la de botellas
-  insert into public.rifa_boleto (rifa_id, numero, nombre, pagado) values (rm, 2, 'A mano', true);
+  perform public.apartar_boletos(rm, array[2], 'A mano');
   set local role authenticated;
   j := public.boleto_por_venta(vm3);
   reset role;
@@ -2652,10 +2653,12 @@ begin
   set local role authenticated;
   delete from public.rifa where id = rp;
   rp := public.guardar_rifa(null, 'Rifa 044 venta', 'Perfume', null, 100, 50, 10);
+  reset role; -- directo en la tabla: la bitácora también lo anota
   insert into public.rifa_boleto (rifa_id, numero, nombre, telefono) values (rp, 1, 'Ana', '3312345678');
   update public.rifa_boleto set pagado = true where rifa_id = rp and numero = 1;
   update public.rifa_boleto set pagado = false where rifa_id = rp and numero = 1;
   delete from public.rifa_boleto where rifa_id = rp and numero = 1;
+  set local role authenticated;
   delete from public.rifa where id = rp;
   reset role;
   insert into _p values (418,'cada paso queda en la bitácora, aunque se borre la rifa','creada apartado cobrado pago_quitado liberado borrada true',
@@ -2673,7 +2676,7 @@ begin
   insert into _p values (420,'nadie escribe, cambia ni borra la bitácora','bloqueado bloqueado bloqueado bloqueado',r);
 
   set local role authenticated;
-  begin insert into public.rifa_boleto (rifa_id, numero, nombre, telefono) values (r2, 5, 'Ana', '123'); r := 'APARTO'; exception when check_violation then r := 'bloqueado'; end;
+  begin perform public.apartar_boletos(r2, array[5], 'Ana', '123'); r := 'APARTO'; exception when check_violation then r := 'bloqueado'; end;
   reset role;
   insert into _p values (421,'un boleto con teléfono de 3 dígitos','bloqueado',r);
 
@@ -2737,7 +2740,9 @@ begin
   -- un pagado no se libera, ni por la función ni directo en la tabla
   set local role authenticated;
   begin perform public.liberar_boletos(rv, array[2,7], 'Ya no quiso'); r := 'LIBERO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
   begin delete from public.rifa_boleto where rifa_id = rv and numero = 2; r := r || ' LIBERO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  set local role authenticated;
   begin perform public.cobrar_boletos(rv, array[2], false, ' '); r := r || ' QUITO'; exception when raise_exception then r := r || ' bloqueado'; end;
   begin perform public.liberar_boletos(rv, array[7], null); r := r || ' LIBERO'; exception when raise_exception then r := r || ' bloqueado'; end;
   reset role;
@@ -2934,6 +2939,68 @@ begin
   update public.perfume_nota set fuerza = 9 where true; get diagnostics n = row_count; r := r || ' ' || n;
   reset role;
   insert into _p values (475,'ni un anónimo ni un cliente cambian familias, correcciones o fuerza','no no no no 0 0',r);
+end $$;
+
+-- ------------------------------------------------------------- 048 seguimiento del ganador
+do $$
+declare rv bigint; r text; f timestamptz; ped bigint; ra bigint; rc bigint;
+        c_admin text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+        c_beto  text := '{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}';
+begin
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  rv := public.guardar_rifa(null, 'Rifa 048', 'Khamrah', null, 100, 50, 10);
+  perform public.apartar_boletos(rv, array[1], 'Ana', '3312345678', true);
+  begin perform public.marcar_ganador(rv, 'avisado'); r := 'MARCO'; exception when raise_exception then r := 'bloqueado'; end;
+  perform public.sortear_rifa(rv);
+  begin perform public.marcar_ganador(rv, 'otra cosa'); r := r || ' MARCO'; exception when raise_exception then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (450,'sin ganador no hay a quién avisar, y un paso desconocido no pasa','bloqueado bloqueado',r);
+  set local role authenticated;
+  perform public.marcar_ganador(rv, 'avisado');
+  perform public.marcar_ganador(rv, 'entregado');
+  select ganador_avisado_en into f from public.rifa where id = rv;
+  perform public.marcar_ganador(rv, 'avisado');
+  perform public.marcar_ganador(rv, 'entregado', false);
+  reset role;
+  insert into _p values (451,'avisado y entregado se marcan y se quitan, y todo queda en la bitácora','true true ganador_avisado premio_entregado entrega_quitada',
+    (select concat_ws(' ', (ganador_avisado_en = f)::text, (premio_entregado_en is null)::text) from public.rifa where id = rv) || ' ' ||
+    (select string_agg(tipo, ' ' order by id) from public.rifa_evento where rifa_id = rv and tipo in ('ganador_avisado', 'aviso_quitado', 'premio_entregado', 'entrega_quitada', 'editada')));
+
+  -- ni el admin escribe directo en los boletos
+  set local role authenticated;
+  begin insert into public.rifa_boleto (rifa_id, numero, nombre) values (rv, 2, 'X'); r := 'ESCRIBIO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  begin update public.rifa_boleto set nombre = 'X' where rifa_id = rv; r := r || ' CAMBIO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  begin delete from public.rifa_boleto where rifa_id = rv; r := r || ' BORRO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  select r || ' ' || count(*) into r from public.rifa_boleto where rifa_id = rv;
+  reset role;
+  insert into _p values (452,'los boletos se leen, pero solo se escriben por sus funciones','bloqueado bloqueado bloqueado 1',r);
+
+  perform set_config('request.jwt.claims', c_beto, true);
+  set local role authenticated;
+  begin perform public.marcar_ganador(rv, 'avisado', false); r := 'MARCO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  begin perform public.renombrar_boletos(array[1::bigint], 'X'); r := r || ' RENOMBRO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  reset role;
+  set local role anon;
+  begin perform public.marcar_ganador(rv, 'avisado', false); r := r || ' MARCO'; exception when insufficient_privilege then r := r || ' bloqueado'; end;
+  reset role;
+  insert into _p values (453,'un cliente o un anónimo no marcan al ganador ni renombran boletos','bloqueado bloqueado bloqueado',r);
+
+  -- cambiar el cliente de una venta: solo mueve los boletos de rifas abiertas
+  select id into ped from public.pedido where estado <> 'cancelado' and not exists (select 1 from public.rifa_boleto b where b.pedido_id = pedido.id) order by id limit 1;
+  insert into public.rifa (nombre, premio, precio_boleto, boletos) values ('Rifa 048 abierta', 'Khamrah', 50, 10) returning id into ra;
+  insert into public.rifa (nombre, premio, precio_boleto, boletos) values ('Rifa 048 cancelada', 'Khamrah', 50, 10) returning id into rc;
+  insert into public.rifa_boleto (rifa_id, numero, nombre, telefono, pagado, pedido_id) values (rc, 1, 'Ana', '3312345678', true, ped);
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  perform public.cancelar_rifa(rc, 'Prueba');
+  reset role;
+  insert into public.rifa_boleto (rifa_id, numero, nombre, telefono, pagado, pedido_id) values (ra, 1, 'Ana', '3312345678', true, ped), (ra, 2, 'Otra', null, true, null);
+  set local role authenticated;
+  r := public.renombrar_boletos(array[ped], '  Eva Mora ', '')::text || ' ' || public.renombrar_boletos(array[-1::bigint], 'Eva')::text;
+  reset role;
+  insert into _p values (454,'cambiar el cliente renombra sus boletos abiertos y nada más','1 0 Eva Mora -, Otra -, Ana 3312345678', r || ' ' ||
+    (select string_agg(nombre || ' ' || coalesce(telefono, '-'), ', ' order by rifa_id = rc, numero) from public.rifa_boleto where rifa_id in (ra, rc)));
 end $$;
 
 select n, prueba, esperado, obtenido,
