@@ -13,13 +13,18 @@ describe("imagen de cada nota", () => {
     expect(fotoDeNota("Mandarina")).toBeNull();
     expect(fotoDeNota("Jazmín")).toBeNull();
     expect(fotoDeNota("Pimienta negra")).toBeNull();
-    expect(fotoDeNota("Coco")).toBeNull();
+    expect(fotoDeNota("Haba tonka")).toBeNull();
+    // la foto de «flor amarilla» es ylang-ylang, y la de «terroso», raíz de vetiver
+    expect(fotoDeNota("Ylang-ylang")).toBe("flor-amarilla");
+    expect(fotoDeNota("Vetiver")).toBe("terroso");
+    expect(fotoDeNota("Coco")).toBe("coco");
   });
 
   test("notas del catálogo: la misma foto que usa la portada", () => {
     expect(fotoDeNota("dulce")).toBe("macaron");
     expect(fotoDeNota("cítrico")).toBe("citricos");
-    expect(fotoDeNota("musgoso")).toBeNull();
+    expect(fotoDeNota("musgoso")).toBe("musgoso");
+    expect(fotoDeNota("flor amarilla")).toBe("flor-amarilla");
   });
 
   test("toda foto asignada existe en sus dos tamaños", () => {
@@ -43,7 +48,7 @@ describe("imagen de cada nota", () => {
         { nota: "amaderado", familia: "Amaderado" },
         { nota: "madera", familia: "Amaderado" },
         { nota: "tabaco", familia: "Ámbar y cuero" },
-        { nota: "musgoso", familia: "Amaderado" },
+        { nota: "nota nueva", familia: "Amaderado" },
         { nota: "vainilla", familia: "Dulce y gourmand" },
       ],
     } as unknown as PerfumePublico;

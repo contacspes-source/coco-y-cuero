@@ -21,12 +21,15 @@ export interface FilaCatalogo {
   imagen_url: string | null;
   descripcion?: string | null;
   presentaciones: { id?: number; ml: number; precio: number | string; piezas?: number | null }[] | null;
-  notas: { nota: string; familia: string | null }[] | null;
+  /** fuerza, aroma y subaroma llegan con la migración 047 */
+  notas: { nota: string; familia: string | null; fuerza?: number | null; aroma?: string | null; subaroma?: string | null }[] | null;
   /** ml de decant listos (migración 033); ausente en bases viejas */
   decants?: (number | string)[] | null;
   /** migración 034: oculto que solo se vende en decant */
   solo_decant?: boolean | null;
   precios_decant?: { ml: number | string; precio: number | string }[] | null;
+  /** migración 047: familias corregidas a mano */
+  familias_manual?: { clave: string; papel: string }[] | null;
 }
 
 export type Origen = "en-vivo" | "respaldo";
@@ -81,6 +84,9 @@ export function aPerfume(f: FilaCatalogo): PerfumePublico | null {
           .filter((x) => x.ml > 0 && x.precio > 0)
           .sort((a, b) => a.ml - b.ml)
       : null,
+    familiasManuales: (f.familias_manual ?? []).flatMap((m) =>
+      m.papel === "principal" || m.papel === "secundaria" ? [{ clave: m.clave, papel: m.papel }] : [],
+    ),
   };
 }
 

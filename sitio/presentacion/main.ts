@@ -11,7 +11,6 @@ import type { ClaveCategoria, PerfumePublico } from "../../compartido/tipos";
 import {
   CATEGORIAS,
   CONCENTRACIONES,
-  FAMILIAS,
   PRESENTACIONES,
   RANGOS_PRECIO,
   TIPO_LARGO,
@@ -19,6 +18,7 @@ import {
   marcasDe,
   GENEROS,
   SIN_FILTROS,
+  conFamilias,
   conteos,
   escribirFiltros,
   esEstuche,
@@ -38,6 +38,7 @@ import {
   quitarFiltro,
   sugerenciasDeBusqueda,
   POR_PAGINA,
+  opcionesDeFamilia,
   porPartes,
   textoVerMas,
   protagonistas,
@@ -45,9 +46,11 @@ import {
   type Filtros,
   type Orden,
 } from "../negocio/catalogo";
+import { FAMILIAS, SENSACIONES, familiaPorClave, ideasDeAroma, notasDeFamilia, type IdeaDeAroma } from "../negocio/aromas";
 import { cargarCatalogo, conviene } from "../negocio/servicio";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO } from "../negocio/tienda";
 import { CONFIG, linkSpes, linkWhatsApp } from "./config";
+import { iniciarAromas } from "./aromas";
 import { icono } from "./iconos";
 import { abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./cuenta";
 import { vistaDetalle } from "./detalle";
@@ -69,9 +72,9 @@ const waVacio = $<HTMLAnchorElement>("wa-vacio");
 const waVacioTexto = $("wa-vacio-texto");
 const conteo = $("conteo");
 const resumen = $("resumen");
-const tiraAromas = $("aromas");
 const buscador = $<HTMLInputElement>("buscador");
 const buscadorBorrar = $<HTMLButtonElement>("buscador-borrar");
+const buscadorIdeas = $("buscador-ideas");
 // en el teléfono el campo es angosto: el texto de ayuda se acorta
 const telefono = matchMedia("(max-width: 620px)");
 const ajustarAyudaDelBuscador = (): void => {
@@ -390,12 +393,31 @@ function gruposDeFiltros(c: ReturnType<typeof conteos>): GrupoFiltro[] {
       varias: true,
       abierto: filtros.aromas.length > 0,
       valor: filtros.aromas.length
-        ? `${FAMILIAS.find((f) => f.clave === filtros.aromas[0])?.corto ?? ""}${filtros.aromas.length > 1 ? ` +${filtros.aromas.length - 1}` : ""}`
+        ? `${familiaPorClave(filtros.aromas[0])?.corto ?? ""}${filtros.aromas.length > 1 ? ` +${filtros.aromas.length - 1}` : ""}`
         : "",
       opciones: FAMILIAS.map((f) => {
         const activa = filtros.aromas.includes(f.clave);
         return { clave: f.clave, nombre: f.nombre, n: c.aromas[f.clave] ?? 0, activa, desactivada: (c.aromas[f.clave] ?? 0) === 0, alClic: () => alternarAroma(f.clave) };
       }),
+    },
+    {
+      clave: "sensaciones",
+      nombre: "Sensación",
+      ayuda: "Lo que más se percibe al olerlo",
+      varias: false,
+      abierto: filtros.sensacion !== null,
+      valor: SENSACIONES.find((s) => s.clave === filtros.sensacion)?.nombre ?? "",
+      opciones: [
+        { clave: "", nombre: "Cualquiera", n: null, activa: filtros.sensacion === null, alClic: () => cambiar({ sensacion: null }) },
+        ...SENSACIONES.map((s) => ({
+          clave: s.clave,
+          nombre: s.nombre,
+          n: c.sensaciones[s.clave] ?? 0,
+          activa: filtros.sensacion === s.clave,
+          desactivada: (c.sensaciones[s.clave] ?? 0) === 0,
+          alClic: () => cambiar({ sensacion: alternar(filtros.sensacion, s.clave) }),
+        })),
+      ],
     },
     {
       clave: "precios",
@@ -475,45 +497,46 @@ function gruposDeFiltros(c: ReturnType<typeof conteos>): GrupoFiltro[] {
   ];
 }
 
-// ---- tira de aromas: atajo con foto al filtro Aroma (se combinan)
-const FOTOS_FILTRO = "/assets/img/filtros/";
-const botonesAroma = new Map<string, HTMLButtonElement>();
+// ---- «Encuentra tu aroma»: atajos a los filtros de aroma
+const alternar = <T>(actual: T | null, nuevo: T): T | null => (actual === nuevo ? null : nuevo);
+/** Pone una sola familia (si ya era la elegida, conserva lo que la afinaba). */
+const soloFamilia = (clave: string) => conFamilias(filtros, [clave]);
 
+const aromas = iniciarAromas(
+  { sensaciones: $("aroma-sensaciones"), indice: $("aroma-indice"), escena: $("aroma-escena") },
+  {
+    elegir: (clave) => {
+      const yaEstaba = filtros.aromas.length === 1 && filtros.aromas[0] === clave;
+      cambiar(conFamilias(filtros, yaEstaba ? [] : [clave]));
+      aromas.acercar(clave);
+    },
+    afinar: (clave, sub) => {
+      const f = soloFamilia(clave);
+      cambiar({ ...f, subfamilia: alternar(f.subfamilia, sub) });
+    },
+    combinar: (clave, otra) => {
+      const f = soloFamilia(clave);
+      cambiar({ ...f, con: alternar(f.con, otra) });
+    },
+    sentir: (clave) => cambiar({ sensacion: alternar(filtros.sensacion, clave) }),
+    verPerfumes: (clave) => {
+      if (!(filtros.aromas.length === 1 && filtros.aromas[0] === clave)) cambiar(soloFamilia(clave));
+      irAResultados();
+    },
+  },
+);
+
+/** En el panel de filtros sí se pueden sumar varias familias. */
 function alternarAroma(clave: string) {
   const activo = filtros.aromas.includes(clave);
-  cambiar({ aromas: activo ? filtros.aromas.filter((a) => a !== clave) : [...filtros.aromas, clave] });
+  cambiar(conFamilias(filtros, activo ? filtros.aromas.filter((a) => a !== clave) : [...filtros.aromas, clave]));
 }
-
-vaciar(
-  tiraAromas,
-  ...FAMILIAS.map((f) => {
-    const b = h(
-      "button",
-      { type: "button", clase: "aroma", "aria-pressed": "false", dataset: { aroma: f.clave }, al: { click: () => alternarAroma(f.clave) } },
-      h(
-        "span",
-        { clase: "aroma-foto" },
-        h("img", { src: `${FOTOS_FILTRO}aroma-${f.clave}.webp`, alt: "", loading: "lazy", decoding: "async", width: 900, height: 300 }),
-        h("span", { clase: "aroma-marca", "aria-hidden": "true" }, icono("paloma")),
-      ),
-      h("span", { clase: "aroma-pie" }, h("strong", null, f.nombre), h("small", null, "\u00a0")),
-    );
-    botonesAroma.set(f.clave, b);
-    return b;
-  }),
-);
 
 function pintarControles() {
   const c = conteos(perfumes, filtros);
   panel.pintar(gruposDeFiltros(c));
 
-  for (const [clave, b] of botonesAroma) {
-    const n = c.aromas[clave] ?? 0;
-    const activo = filtros.aromas.includes(clave);
-    b.setAttribute("aria-pressed", String(activo));
-    b.classList.toggle("vacia", n === 0 && !activo);
-    b.querySelector("small")!.textContent = cuantos(n);
-  }
+  aromas.pintar({ filtros, familias: c.aromas, sensaciones: c.sensaciones, opciones: (clave) => opcionesDeFamilia(perfumes, filtros, clave), notas: (clave) => notasDeFamilia(perfumes, clave) });
 
   // cuántos filtros hay puestos (la búsqueda no cuenta: se ve en su caja)
   const elegidos = filtrosActivos(filtros, marcasDe(perfumes));
@@ -634,12 +657,45 @@ let espera: number | undefined;
 buscador.addEventListener("input", () => {
   buscadorBorrar.hidden = buscador.value === "";
   clearTimeout(espera);
-  espera = window.setTimeout(() => cambiar({ texto: buscador.value }), 180);
+  espera = window.setTimeout(() => {
+    cambiar({ texto: buscador.value });
+    pintarIdeas();
+  }, 180);
+});
+
+// Al escribir se ofrecen familias, subfamilias y notas que coinciden:
+// «vainilla» como subfamilia (donde se siente) no es lo mismo que como nota.
+function pintarIdeas() {
+  const ideas = document.activeElement === buscador ? ideasDeAroma(perfumes, buscador.value) : [];
+  buscadorIdeas.hidden = ideas.length === 0;
+  vaciar(
+    buscadorIdeas,
+    ...ideas.map((i) => h("button", { type: "button", al: { click: (e) => { e.preventDefault(); elegirIdea(i); } } }, i.etiqueta, h("small", null, i.detalle))),
+  );
+}
+function elegirIdea(i: IdeaDeAroma) {
+  clearTimeout(espera);
+  buscadorIdeas.hidden = true;
+  buscador.value = i.tipo === "nota" ? i.etiqueta.toLowerCase() : "";
+  cambiar(i.familia ? { ...conFamilias(filtros, [i.familia]), subfamilia: i.subfamilia ?? null, con: null, texto: "" } : { texto: buscador.value });
+  if (i.familia) aromas.acercar(i.familia);
+  irAResultados();
+}
+buscador.addEventListener("focus", () => cargado && pintarIdeas());
+document.addEventListener("pointerdown", (e) => {
+  if (!(e.target as Element).closest(".buscador")) buscadorIdeas.hidden = true;
+});
+barra.addEventListener("focusout", (e) => {
+  if (!(e.relatedTarget as Element | null)?.closest(".buscador")) buscadorIdeas.hidden = true;
+});
+barra.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") buscadorIdeas.hidden = true;
 });
 buscador.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     clearTimeout(espera);
     cambiar({ texto: buscador.value });
+    buscadorIdeas.hidden = true;
     irAResultados();
     // en el teléfono, Enter guarda el teclado para ver los resultados
     if (matchMedia("(pointer: coarse)").matches) buscador.blur();
@@ -649,6 +705,7 @@ buscadorBorrar.addEventListener("click", () => {
   clearTimeout(espera);
   buscador.value = "";
   cambiar({ texto: "" });
+  buscadorIdeas.hidden = true;
   buscador.focus();
 });
 orden.addEventListener("change", () => cambiar({ orden: orden.value as Orden }));

@@ -81,7 +81,7 @@ describe("sugerencias del buscador", () => {
 });
 
 describe("filtros activos", () => {
-  const f = { ...SIN_FILTROS, genero: "dama", categoria: "arabes" as const, aromas: ["dulce", "floral"], texto: " vainilla " };
+  const f = { ...SIN_FILTROS, genero: "dama", categoria: "arabes" as const, aromas: ["gourmand", "floral"], texto: " vainilla " };
   test("uno por filtro, con su nombre", () =>
     expect(filtrosActivos(f).map((x) => x.etiqueta)).toEqual(["Dama", "Árabes", "Dulce", "Floral", "“vainilla”"]));
   test("quitar uno deja los demás", () => {

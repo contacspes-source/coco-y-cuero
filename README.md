@@ -177,15 +177,16 @@ Los filtros viven en la dirección, así que un anuncio puede llevar directo a u
 | Para | Enlace |
 | --- | --- |
 | Perfumes árabes de dama | `cocoycuero.com/?genero=dama&categoria=arabes#catalogo` |
-| Caballero, aroma amaderado | `cocoycuero.com/?genero=caballero&aroma=amaderado#catalogo` |
-| Dulces y florales | `cocoycuero.com/?aroma=dulce,floral#catalogo` |
+| Caballero, aroma amaderado | `cocoycuero.com/?genero=caballero&familia=amaderado#catalogo` |
+| Dulces y florales | `cocoycuero.com/?familia=gourmand,floral#catalogo` |
+| Vainilla con ámbar | `cocoycuero.com/?familia=gourmand&subfamilia=vainilla&con=ambar#catalogo` |
 | Diseñador, del más barato al más caro | `cocoycuero.com/?categoria=disenador&orden=precio-menor#catalogo` |
 | Estuches de regalo para caballero (Navidad) | `cocoycuero.com/?genero=caballero&presentacion=estuches#catalogo` |
 | Dama, hasta $999 | `cocoycuero.com/?genero=dama&precio=hasta-1000#catalogo` |
 | Todo Paco Rabanne | `cocoycuero.com/?marca=paco-rabanne#catalogo` |
 | Parfum y Extrait (los más intensos) | `cocoycuero.com/?tipo=parfum,extrait#catalogo` |
 
-Valores: `genero` = caballero, dama, unisex · `categoria` = arabes, nicho, disenador · `aroma` = cuero, dulce, floral, amaderado, fresco · `presentacion` = estuches, frascos · `precio` = hasta-1000, 1000-2000, 2000-3000, 3000-mas · `tipo` = colonia, edt, edp, parfum, extrait (se combinan con coma) · `marca` = el nombre de la marca en minúsculas y con guiones (paco-rabanne, odyssey-armaf, dolce-gabbana…) · `orden` = precio-menor, precio-mayor, nombre · `q` = búsqueda libre. Se pueden agregar parámetros `utm_` sin problema.
+Valores: `genero` = caballero, dama, unisex · `categoria` = arabes, nicho, disenador · `familia` = floral, gourmand, ambar, amaderado, especiado, aromatico, frutal, citrico, acuatico, atalcado, cuero (se combinan con coma: cualquiera de ellas) · con una sola familia, `subfamilia` (vainilla, rosa, tropical…) y `con` = otra familia que también tenga · `sensacion` = fresco, calido, dulce… (los enlaces viejos con `aroma=` siguen sirviendo) · `presentacion` = estuches, frascos · `precio` = hasta-1000, 1000-2000, 2000-3000, 3000-mas · `tipo` = colonia, edt, edp, parfum, extrait (se combinan con coma) · `marca` = el nombre de la marca en minúsculas y con guiones (paco-rabanne, odyssey-armaf, dolce-gabbana…) · `orden` = precio-menor, precio-mayor, nombre · `q` = búsqueda libre. Se pueden agregar parámetros `utm_` sin problema.
 
 Un perfume cuenta como **estuche** si su nombre lleva la palabra "Estuche" (p. ej. "Bad Boy Estuche 3 piezas"); así aparece solo en el filtro.
 

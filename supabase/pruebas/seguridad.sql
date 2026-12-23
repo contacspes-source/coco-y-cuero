@@ -2875,6 +2875,72 @@ begin
   insert into _p values (446,'un anónimo tampoco','no no no no',r);
 end $$;
 
+-- ===== FAMILIAS DE AROMA (047) =====
+do $$
+declare
+  c_jorge text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+  c_beto  text := '{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}';
+  pv bigint; oc bigint; na bigint; nb bigint; nc bigint; r text; n int; d jsonb;
+begin
+  reset role;
+  insert into _p values (470,'once familias y ninguna subfamilia dentro de otra','11 0',
+    (select count(*) from public.familia_aroma where padre is null) || ' ' ||
+    (select count(*) from public.familia_aroma h join public.familia_aroma f on f.clave = h.padre where f.padre is not null));
+  -- en una base vacía no hay notas todavía
+  insert into public.nota (nombre, familia_aroma) values ('vainilla','vainilla'), ('cítrico','citrico'), ('fresco',null)
+    on conflict (nombre) do nothing;
+
+  perform set_config('request.jwt.claims', c_jorge, true);
+  select id into na from public.nota where nombre = 'vainilla';
+  select id into nb from public.nota where nombre = 'cítrico';
+  select id into nc from public.nota where nombre = 'fresco';
+  set local role authenticated;
+  d := jsonb_build_object('marca','Marca Aroma','nombre','Perfume Aroma','tipo','EDP',
+    'genero_id',(select id from public.genero limit 1),'categoria_id',(select id from public.categoria limit 1),
+    'publicado',true,'presentaciones',jsonb_build_array(jsonb_build_object('ml',100,'precio_venta',900,'costo',400)),
+    'notas',jsonb_build_array(na, nb));
+  pv := public.guardar_perfume(d);
+  oc := public.guardar_perfume(d || '{"nombre":"Perfume Aroma Oculto","publicado":false}');
+  update public.perfume_nota set fuerza = 1, fuente = 'https://ejemplo.mx/aroma' where perfume_id = pv and nota_id = na;
+  -- editar en el panel: quita una nota, agrega otra y conserva la que sigue
+  perform public.guardar_perfume(d || jsonb_build_object('id', pv, 'notas', jsonb_build_array(na, nc),
+    'presentaciones', (select jsonb_agg(jsonb_build_object('id',id,'ml',ml,'precio_venta',precio_venta,'costo',400)) from public.presentacion where perfume_id = pv)));
+  reset role;
+  insert into _p values (471,'editar un perfume conserva la fuerza y la fuente de sus notas','fresco - | vainilla 1',
+    (select string_agg(concat_ws(' ', no.nombre, coalesce(pn.fuerza::text, '-')), ' | ' order by no.nombre)
+     from public.perfume_nota pn join public.nota no on no.id = pn.nota_id
+     where pn.perfume_id = pv and (pn.fuente is null) = (pn.fuerza is null)));
+
+  set local role authenticated;
+  insert into public.perfume_familia_manual (perfume_id, familia, papel) values (pv,'cuero','principal'), (oc,'cuero','principal');
+  begin insert into public.perfume_familia_manual (perfume_id, familia, papel) values (pv,'ambar','principal'); r := 'DOS';
+  exception when unique_violation then r := 'una'; end;
+  reset role;
+  insert into _p values (472,'un perfume tiene una sola familia principal','una',r);
+
+  set local role anon;
+  select concat_ws(' ', c.familias_manual #>> '{0,clave}', c.familias_manual #>> '{0,papel}',
+    (select concat_ws(' ', x->>'fuerza', x->>'aroma', x->>'subaroma') from json_array_elements(c.notas) x where x->>'nota' = 'vainilla'))
+    into r from public.catalogo_publico c where c.id = pv;
+  select count(*) into n from public.perfume_familia_manual where perfume_id in (pv, oc);
+  reset role;
+  insert into _p values (473,'el catálogo público trae fuerza, familia y corrección','cuero principal 1 gourmand vainilla',r);
+  insert into _p values (474,'un anónimo no ve la corrección de un perfume oculto','1',n::text);
+
+  set local role anon;
+  begin insert into public.familia_aroma (clave, nombre) values ('x','X'); r := 'PUDO'; exception when insufficient_privilege then r := 'no'; end;
+  begin delete from public.perfume_familia_manual where true; r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  reset role;
+  perform set_config('request.jwt.claims', c_beto, true);
+  set local role authenticated;
+  begin insert into public.familia_aroma (clave, nombre) values ('x','X'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  begin insert into public.perfume_familia_manual (perfume_id, familia, papel) values (pv,'ambar','secundaria'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  delete from public.perfume_familia_manual where true; get diagnostics n = row_count; r := r || ' ' || n;
+  update public.perfume_nota set fuerza = 9 where true; get diagnostics n = row_count; r := r || ' ' || n;
+  reset role;
+  insert into _p values (475,'ni un anónimo ni un cliente cambian familias, correcciones o fuerza','no no no no 0 0',r);
+end $$;
+
 -- ------------------------------------------------------------- 048 seguimiento del ganador
 do $$
 declare rv bigint; r text; f timestamptz; ped bigint; ra bigint; rc bigint;

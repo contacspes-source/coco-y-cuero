@@ -140,7 +140,7 @@ describe("ingredientes de un perfume", () => {
     expect(bases(perfume(900, "amaderado", "madera", "ámbar", "oriental"))).toEqual(["ambar", "sandalo"]);
   });
   test("una nota sin foto no se sustituye por otra cosa", () => {
-    expect(ingredientesDe(perfume(900, "musgoso", "café", "nota nueva"))).toEqual([]);
+    expect(ingredientesDe(perfume(900, "sin foto", "nota nueva"))).toEqual([]);
     expect(ingredientesDe(perfume(900))).toEqual([]);
   });
   test("respeta el tope", () => {
