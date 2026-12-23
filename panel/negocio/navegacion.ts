@@ -99,6 +99,7 @@ export function tituloDeRuta(ruta: string): string {
   const pedido = /^#\/pedidos\/(\d+)$/.exec(r);
   if (pedido) return `Pedido #${pedido[1]}`;
   if (r.startsWith("#/pedidos")) return "Pedidos";
+  if (r === "#/clientes/sellos") return "Tarjetas de sellos";
   if (r === "#/clientes/nuevo") return "Nuevo cliente";
   if (/^#\/clientes\/\d+$/.test(r)) return "Cliente";
   if (r.startsWith("#/clientes")) return "Clientes";

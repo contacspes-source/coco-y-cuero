@@ -212,6 +212,7 @@ describe("estado de mis pedidos", () => {
     notas: null,
     creadoEn: "2026-10-20T00:00:00Z",
     ml: 100,
+    decantMl: null,
     perfume: "Asad",
     marca: "Lattafa",
     imagenUrl: null,
@@ -273,7 +274,18 @@ describe("ServicioCuenta", () => {
     olvidarEnlace() {
       this.pendiente = null;
     },
-    revisarEnlace: async () => ({ valido: true, nombre: "Ana" }),
+    revisarEnlace: async () => ({ valido: true, nombre: "Ana", tipo: "cuenta" as const, telefono: "3310400001", sellos: 5, regalos: 0 }),
+    registrarConTelefono: async (...a: unknown[]) => void llamadas.push(["telefono", ...a]),
+    cambiarContrasenaConEnlace: async (...a: unknown[]) => void llamadas.push(["clave", ...a]),
+    miTarjeta: async () => null,
+    invita: null as string | null,
+    invitacionPendiente(): string | null {
+      return this.invita;
+    },
+    olvidarInvitacion() {
+      this.invita = null;
+    },
+    revisarInvitacion: async () => "Ana",
     respuestaEnlazar: null as Error | null,
     async enlazarMiCuenta(codigo: string) {
       llamadas.push(["enlazar", codigo]);
@@ -304,7 +316,7 @@ describe("ServicioCuenta", () => {
     await s.registrar(registro({}), "/", "token-turnstile");
     expect(llamadas.at(-1)![2]).toBe("token-turnstile");
     await s.entrar("ana@correo.mx", "clave123", "otro-token");
-    expect(llamadas.at(-1)).toEqual(["entrar", "ana@correo.mx", "clave123", "otro-token"]);
+    expect(llamadas.at(-1)).toEqual(["entrar", { correo: "ana@correo.mx" }, "clave123", "otro-token"]);
   });
 
   test("con un QR pendiente, el registro lleva el código y luego lo olvida", async () => {

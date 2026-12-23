@@ -289,6 +289,31 @@ export function validarCambios(p: Pick<PedidoAdmin, "precioPactado" | "anticipo"
   return r;
 }
 
+/** Pasar pedidos a otro cliente: a alguien con nombre y distinto del que ya tienen. */
+export function validarCambioDeCliente(pedidos: Pick<PedidoAdmin, "clienteId" | "estado">[], destino: ClienteDeVenta): ProblemaDeCampo[] {
+  const r: ProblemaDeCampo[] = [];
+  if (!pedidos.length) r.push({ campo: "pedidos", mensaje: "Elige al menos un perfume." });
+  if (pedidos.some((p) => p.estado === "cancelado")) r.push({ campo: "pedidos", mensaje: "Un pedido cancelado ya no cambia de cliente." });
+  if (destino.tipo === "nuevo") r.push(...validarCliente({ nombre: destino.nombre, telefono: destino.telefono, direccion: "", ciudad: "", canalId: null }).map((x) => (x.campo === "telefono" ? { ...x, campo: "cliente-telefono" } : { ...x, campo: "cliente" })));
+  else if (destino.tipo === "mostrador" || !destino.id) r.push({ campo: "cliente", mensaje: "Elige a la persona o escribe su nombre para darla de alta." });
+  else if (pedidos.some((p) => p.clienteId === destino.id)) r.push({ campo: "cliente", mensaje: "Ya está a nombre de esa persona." });
+  return r;
+}
+
+/** El precio se puede cambiar mientras el pedido siga abierto o, ya entregado, mientras deba (fiado). */
+export const puedeCambiarPrecio = (p: Pick<PedidoAdmin, "estado" | "saldo">): boolean => esActivo(p.estado) || esFiado(p);
+
+/**
+ * "Le di otro precio": lo que cambia en el pedido si queda en `nuevo`.
+ * Por debajo del precio de lista, la diferencia queda como descuento;
+ * igual o por encima, es el precio nuevo sin descuento.
+ */
+export function cambioDePrecio(p: Pick<PedidoAdmin, "precioPactado" | "descuento">, nuevo: number): { precioPactado: number; descuento: number } {
+  const lista = p.precioPactado + p.descuento;
+  const descuento = nuevo < lista ? Math.round((lista - nuevo) * 100) / 100 : 0;
+  return { precioPactado: nuevo, descuento };
+}
+
 // ------------------------------------------------------------------
 // Listas
 // ------------------------------------------------------------------
@@ -561,6 +586,35 @@ export class ServicioVentas {
     if (notaInterna !== undefined && (notaInterna ?? "") !== (p.notaInterna ?? "")) {
       await this.repo.guardarNotaInterna(p.id, notaInterna);
     }
+  }
+
+  /**
+   * El pedido se registró a nombre de quien no era: pasa a otro cliente
+   * con sus abonos e historial. `clientes` son los ya cargados. Si solo
+   * falla el nombre del boleto de la rifa, el cambio queda y se avisa.
+   */
+  async cambiarCliente(
+    pedidos: Pick<PedidoAdmin, "id" | "clienteId" | "estado">[],
+    destino: ClienteDeVenta,
+    clientes: ClienteAdmin[],
+    alCrearCliente?: (id: number) => void,
+  ): Promise<{ clienteId: number; nombre: string; boletosAlDia: boolean }> {
+    const problemas = validarCambioDeCliente(pedidos, destino);
+    if (problemas.length) throw new ErrorDeValidacion(problemas);
+    let quien: { id: number; nombre: string; telefono: string | null };
+    if (destino.tipo === "nuevo") {
+      const id = await this.guardarCliente({ nombre: destino.nombre, telefono: destino.telefono, direccion: "", ciudad: "", canalId: null });
+      alCrearCliente?.(id);
+      quien = { id, nombre: destino.nombre.trim(), telefono: destino.telefono.trim() ? normalizarTelefono(destino.telefono) : null };
+    } else {
+      const c = clientes.find((x) => x.id === destino.id);
+      if (!c) throw new ErrorDeValidacion([{ campo: "cliente", mensaje: "Ese cliente ya no existe. Elige otro." }]);
+      quien = c;
+    }
+    const ids = pedidos.map((p) => p.id);
+    await this.repo.cambiarClienteDePedidos(ids, quien.id);
+    const boletosAlDia = await this.repo.renombrarBoletosDePedidos(ids, quien.nombre, quien.telefono).then(() => true, () => false);
+    return { clienteId: quien.id, nombre: quien.nombre, boletosAlDia };
   }
 
   /**

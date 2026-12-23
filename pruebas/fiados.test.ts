@@ -1,18 +1,22 @@
 import { describe, expect, test } from "vitest";
-import type { FormaPago, NuevoPedido, PedidoAdmin } from "../compartido/tipos";
+import type { ClienteAdmin, FormaPago, NuevoPedido, PedidoAdmin } from "../compartido/tipos";
 import type { RepositorioVentas } from "../panel/datos/contratos";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
   ServicioVentas,
   advertenciaAlAvanzar,
+  cambioDePrecio,
   deudores,
   diasDesde,
   esFiado,
   mensajeRecordatorio,
   pagoInicialDe,
+  puedeCambiarPrecio,
   repartirAbono,
   resumirPedidos,
   validarAbono,
+  validarCambioDeCliente,
+  validarCambios,
   validarNuevoPedido,
   validarVentaRapida,
 } from "../panel/negocio/ventas";
@@ -134,3 +138,61 @@ describe("abonos", () => {
   });
 });
 
+
+describe("cambiar el precio de un pedido", () => {
+  test("se puede en abiertos y fiados; no en pagados ni cancelados", () => {
+    expect(puedeCambiarPrecio({ estado: "entregado", saldo: 899 })).toBe(true);
+    expect(puedeCambiarPrecio({ estado: "apartado", saldo: 0 })).toBe(true);
+    expect(puedeCambiarPrecio({ estado: "entregado", saldo: 0 })).toBe(false);
+    expect(puedeCambiarPrecio({ estado: "cancelado", saldo: 500 })).toBe(false);
+  });
+  test("más barato queda como descuento; más caro, como precio nuevo", () => {
+    expect(cambioDePrecio({ precioPactado: 1149, descuento: 0 }, 1000)).toEqual({ precioPactado: 1000, descuento: 149 });
+    expect(cambioDePrecio({ precioPactado: 1000, descuento: 149 }, 1149)).toEqual({ precioPactado: 1149, descuento: 0 });
+    expect(cambioDePrecio({ precioPactado: 1000, descuento: 149 }, 1300)).toEqual({ precioPactado: 1300, descuento: 0 });
+  });
+  test("nunca por debajo de lo que ya pagó", () => {
+    const p = { precioPactado: 1149, descuento: 0, anticipo: 250 };
+    expect(validarCambios(p, cambioDePrecio(p, 200)).map((x) => x.campo)).toEqual(["precio"]);
+    expect(validarCambios(p, cambioDePrecio(p, Number.NaN)).map((x) => x.campo)).toContain("precio");
+    expect(validarCambios(p, cambioDePrecio(p, 250))).toEqual([]);
+  });
+});
+
+describe("cambiar quién debe", () => {
+  const luis = { id: 7, nombre: "Luis", telefono: "3300000000" } as ClienteAdmin;
+  function montar(falla: "boletos" | "pedidos" | null = null) {
+    const pasos: unknown[] = [];
+    const repo = {
+      guardarCliente: async () => 9,
+      cambiarClienteDePedidos: async (ids: number[], id: number) => { if (falla === "pedidos") throw new Error("sin red"); pasos.push(["pedidos", ids, id]); },
+      renombrarBoletosDePedidos: async (ids: number[], nombre: string, tel: string | null) => { if (falla === "boletos") throw new Error("sin red"); pasos.push(["boletos", ids, nombre, tel]); },
+    } as unknown as RepositorioVentas;
+    return { pasos, s: new ServicioVentas(repo) };
+  }
+  const dos = [pedido({ id: 1 }), pedido({ id: 2 })];
+
+  test("pasa los pedidos y sus boletos a la otra persona", async () => {
+    const { pasos, s } = montar();
+    expect(await s.cambiarCliente(dos, { tipo: "existente", id: 7 }, [luis])).toEqual({ clienteId: 7, nombre: "Luis", boletosAlDia: true });
+    expect(pasos).toEqual([["pedidos", [1, 2], 7], ["boletos", [1, 2], "Luis", "3300000000"]]);
+  });
+  test("cliente nuevo: avisa su id aunque después falle, para no duplicarlo", async () => {
+    const { s } = montar("pedidos");
+    let creado = 0;
+    await expect(s.cambiarCliente(dos, { tipo: "nuevo", nombre: "Eva", telefono: "" }, [], (id) => { creado = id; })).rejects.toThrow("sin red");
+    expect(creado).toBe(9);
+  });
+  test("si solo falla el boleto, el cambio queda y se avisa", async () => {
+    expect((await montar("boletos").s.cambiarCliente(dos, { tipo: "existente", id: 7 }, [luis])).boletosAlDia).toBe(false);
+  });
+  test("no acepta a la misma persona, a nadie, mostrador ni una lista vacía", () => {
+    const campos = (...a: Parameters<typeof validarCambioDeCliente>) => validarCambioDeCliente(...a).map((x) => x.campo);
+    expect(campos(dos, { tipo: "existente", id: 1 })).toEqual(["cliente"]);
+    expect(campos(dos, { tipo: "existente", id: null })).toEqual(["cliente"]);
+    expect(campos(dos, { tipo: "mostrador", id: 3 })).toEqual(["cliente"]);
+    expect(campos([], { tipo: "existente", id: 7 })).toEqual(["pedidos"]);
+    expect(campos(dos, { tipo: "nuevo", nombre: "Eva", telefono: "12" })).toEqual(["cliente-telefono"]);
+    expect(campos([pedido({ id: 1, estado: "cancelado" })], { tipo: "existente", id: 7 })).toEqual(["pedidos"]);
+  });
+});

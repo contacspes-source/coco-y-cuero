@@ -10,6 +10,7 @@
 import "../qr-cuenta.css";
 import { enlaceParaCuenta } from "../../compartido/enlace-cuenta";
 import type { ClienteAdmin } from "../../compartido/tipos";
+import { mensajeDeEnlaceConSellos } from "../negocio/lealtad";
 import { esDeSesion, mensajeDe } from "../negocio/errores";
 import { enlaceWhatsApp, mensajeEnlaceCuenta, origenParaQr, puedeEnlazarCuenta } from "../negocio/ventas";
 import { estado, recargarClientes, servicios } from "./estado";
@@ -68,6 +69,8 @@ export async function abrirQrCuenta(c: ClienteAdmin, opciones: { alSesionVencida
     vaciar(cuerpo, h("p", { clase: "qrc-cargando" }, "Generando código…"));
     let enlace: string;
     let vence: Date;
+    // sus sellos son la mejor razón para abrir la cuenta; sin ellos (o sin la 040) va el mensaje de siempre
+    const tarjeta = await servicios.lealtad.cargar(c.id).catch(() => null);
     try {
       const r = await servicios.ventas.crearEnlaceCuenta(c.id);
       enlace = enlaceParaCuenta(origenParaQr(location.hostname, location.origin), r.codigo);
@@ -85,7 +88,7 @@ export async function abrirQrCuenta(c: ClienteAdmin, opciones: { alSesionVencida
       return;
     }
 
-    const wa = enlaceWhatsApp(c.telefono, mensajeEnlaceCuenta(c.nombre, enlace));
+    const wa = enlaceWhatsApp(c.telefono, tarjeta ? mensajeDeEnlaceConSellos(c.nombre, tarjeta.alAbrir, enlace) : mensajeEnlaceCuenta(c.nombre, enlace));
     const copiar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, "Copiar enlace");
     copiar.addEventListener("click", async () => {
       try {
@@ -114,14 +117,14 @@ export async function abrirQrCuenta(c: ClienteAdmin, opciones: { alSesionVencida
             ),
           );
         } else {
-          avisar(`Todavía no. Si ya llenó sus datos, falta que confirme su correo.`, "info");
+          avisar(`Todavía no. Si se registró con correo, falta que lo confirme.`, "info");
         }
       }),
     );
 
     vaciar(
       cuerpo,
-      h("p", { clase: "qrc-instruccion" }, "Pídele que lo escanee con la cámara de su celular. Al crear su cuenta (o entrar con la que ya tiene) queda unida a este cliente y ve sus compras."),
+      h("p", { clase: "qrc-instruccion" }, "Pídele que lo escanee con la cámara de su celular. Pone una contraseña y desde entonces entra con su WhatsApp: ve sus sellos y sus compras."),
       h("figure", { clase: "qrc-figura" }, svgQr(enlace, "qr-codigo qrc-codigo")),
       h("p", { clase: "qrc-nota" }, `Sirve una sola vez · vence el ${fechaVence.format(vence)}.`),
       h(

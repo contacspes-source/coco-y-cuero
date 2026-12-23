@@ -29,9 +29,9 @@ const frasco = (presentacionId: number, parcial: Partial<FrascoDecant> = {}): Fr
 
 const datos: DatosDecants = {
   tamanos: [
-    { ml: 5, recargo: 25, costoEnvase: 10, activo: true },
-    { ml: 10, recargo: 20, costoEnvase: 12, activo: true },
-    { ml: 2, recargo: 30, costoEnvase: 5, activo: false },
+    { ml: 5, extra: 10, costoEnvase: 10, activo: true },
+    { ml: 10, extra: 10, costoEnvase: 12, activo: true },
+    { ml: 2, extra: 10, costoEnvase: 5, activo: false },
   ],
   precios: [{ perfumeId: 1, ml: 10, precio: 199 }],
   frascos: [frasco(10), frasco(50, { mlRestante: 7 })],

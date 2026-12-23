@@ -11,7 +11,6 @@
 .etq-filtros { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .etq-filtros .chip-forma { min-height: 36px; padding: 6px 14px; font-size: 14px; }
 .etq-filtros.tenue .chip-forma { opacity: 0.55; }
-.etq-todos { margin-left: auto; }
 
 .etq-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .etq-tarjeta {
@@ -103,7 +102,6 @@
   .etq-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
   .etq-filtros::-webkit-scrollbar { display: none; }
   .etq-filtros > * { flex: none; }
-  .etq-todos { margin-left: 0; }
   .etq-lado > .etq-renglones { max-height: 120px; }
   .etq-cuenta { font-size: 18px; }
   .etq-imprimir { min-height: 46px; }
@@ -140,8 +138,9 @@
 /* etiqueta de precios (decants + botella) */
 .etq-precios-todos { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--tinta-suave); padding: 6px 10px; border-radius: var(--radio-chico); background: var(--crema); }
 .etq-tam-precios .rapida-tam-ml { font-size: 13px; white-space: nowrap; }
-/* con Precios y Botella: dos filas parejas (5 ml · 10 ml / Precios · Botella) */
+/* Solo nombre a todo lo ancho y abajo Precios · Botella */
 .etq-tams:has(.etq-tam-precios) { grid-template-columns: repeat(2, 1fr); }
+.etq-tam-nombre { grid-column: 1 / -1; }
 
 /* ---------------------------------------------------------- módulo Etiquetas (#/etiquetas) */
 .vista-etiquetas > .vista-cabecera { margin-bottom: 12px; }
@@ -159,3 +158,6 @@
   .vista-etiquetas > .vista-cabecera { display: none; }
   .pestanas-etiquetas .pestana { flex: 1; text-align: center; }
 }
+
+/* ---------------------------------------------------------- normales y tester */
+.etq-clases { margin: 0 0 8px; }

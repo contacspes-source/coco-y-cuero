@@ -5,7 +5,7 @@
  */
 import { CatalogoNoDisponible, FuenteCatalogo, type ResultadoCatalogo } from "../datos/fuente-catalogo";
 import { RepositorioCuenta } from "../datos/repositorio-cuenta";
-import { enlaceDeCorreo, enlaceDeQrAlAbrir, haySesionOEnlace, type EnlaceDeCorreo } from "../datos/supabase";
+import { enlaceDeCorreo, enlaceDeQrAlAbrir, haySesionOEnlace, invitacionAlAbrir, pideMiCuentaAlAbrir, type EnlaceDeCorreo } from "../datos/supabase";
 import { ServicioCuenta } from "./cuenta";
 
 export { CatalogoNoDisponible };
@@ -28,3 +28,8 @@ export type { EnlaceDeCorreo };
 
 /** ¿Se abrió la página desde el QR de la tienda (#enlazar=…)? */
 export const vinoDeQr: boolean = enlaceDeQrAlAbrir !== null;
+
+/** Código de invitación con el que se abrió la página (#invita=…) o null. */
+export const vinoInvitadoCon: string | null = invitacionAlAbrir;
+/** Se abrió con #mi-cuenta: hay que mostrar la cuenta (o entrar). */
+export const pideMiCuenta: boolean = pideMiCuentaAlAbrir;

@@ -7,6 +7,7 @@
 import { TIPOS_PERFUME, type TipoPerfume } from "../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../negocio/busqueda";
 import { perfumeRapido, separarMarca } from "../negocio/catalogo";
+import { esTester, marcarTester } from "../negocio/tester";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../negocio/errores";
 import { leerNumero } from "../negocio/precios-costos";
 import { validarPerfume } from "../negocio/validacion";
@@ -31,6 +32,8 @@ export function formularioAltaPerfume(
   const marca = h("input", { maxlength: 60, value: sep.marca, list: idMarcas, autocomplete: "off", autocapitalize: "words", placeholder: "Lattafa, Armaf…" });
   const marcas = h("datalist", { id: idMarcas }, cat.marcas.map((m) => h("option", { value: m })));
   const nombre = h("input", { maxlength: 120, value: sep.nombre, autocomplete: "off", autocapitalize: "words" });
+  const tester = h("input", { type: "checkbox", checked: esTester(sep.nombre), al: { change: () => { nombre.value = marcarTester(nombre.value, tester.checked); } } });
+  nombre.addEventListener("input", () => { tester.checked = esTester(nombre.value); });
   const ml = h("input", { type: "number", min: 1, max: 1000, step: 1, inputmode: "numeric", value: "100" });
   const costo = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "$" });
   const precio = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "$" });
@@ -120,6 +123,7 @@ export function formularioAltaPerfume(
     h("p", { clase: "panel-ayuda" }, op.ayuda),
     h("div", { clase: "campos-2" }, campo("Marca", marca, { nombre: "marca", obligatorio: true }), campo("Nombre", nombre, { nombre: "nombre", obligatorio: true })),
     marcas,
+    h("label", { clase: "opcion opcion-tester" }, tester, h("span", null, "Es tester ", h("small", null, "(se agrega al nombre)"))),
     h(
       "div",
       { clase: "campos-3" },

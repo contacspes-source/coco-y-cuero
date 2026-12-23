@@ -487,3 +487,41 @@ a.producto-nombre:hover { color: var(--cuero); }
 .vista-decants .decant-costo-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .vista-decants .decant-costo-form label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; color: var(--tinta); white-space: nowrap; margin: 0; }
 .vista-decants .decant-costo-form input.decant-costo-input { width: 104px; flex: none; }
+
+/* ------------------------------------------------------------ varios artículos en una venta */
+.venta-carrito { margin-bottom: var(--e-4); padding: var(--e-3) var(--e-4); border: 1px solid var(--linea); border-radius: var(--radio); background: var(--crema); }
+.venta-carrito[hidden] { display: none; }
+.venta-carrito .campo-error:empty { display: none; }
+.venta-articulos { list-style: none; margin: 0; padding: 0; }
+.venta-articulos li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px 40px; gap: var(--e-2); align-items: center; padding: var(--e-2) 0; }
+.venta-articulos li + li { border-top: 1px solid var(--linea); }
+.venta-articulo-nombre { display: flex; flex-direction: column; min-width: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.venta-articulo-nombre strong { font-weight: 500; }
+.venta-articulos input { width: 100%; text-align: right; }
+.venta-articulo-quitar { width: 40px; height: 40px; border: 0; border-radius: var(--radio-boton); background: transparent; color: var(--tinta-suave); font-size: 20px; cursor: pointer; }
+.venta-articulo-quitar:hover { background: var(--arena); color: var(--bajo); }
+.campo[data-campo="tamano"] { margin-bottom: var(--e-3); }
+
+/* ------------------------------------------------------------ cambiar precio desde el cajón del pedido */
+.cajon-precio { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-3) var(--e-4); border: 1px solid var(--linea); border-radius: var(--radio); background: var(--crema); }
+.cajon-precio[hidden] { display: none; }
+.cajon-precio p { margin: 0; }
+.cajon-precio .campo { margin: 0; }
+
+/* ------------------------------------------------------------ me deben: modificar y cambiar quién debe */
+.deudor-pedidos li { align-items: center; }
+.deudor-pedidos li > a { flex: 1; }
+.cambiar-cliente { display: flex; flex-direction: column; gap: var(--e-3); margin-top: var(--e-3); padding: var(--e-4); border: 1px solid var(--linea); border-radius: var(--radio); background: var(--crema); }
+.cambiar-cliente .campo, .cambiar-cliente p { margin: 0; }
+.cambiar-cliente .autocompletar[hidden] { display: none; }
+.cambiar-cliente .cambiar-cliente-pedido { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--e-2); align-items: center; min-height: 36px; font-size: 14px; color: var(--tinta); cursor: pointer; }
+.cambiar-cliente .cambiar-cliente-pedido input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #2e1f16; }
+.cambiar-cliente-pie { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--e-2); }
+.cambiar-cliente-nuevo { display: flex; flex-direction: column; gap: var(--e-3); }
+.cambiar-cliente-nuevo:empty { display: none; }
+@media (max-width: 640px) {
+  .deudor-pedidos li { flex-wrap: wrap; }
+  .deudor-pedidos li > a { flex: 1 0 100%; }
+  .deudor-pedidos li > span { flex: 1; }
+  .deudor-acciones .boton { flex: 1 1 auto; }
+}

@@ -89,6 +89,26 @@ Las ventas fiadas y el inventario necesitan dos archivos SQL. Sin ellos el panel
 
 Requiere aplicar una vez `supabase/migrations/20261201010000_022_compras_y_gastos.sql` en el SQL Editor (igual que arriba). Funciona aplicada antes o después de la 021 (decants).
 
+## Precio de los decants
+
+Precio sugerido = precio del frasco ÷ sus ml × ml del decant **+ $10**, redondeado a decenas. Ej. frasco de 100 ml a $1,200: 10 ml = 120 + 10 = $130. La cuenta vive en `compartido/decants.ts` (panel y sitio). Un precio fijo guardado para un perfume siempre manda.
+
+Requiere aplicar una vez `supabase/migrations/20261222000000_039_decant_pesos_extra.sql` en el SQL Editor. Sin ella el panel y la página ya usan los $10, pero los perfumes que en la página solo se venden en decant siguen con el precio anterior y no se pueden editar los tamaños (Panel → Decants → Ajustes). Si cambias el extra de un tamaño en Ajustes, cambia también `DECANTS` en `sitio/negocio/catalogo.ts`: la página usa $10 fijos para los perfumes publicados.
+
+## Tarjeta de sellos y cuenta con teléfono
+
+Ocho sellos = un decant gratis. Da un sello cada decant pagado, la primera compra de decant de cada amigo nuevo que invita y crear la cuenta (una vez). Los frascos no dan sellos. El regalo vale el promedio de lo pagado en la tarjeta, redondeado hacia arriba a la decena; si elige uno más caro, paga la diferencia. Los sellos caducan a los 6 meses sin comprar decants y el regalo a los 60 días. Las compras desde el 4 de diciembre de 2026 cuentan solo si el cliente abre su cuenta.
+
+- **En el panel:** Clientes → Tarjetas de sellos dice quién tiene regalo, a quién le falta poco y a quién mandarle su enlace. La ficha del cliente permite entregar el regalo, decir quién lo invitó y mandarle un enlace para poner otra contraseña.
+- **En la página:** el cliente abre una vez el enlace que le mandas, pone una contraseña y desde entonces entra con su WhatsApp.
+
+Los sellos se calculan de las ventas cada vez, no se guardan en un contador: si cancelas o borras una venta, su sello se quita solo.
+
+Requiere, en este orden:
+
+1. Pegar una vez `supabase/migrations/20261223000000_040_tarjeta_de_sellos.sql` en el SQL Editor. Sin ella el panel y la página funcionan como antes, sin sellos.
+2. Supabase → Authentication → Sign In / Providers → **Phone**: activado, con **Enable phone confirmations** apagado. Nunca antes que la 040: es la que rechaza las cuentas con teléfono que no vienen de un enlace tuyo.
+
 ## Varios decants en una venta (Panel → Decants → Vender)
 
 Si un cliente se lleva varios decants, elige el primero (perfume, ml y precio) y toca **＋ Agregar otro perfume**. Ese decant pasa a la lista "En esta venta" y eliges el siguiente. El cliente y el pago se capturan una sola vez, por el total, y al registrar se guardan todos juntos: si uno no se puede (por ejemplo, al frasco ya no le alcanza), no se guarda ninguno. Al final puedes imprimir todas las etiquetas de una vez. Cada decant sigue siendo su propia venta, así que Ventas, Frascos, Reportes y "borrar venta" funcionan igual. La rifa automática da un boleto por compra.
@@ -168,6 +188,8 @@ Tú lo registras en el panel ─┘        (anticipo)   (ya lo tienes)  (saldo c
 | Titular de la portada, franja de beneficios, pasos de "Cómo pedir" y sección "Originales" | `sitio/index.html` |
 | Perfume de la portada: cuáles pasan (primero los que hay en mano) y cuántos | `protagonistas` y `TOPE_PROTAGONISTAS` en `sitio/negocio/catalogo.ts` |
 | Cada cuánto cambia el perfume de la portada (hoy 6 s) | `PERIODO` en `sitio/presentacion/portada.ts` |
+| Foto restaurada de un perfume (la original se queda como respaldo) | `publico/assets/img/hd/<mismo nombre>.webp` **y** el nombre de la original en `compartido/fotos-mejoradas.ts`; no se toca la base |
+| Silueta con la que se recorta un perfume (portada y animación al abrirlo) | `publico/assets/img/siluetas/<nombre de la foto que se muestra>.webp`: negro donde hay producto y transparente donde es fondo, con las mismas proporciones. Sin silueta, la foto se recorta por color solo si no pierde una parte |
 | Fotos de las notas que estallan alrededor del perfume de la portada | `publico/assets/img/notas/<nota>.webp` (fondo transparente, nombre sin acentos: `ambar.webp`, `flor-blanca.webp`) **y** su clave en `NOTAS_CON_FOTO` de `sitio/negocio/catalogo.ts` |
 | Términos y condiciones de compra | `sitio/terminos.html` (cambia también la fecha de "Última actualización") |
 | Porcentaje de bienvenida (hoy 10 %) | `DESCUENTO_BIENVENIDA` en `sitio/negocio/tienda.ts` **y** `privado.porcentaje_bienvenida()` en la base: deben coincidir |

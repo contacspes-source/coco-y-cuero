@@ -2,7 +2,9 @@
  * Registrar una venta o un pedido en una sola pantalla, pensada para el
  * teléfono:
  *
- *   1. ¿Qué se llevó?  → buscador de perfumes (escribe unas letras)
+ *   1. ¿Qué se llevó?  → buscador de perfumes (escribe unas letras),
+ *                        frasco completo o decant, y "+ Agregar otro"
+ *                        para llevar varios en el mismo cobro
  *   2. ¿Quién?         → buscador de clientes; si no existe se crea ahí
  *                        mismo, o "Sin datos" para ventas de mostrador
  *   3. ¿Cómo pagó?     → tarjetas grandes + forma de pago con un toque
@@ -13,7 +15,7 @@
 import type { Rifa } from "../../../compartido/tipos";
 import { problemasPorRifa } from "../../negocio/rifas";
 import { avisoRifa, cargarRifaAbierta, casillaSinRifa, darBoletoDeVenta } from "../rifa-en-venta";
-import type { ClienteAdmin, FormaPago, NuevoPedido, PagoInicial } from "../../../compartido/tipos";
+import type { ClienteAdmin, FormaPago, PagoInicial } from "../../../compartido/tipos";
 import {
   clienteMostrador,
   gananciaEstimada,
@@ -32,11 +34,21 @@ import {
   anticipoSugerido,
   descuentoBienvenida,
   yaCompro,
-  pagoInicialDe,
-  precioFinalDe,
   type ClienteDeVenta,
 } from "../../negocio/ventas";
-import { precioDecant, tamanosActivos } from "../../negocio/decants";
+import { costoDecant, fmtMl, frascoAbierto, precioDecant, tamanoDe, tamanosActivos } from "../../negocio/decants";
+import {
+  guardarVentaDeVarios,
+  precioDeArticulo,
+  seLoLleva,
+  totalDeArticulos,
+  validarArticulo,
+  validarCobroDeVarios,
+  type Articulo,
+  type ArticuloGuardado,
+  type VentaDeVarios,
+} from "../../negocio/venta-varios";
+import { formularioAbrirFrasco } from "../abrir-frasco";
 import { crearBuscador } from "../buscador";
 import { estado, recargar, recargarClientes, recargarDecants, servicios } from "../estado";
 import { avisar, campo, conBotonOcupado, fmtPesos, fmtPorcentaje, h, marcarErrores, vaciar } from "../ui";
@@ -67,9 +79,14 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   let presentacion: PresentacionElegible | null = null;
   let cliente: ClienteDeVenta = { tipo: "existente", id: clienteInicial };
   let pagoInicial: PagoInicial = OPCIONES_PAGO[modo][0]!.valor;
-  /** ml del decant cuando el pedido es de un decant; null = frasco completo (solo en «+ Pedido») */
+  /** ml si el artículo que se está eligiendo es un decant; null = frasco completo */
   let decantMl: number | null = null;
   let formaPago: FormaPago | null = modo === "venta" ? "efectivo" : null;
+
+  /** lo que ya se agregó con "+ Agregar otro"; lo que está en el buscador se suma al guardar */
+  const carrito: { p: PresentacionElegible; a: Articulo }[] = [];
+  const frascoDe = (id: number) => frascoAbierto(estado.decants, id);
+  let decantsListos = false;
 
   const clienteActual = (): ClienteAdmin | null => {
     const id = cliente.tipo === "nuevo" ? null : cliente.id;
@@ -81,27 +98,50 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   const precioFinal = h("strong", { clase: "venta-total-cifra" }, "—");
   const ganancia = h("p", { clase: "venta-ganancia", "aria-live": "polite" });
   const cajaDescuento = h("div", { clase: "campo", dataset: { campo: "descuento" } });
-  // frasco completo o decant: solo al levantar un pedido (el decant que se
-  // lleva en el momento se vende en Decants → Venta rápida)
   const tamanos = (): number[] => {
     const activos = tamanosActivos(estado.decants).map((t) => t.ml);
     return activos.length ? activos : [5, 10];
   };
-  const cajaTamano = h("div", { clase: "campo", dataset: { campo: "tamano" }, hidden: modo !== "pedido" });
+  const cajaTamano = h("div", { clase: "campo", dataset: { campo: "tamano" } });
   const costoActual = (): number | null => {
-    if (!presentacion || presentacion.costo === null) return null;
-    return decantMl && presentacion.ml > 0 ? Math.round(((presentacion.costo * decantMl) / presentacion.ml) * 100) / 100 : presentacion.costo;
+    if (!presentacion) return null;
+    if (!decantMl) return presentacion.costo;
+    const envase = tamanoDe(estado.decants, decantMl)?.costoEnvase ?? 0;
+    const frasco = frascoDe(presentacion.presentacionId);
+    if (frasco) return costoDecant(frasco, decantMl, envase);
+    return presentacion.costo === null || !(presentacion.ml > 0) ? null : costoDecant({ costo: presentacion.costo, mlInicial: presentacion.ml }, decantMl, envase);
   };
+  /** En «+ Pedido» un decant siempre es para entregar después. */
+  const soloParaDespues = () => modo === "pedido" && (decantMl !== null || carrito.some((r) => r.a.decantMl !== null));
   function elegirTamano(ml: number | null) {
     decantMl = ml;
     if (presentacion) {
       lista.value = String(ml ? precioDecant(estado.decants, { perfumeId: presentacion.perfumeId, precio: presentacion.precio, ml: presentacion.ml }, ml).precio : presentacion.precio);
     }
-    // un decant aquí siempre es para entregar después
-    if (ml && (pagoInicial === "venta-directa" || pagoInicial === "fiado")) pagoInicial = "nada";
-    pintarTamano();
+    if (soloParaDespues() && seLoLleva(pagoInicial)) pagoInicial = "nada";
     armarDescuento();
     elegirPago(pagoInicial);
+    revisarRifa();
+  }
+  /** De dónde sale el decant: cuánto le queda al frasco, o abrir uno ahí mismo. */
+  function notaDeDecant(): HTMLElement | null {
+    if (!decantMl || !presentacion) return null;
+    if (!seLoLleva(pagoInicial)) {
+      return h("p", { clase: "campo-ayuda" }, `Se aparta sin tocar el frasco. Los ml se descuentan cuando pulses «Entregar decant» en el pedido.${modo === "pedido" ? " Si se lo lleva ahora, regístralo en + Venta." : ""}`);
+    }
+    if (!decantsListos) return h("p", { clase: "campo-ayuda" }, "Revisando el frasco abierto…");
+    const p = presentacion;
+    const f = frascoDe(p.presentacionId);
+    if (!f) {
+      return formularioAbrirFrasco(p, alSesionVencida, async () => {
+        await recargarDecants();
+        await recargar().catch(() => {}); // si salió del inventario, cambió la existencia
+        pintarTamano();
+        refrescar();
+      });
+    }
+    const enVenta = carrito.reduce((t, r) => t + (r.a.presentacionId === p.presentacionId ? r.a.decantMl ?? 0 : 0), 0);
+    return h("p", { clase: "campo-ayuda" }, f.sinMedir ? "Sale de tu frasco abierto (sin medir)." : `Sale del frasco abierto: le quedan ${fmtMl(Math.max(0, f.mlRestante - enVenta))}${enVenta ? " contando los de esta venta" : ""}.`);
   }
   function pintarTamano() {
     const boton = (ml: number | null, texto: string) =>
@@ -110,18 +150,83 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       cajaTamano,
       h("label", null, "¿Frasco o decant?"),
       h("div", { clase: "segmento", role: "group", "aria-label": "Frasco completo o decant" }, boton(null, presentacion ? `Frasco ${presentacion.ml} ml` : "Frasco completo"), ...tamanos().map((ml) => boton(ml, `Decant ${ml} ml`))),
-      decantMl
-        ? h("p", { clase: "campo-ayuda" }, "Se aparta sin tocar el frasco. Los ml se descuentan cuando pulses «Entregar decant» en el pedido. Si se lo lleva ahora, véndelo en Decants → Venta rápida.")
-        : null,
+      notaDeDecant(),
       h("p", { clase: "campo-error", role: "alert" }),
     );
   }
   pintarTamano();
-  // tamaños, % extra y precios fijos de decants: se piden aquí porque esta pantalla no los trae
-  if (modo === "pedido") {
-    void recargarDecants()
-      .then(() => { if (decantMl) elegirTamano(decantMl); else pintarTamano(); })
-      .catch(() => {});
+  // tamaños, precios fijos y frascos abiertos: se piden aquí porque esta pantalla no los trae
+  void recargarDecants()
+    .catch((e) => { if (esDeSesion(e)) alSesionVencida(); })
+    .finally(() => {
+      decantsListos = true;
+      if (decantMl) elegirTamano(decantMl);
+      else pintarTamano();
+    });
+
+  // ---------------------------------------------------------- varios artículos
+  const listaCarrito = h("ul", { clase: "venta-articulos" });
+  const cajaCarrito = h(
+    "div",
+    { clase: "venta-carrito", hidden: true, dataset: { campo: "articulos" } },
+    h("p", { clase: "venta-etiqueta" }, "En esta venta"),
+    listaCarrito,
+    h("p", { clase: "campo-error", role: "alert" }),
+  );
+  const agregarOtro = h("button", { type: "button", clase: "boton boton-fantasma decant-agregar", al: { click: () => agregarAlCarrito() } }, "＋ Agregar otro artículo");
+  const queEs = (r: { p: PresentacionElegible; a: Articulo }) => (r.a.decantMl ? `Decant ${r.a.decantMl} ml` : `Frasco ${r.p.ml} ml`);
+
+  /** Lo que está en el buscador, todavía sin agregar. */
+  const articuloActual = (): Articulo | null =>
+    presentacion ? { presentacionId: presentacion.presentacionId, decantMl, precioLista: lista.value === "" ? Number.NaN : Number(lista.value), descuento: descuento.valor() } : null;
+  const articulos = (): Articulo[] => {
+    const actual = articuloActual();
+    return [...carrito.map((r) => r.a), ...(actual ? [actual] : [])];
+  };
+
+  function agregarAlCarrito() {
+    const a = articuloActual();
+    if (!a || !presentacion) return;
+    marcarErrores(form, []);
+    const problemas = validarArticulo(a, seLoLleva(pagoInicial), frascoDe, carrito.map((r) => r.a));
+    if (problemas.length) {
+      marcarErrores(form, problemas);
+      return;
+    }
+    carrito.push({ p: presentacion, a });
+    buscaPerfume.elegir(null);
+    buscaPerfume.entrada.value = "";
+    pintarCarrito();
+    refrescar();
+    buscaPerfume.enfocar();
+  }
+  function cambioElCarrito() {
+    pintarCarrito();
+    pintarTamano();
+    revisarRifa();
+    refrescar();
+  }
+  function pintarCarrito() {
+    cajaCarrito.hidden = carrito.length === 0;
+    vaciar(
+      listaCarrito,
+      ...carrito.map((r, i) => {
+        const nombre = `${r.p.marca} ${r.p.nombre}`;
+        const precio = h("input", { type: "number", min: 0, step: 10, inputmode: "numeric", value: String(precioDeArticulo(r.a)), "aria-label": `Precio final de ${nombre}, ${queEs(r)}` });
+        precio.addEventListener("input", () => {
+          r.a = { ...r.a, precioLista: precio.value === "" ? Number.NaN : Number(precio.value), descuento: 0 };
+          refrescar();
+        });
+        return h(
+          "li",
+          null,
+          miniatura(r.p.imagenUrl, "", "ac-foto"),
+          h("span", { clase: "venta-articulo-nombre" }, h("strong", null, nombre), h("span", { clase: "ac-detalle" }, `${queEs(r)}${r.a.descuento ? ` · ya con ${fmtPesos(r.a.descuento)} de descuento` : ""}`)),
+          precio,
+          h("button", { type: "button", clase: "venta-articulo-quitar", "aria-label": `Quitar ${nombre}, ${queEs(r)}`, al: { click: () => { carrito.splice(i, 1); cambioElCarrito(); } } }, "×"),
+        );
+      }),
+    );
   }
 
   const detallePrecio = h(
@@ -182,7 +287,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     },
     "Cambiar costo o precio de venta",
   );
-  detallePrecio.append(abrirCatalogo, cajaCatalogo);
+  detallePrecio.append(abrirCatalogo, cajaCatalogo, agregarOtro);
 
   function refrescarCatalogo() {
     const p = leerNumero(catPrecio.value);
@@ -251,8 +356,8 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       abrirCatalogo.hidden = false;
       detallePrecio.hidden = !presentacion;
       armarDescuento();
+      revisarRifa();
       refrescar();
-      if (presentacion && !clienteListo()) setTimeout(() => buscaCliente.enfocar(), 0);
     },
   });
 
@@ -296,24 +401,38 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     { type: "button", clase: "boton boton-fantasma boton-chico venta-sin-datos", al: { click: () => usarMostrador() } },
     "Sin datos (mostrador)",
   );
-  // rifa automática de botellas: con una abierta, la venta pide los datos del cliente
-  let rifaAbierta: Rifa | null = null;
+  // rifas automáticas (botellas y decants): con una abierta, la venta pide los datos del cliente
+  type RifaAbierta = { rifa: Rifa; libres: number };
+  const rifas: { frasco: RifaAbierta | null; decant: RifaAbierta | null } = { frasco: null, decant: null };
   // "No entra a la rifa" (sin WhatsApp o no quiere): como si no hubiera rifa
   const sinRifa = casillaSinRifa((marcada) => {
     if (marcada && cliente.tipo === "existente" && !cliente.id) usarMostrador();
     else if (!marcada && cliente.tipo === "mostrador") usarExistente(null);
     else alCambiarCliente();
   });
-  const rifaVigente = () => (sinRifa.marcada() ? null : rifaAbierta);
+  /** Las que aplican a lo que lleva; sin nada elegido, la de botellas. */
+  const rifasDeLaVenta = (): RifaAbierta[] => {
+    const lleva = articulos();
+    return [
+      rifas.frasco && (!lleva.length || lleva.some((x) => x.decantMl === null)) ? rifas.frasco : null,
+      rifas.decant && lleva.some((x) => x.decantMl !== null) ? rifas.decant : null,
+    ].filter((x): x is RifaAbierta => x !== null);
+  };
+  const rifasVigentes = () => (sinRifa.marcada() ? [] : rifasDeLaVenta());
   const cajaRifa = h("div");
+  function revisarRifa() {
+    const abiertas = rifasDeLaVenta();
+    vaciar(cajaRifa, ...abiertas.map(avisoRifa), ...(abiertas.length ? [sinRifa.elemento] : []));
+    if (rifasVigentes().length && cliente.tipo === "mostrador") cliente = { tipo: "existente", id: null };
+    pintarCliente();
+  }
   if (modo === "venta") {
-    void cargarRifaAbierta("frasco").then((a) => {
-      rifaAbierta = a?.rifa ?? null;
-      if (!a) return;
-      vaciar(cajaRifa, avisoRifa(a), sinRifa.elemento);
-      if (cliente.tipo === "mostrador") usarExistente(null);
-      else alCambiarCliente();
-    });
+    for (const tipo of ["frasco", "decant"] as const) {
+      void cargarRifaAbierta(tipo).then((a) => {
+        rifas[tipo] = a;
+        if (a) revisarRifa();
+      });
+    }
   }
   const cajaBuscaCliente = h("div", { clase: "venta-busca-cliente" }, buscaCliente.elemento, botonSinDatos);
   const campoCliente = h("div", { clase: "campo", dataset: { campo: "cliente" } }, cajaBuscaCliente, h("p", { clase: "campo-error", role: "alert" }));
@@ -337,14 +456,15 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     if (!PAGOS_SIN_DATOS.includes(pagoInicial)) elegirPago("venta-directa");
     alCambiarCliente();
   }
-  const clienteListo = () =>
-    cliente.tipo === "mostrador" || (cliente.tipo === "existente" && !!cliente.id) || (cliente.tipo === "nuevo" && cliente.nombre.trim().length > 1);
-
-  function alCambiarCliente() {
+  function pintarCliente() {
     campoCliente.hidden = cliente.tipo !== "existente";
-    botonSinDatos.hidden = cliente.tipo !== "existente" || !!cliente.id || rifaVigente() !== null;
+    botonSinDatos.hidden = cliente.tipo !== "existente" || !!cliente.id || rifasVigentes().length > 0;
     cajaNuevo.hidden = cliente.tipo !== "nuevo";
     cajaMostrador.hidden = cliente.tipo !== "mostrador";
+    refrescar();
+  }
+  function alCambiarCliente() {
+    pintarCliente();
     const c = clienteActual();
     if (c?.ciudad && !ciudad.value) ciudad.value = c.ciudad;
     armarDescuento();
@@ -374,6 +494,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
     pagoInicial = v;
     const r = radios.get(v);
     if (r) r.checked = true;
+    pintarTamano(); // el decant sale del frasco solo si se lo lleva
     refrescar();
   }
 
@@ -408,7 +529,8 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   function armarDescuento() {
     const c = clienteActual();
     // "mostrador" no es una persona: no tiene primera compra
-    const primera = cliente.tipo === "nuevo" || (cliente.tipo === "existente" && c !== null && !yaCompro(c));
+    // y la bienvenida es para un solo artículo: el primero de la venta
+    const primera = carrito.length === 0 && (cliente.tipo === "nuevo" || (cliente.tipo === "existente" && c !== null && !yaCompro(c)));
     const precio = Number(lista.value) || 0;
     descuento = controlDescuento({
       lista: () => Number(lista.value) || 0,
@@ -427,34 +549,35 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
   const resumenCobro = h("p", { clase: "resumen-cobro", "aria-live": "polite" });
   const totalBarra = h("span", { clase: "venta-barra-total" });
 
-  const datos = (): NuevoPedido => ({
-    clienteId: cliente.tipo === "nuevo" ? null : cliente.id,
-    presentacionId: presentacion?.presentacionId ?? null,
-    precioLista: lista.value === "" ? Number.NaN : Number(lista.value),
-    descuento: descuento.valor(),
+  const datos = (): VentaDeVarios => ({
+    articulos: articulos(),
     pagoInicial,
     anticipo: anticipo.value === "" ? Number.NaN : Number(anticipo.value),
     formaPago,
     ciudadEntrega: ciudad.value,
     notas: notas.value,
     notaInterna: notaInterna.value,
-    ...(decantMl ? { decantMl } : {}),
   });
 
   function refrescar() {
-    const d = datos();
-    const final = precioFinalDe(d);
-    const hay = Number.isFinite(final) && final > 0;
-    precioFinal.textContent = hay ? fmtPesos(final) : "—";
-    totalBarra.textContent = hay ? fmtPesos(final) : "";
-
+    // el artículo que se está eligiendo
+    const actual = articuloActual();
+    const precio = actual ? precioDeArticulo(actual) : Number.NaN;
+    const hayPrecio = Number.isFinite(precio) && precio > 0;
+    precioFinal.textContent = hayPrecio ? fmtPesos(precio) : "—";
     const costo = costoActual();
-    const g = presentacion && hay ? gananciaEstimada(final, costo) : null;
+    const g = presentacion && hayPrecio ? gananciaEstimada(precio, costo) : null;
     ganancia.className = `venta-ganancia${g !== null && g < 0 ? " perdida" : ""}`;
     ganancia.textContent =
       !presentacion ? "" :
       g === null ? "Este perfume no tiene costo registrado: no se puede calcular la ganancia." :
-      `Costo ${decantMl ? "aproximado " : ""}${fmtPesos(costo)} · Ganancia ${fmtPesos(g)} (${fmtPorcentaje(g / final)})`;
+      `Costo ${decantMl ? "aproximado " : ""}${fmtPesos(costo)} · Ganancia ${fmtPesos(g)} (${fmtPorcentaje(g / precio)})`;
+
+    // la venta completa
+    const lleva = articulos();
+    const total = totalDeArticulos(lleva);
+    const hay = lleva.length > 0 && Number.isFinite(total) && total > 0;
+    totalBarra.textContent = hay ? fmtPesos(total) : "";
 
     const fiado = pagoInicial === "fiado";
     filaAnticipo.hidden = pagoInicial !== "anticipo" && !fiado;
@@ -464,21 +587,113 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       b.classList.toggle("elegida", v === formaPago);
       b.setAttribute("aria-checked", v === formaPago ? "true" : "false");
     }
-    ayudaAnticipo.textContent = fiado ? "Si no dejó nada, déjalo vacío." : hay ? `Sugerido: ${fmtPesos(anticipoSugerido(final))}` : "";
+    ayudaAnticipo.textContent = fiado ? "Si no dejó nada, déjalo vacío." : hay ? `Sugerido: ${fmtPesos(anticipoSugerido(total))}` : "";
     const sinDatos = cliente.tipo === "mostrador";
-    for (const [v, r] of radios) r.disabled = (sinDatos && !PAGOS_SIN_DATOS.includes(v)) || (decantMl !== null && (v === "venta-directa" || v === "fiado"));
+    const despues = soloParaDespues();
+    for (const [v, r] of radios) r.disabled = (sinDatos && !PAGOS_SIN_DATOS.includes(v)) || (despues && seLoLleva(v));
 
-    const cobro = hay ? pagoInicialDe(d) : 0;
+    const cobro = !hay ? 0 : pagoInicial === "venta-directa" || pagoInicial === "completo" ? total : pagoInicial === "nada" ? 0 : Math.max(0, Number(anticipo.value) || 0);
+    const cuantos = lleva.length > 1 ? `${lleva.length} artículos, total ${fmtPesos(total)}. ` : "";
     resumenCobro.textContent =
       !hay ? "" :
-      pagoInicial === "nada" ? `Total ${fmtPesos(final)}. No se registra ningún pago.` :
-      pagoInicial === "anticipo" ? (cobro > 0 ? `Se registra un pago de ${fmtPesos(cobro)}; quedan ${fmtPesos(Math.max(0, final - cobro))} por cobrar.` : "") :
-      fiado ? `Fiado: te queda debiendo ${fmtPesos(Math.max(0, final - cobro))}${cobro > 0 ? ` (dejó ${fmtPesos(cobro)})` : ""}.${cliente.tipo === "nuevo" && !telNuevo.value.trim() ? " Anota su WhatsApp para poder recordarle." : ""}` :
-      `Se registra un pago de ${fmtPesos(final)}; no queda nada por cobrar.`;
-    boton.textContent = pagoInicial === "venta-directa" || fiado ? "Registrar venta" : "Registrar pedido";
+      cuantos + (
+        pagoInicial === "nada" ? `${cuantos ? "" : `Total ${fmtPesos(total)}. `}No se registra ningún pago.` :
+        pagoInicial === "anticipo" ? (cobro > 0 ? `Se registra un pago de ${fmtPesos(cobro)}${cuantos ? ", repartido entre todos" : ""}; quedan ${fmtPesos(Math.max(0, total - cobro))} por cobrar.` : "") :
+        fiado ? `Fiado: te queda debiendo ${fmtPesos(Math.max(0, total - cobro))}${cobro > 0 ? ` (dejó ${fmtPesos(cobro)})` : ""}.${cliente.tipo === "nuevo" && !telNuevo.value.trim() ? " Anota su WhatsApp para poder recordarle." : ""}` :
+        `Se registra un pago de ${fmtPesos(total)}; no queda nada por cobrar.`
+      );
+    boton.textContent = `${seLoLleva(pagoInicial) ? "Registrar venta" : "Registrar pedido"}${lleva.length > 1 ? ` (${lleva.length})` : ""}`;
   }
 
   // ---------------------------------------------------------- guardar
+  /** Revisa todo antes de guardar nada. */
+  function revisar(d: VentaDeVarios): { campo: string; mensaje: string }[] {
+    const lleva = seLoLleva(d.pagoInicial);
+    const p = d.articulos.flatMap((a, i) => {
+      const suyos = validarArticulo(a, lleva, frascoDe, d.articulos.slice(0, i));
+      const r = carrito[i];
+      // los ya agregados se marcan en la lista; el del buscador, en sus campos
+      return r ? suyos.map((x) => ({ campo: "articulos", mensaje: `${r.p.nombre} (${queEs(r)}): ${x.mensaje}` })) : suyos;
+    });
+    p.push(...validarCobroDeVarios(d, cliente), ...rifasVigentes().flatMap((r) => problemasPorRifa(r.rifa, cliente)));
+    return p.filter((x, i) => p.findIndex((y) => y.campo === x.campo) === i);
+  }
+
+  async function guardar() {
+    marcarErrores(form, []);
+    const d = datos();
+    const problemas = revisar(d);
+    if (problemas.length) {
+      marcarErrores(form, problemas);
+      return;
+    }
+    // todo en la lista: si algo falla a medias, ahí queda solo lo que falta
+    if (carrito.length && presentacion) {
+      carrito.push({ p: presentacion, a: d.articulos.at(-1)! });
+      buscaPerfume.elegir(null);
+      buscaPerfume.entrada.value = "";
+      pintarCarrito();
+    }
+    const conBoleto = { frasco: !sinRifa.marcada() && rifas.frasco !== null, decant: !sinRifa.marcada() && rifas.decant !== null };
+    const guardados: ArticuloGuardado[] = [];
+    let cobrado = 0;
+    const darBoletos = async () => {
+      // cada rifa por su lado: que una esté llena no le quita su boleto a la otra
+      for (const esDecant of [false, true]) {
+        const ids = guardados.filter((g) => g.esDecant === esDecant).map((g) => g.pedidoId);
+        if (ids.length && conBoleto[esDecant ? "decant" : "frasco"]) await darBoletoDeVenta(ids);
+      }
+    };
+    const refrescarDatos = async () => {
+      await recargarClientes().catch(() => {});
+      // se entregó: la base descontó piezas y ml
+      if (seLoLleva(d.pagoInicial)) await Promise.all([recargar().catch(() => {}), recargarDecants().catch(() => {})]);
+    };
+    try {
+      const clienteId = await conBotonOcupado(boton, "Guardando…", async () => {
+        const id = await guardarVentaDeVarios(d, cliente, servicios, frascoDe, {
+          // ya existe: si la venta falla y reintentas, no se duplica
+          alCrearCliente: (nuevo) => { cliente = cliente.tipo === "mostrador" ? { tipo: "mostrador", id: nuevo } : { tipo: "existente", id: nuevo }; },
+          alGuardar: (paso, g) => { guardados.push(...g); cobrado += paso.cobro; },
+        });
+        await refrescarDatos();
+        return id;
+      });
+      const uno = guardados.length === 1 ? guardados[0]!.pedidoId : null;
+      const que = seLoLleva(pagoInicial) ? "Venta" : "Pedido";
+      const fiado = pagoInicial === "fiado" ? " como fiado" : "";
+      avisar(uno ? `${que} #${uno} ${que === "Venta" ? "registrada" : "registrado"}${fiado}.` : `${guardados.length} artículos registrados${fiado} (${fmtPesos(totalDeArticulos(d.articulos))}).`, "exito");
+      await darBoletos();
+      navegar(uno ? `#/pedidos/${uno}` : cliente.tipo === "mostrador" ? "#/pedidos" : `#/clientes/${clienteId}`);
+    } catch (err) {
+      await refrescarDatos();
+      // si el cliente nuevo ya se creó, se muestra elegido
+      if (cliente.tipo === "existente" && cliente.id && !buscaCliente.elegido()) {
+        const id = cliente.id;
+        const o = opcionesDeCliente(estado.clientes).find((x) => x.dato.id === id);
+        if (o) usarExistente(o);
+      }
+      if (guardados.length) {
+        // una parte sí quedó: se quita de la lista y del pago, y lo que falta se puede volver a guardar
+        const ya = new Set(guardados.map((g) => g.indice));
+        carrito.splice(0, carrito.length, ...carrito.filter((_, i) => !ya.has(i)));
+        if (pagoInicial === "anticipo" || pagoInicial === "fiado") {
+          const queda = Math.round(((Number(anticipo.value) || 0) - cobrado) * 100) / 100;
+          anticipo.value = queda > 0 ? String(queda) : "";
+        }
+        notas.value = "";
+        notaInterna.value = "";
+        cambioElCarrito();
+        const mensaje = `Se ${guardados.length === 1 ? "guardó 1 artículo" : `guardaron ${guardados.length} artículos`}, pero falló lo que sigue en la lista: ${mensajeDe(err).replace(/[.\s]*$/, "")}. Vuelve a guardar solo lo que falta.`;
+        marcarErrores(form, [{ campo: "articulos", mensaje }]);
+        avisar(mensaje, "error");
+        await darBoletos();
+      } else if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
+      else avisar(mensajeDe(err), "error");
+      if (esDeSesion(err)) alSesionVencida();
+    }
+  }
+
   const form: HTMLFormElement = h(
     "form",
     {
@@ -487,43 +702,7 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
       al: {
         submit: async (e) => {
           e.preventDefault();
-          marcarErrores(form, []);
-          const conBoleto = rifaVigente() !== null;
-          const porRifa = problemasPorRifa(rifaVigente(), cliente);
-          if (porRifa.length) {
-            marcarErrores(form, porRifa);
-            return;
-          }
-          try {
-            const r = await conBotonOcupado(boton, "Guardando…", async () => {
-              const r = await servicios.ventas.registrarVenta(datos(), cliente, (id) => {
-                // ya existe: si la venta falla y reintentas, no se duplica
-                cliente = cliente.tipo === "mostrador" ? { tipo: "mostrador", id } : { tipo: "existente", id };
-              });
-              await recargarClientes();
-              // se entregó: la base descontó una pieza, se refresca el catálogo
-              if (pagoInicial === "venta-directa" || pagoInicial === "fiado") await recargar().catch(() => {});
-              return r;
-            });
-            avisar(
-              pagoInicial === "fiado" ? `Venta #${r.pedidoId} registrada como fiado.` :
-              pagoInicial === "venta-directa" ? `Venta #${r.pedidoId} registrada.` : `Pedido #${r.pedidoId} registrado.`,
-              "exito",
-            );
-            if (conBoleto) await darBoletoDeVenta(r.pedidoId);
-            navegar(`#/pedidos/${r.pedidoId}`);
-          } catch (err) {
-            if (cliente.tipo !== "nuevo") await recargarClientes().catch(() => {});
-            // si el cliente nuevo ya se creó, se muestra elegido
-            if (cliente.tipo === "existente" && cliente.id && !buscaCliente.elegido()) {
-              const id = cliente.id;
-              const o = opcionesDeCliente(estado.clientes).find((x) => x.dato.id === id);
-              if (o) usarExistente(o);
-            }
-            if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
-            else avisar(mensajeDe(err), "error");
-            if (esDeSesion(err)) alSesionVencida();
-          }
+          await guardar();
         },
       },
     },
@@ -542,13 +721,13 @@ export function vistaVenta(modo: ModoAlta, clienteInicial: number | null, navega
         modo === "venta"
           ? h("a", { clase: "enlace", href: "#/pedidos/nuevo" }, "¿Es un pedido para conseguir?")
           : h("a", { clase: "enlace", href: "#/venta" }, "¿Es una venta en el momento?"),
-        h("a", { clase: "enlace", href: "#/decants" }, "¿Es un decant?"),
       ),
     ),
     h(
       "section",
       { clase: "panel panel-angosto venta-paso" },
       h("h2", { clase: "venta-paso-titulo" }, h("span", { clase: "venta-num" }, "1"), "¿Qué se llevó?"),
+      cajaCarrito,
       h("div", { clase: "campo", dataset: { campo: "presentacion" } }, buscaPerfume.elemento, h("p", { clase: "campo-error", role: "alert" })),
       detallePrecio,
     ),

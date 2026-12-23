@@ -2,7 +2,6 @@
 import type { EstadoPedido, FiltroPedidos, FormaPago, OrdenDePedidos, PagoDePedidos, PedidoAdmin, VistaDePedidos } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
-  esFiado,
   esDecantPorEntregar,
   ESTADOS,
   advertenciaAlAvanzar,
@@ -15,6 +14,8 @@ import {
   FORMAS_PAGO,
   descuentoBienvenida,
   esPrimeraCompra,
+  puedeCambiarPrecio,
+  cambioDePrecio,
 } from "../../negocio/ventas";
 import {
   FILTRO_INICIAL,
@@ -32,6 +33,7 @@ import { cargarPedido, estado, servicios } from "../estado";
 import { avisar, campo, cargando, estadoDeError, icono, iconoWhatsApp, confirmar, conBotonOcupado, fmtPesos, h, marcarErrores, selector, vaciar } from "../ui";
 import { darBoletoDeVenta } from "../rifa-en-venta";
 import { enlaceVolver } from "../navegacion";
+import { formularioCambiarCliente } from "../cambiar-cliente";
 import { cargarLogosDeMarca, logoDeMarca, nombreDeEtiqueta, preferencias, tarjetaEtiqueta } from "../etiqueta";
 import { armarEtiqueta } from "../../negocio/etiquetas";
 import { miniatura } from "./catalogo";
@@ -460,6 +462,7 @@ export function vistaPedidos(alSesionVencida: () => void): HTMLElement {
 export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: () => void; alSesionVencida: () => void }): void {
   const cajon = h("dialog", { clase: "cajon", "aria-label": `Pedido #${inicial.id}` });
   let cambio = false;
+  let cambiandoCliente = false;
 
   async function refrescar() {
     cambio = true;
@@ -511,6 +514,7 @@ export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: ()
           miniatura(p.imagenUrl, "", "mini mini-grande"),
           h("div", null, h("p", { clase: "renglon-marca" }, p.marca ?? ""), h("p", { clase: "cajon-titulo" }, p.perfume ?? "Perfume no disponible"), h("p", { clase: "producto-detalle" }, `${p.decantMl ? "Decant de " : ""}${p.ml ? `${p.ml} ml · ` : ""}${fmtPesos(p.precioPactado)}${p.descuento > 0 ? ` (descuento ${fmtPesos(p.descuento)})` : ""}`)),
         ),
+        puedeCambiarPrecio(p) ? cambiarPrecio(p, refrescar, opciones.alSesionVencida) : null,
         h("p", { clase: "cajon-ayuda" }, ESTADOS[p.estado].ayuda),
         h("div", { clase: "cajon-acciones" }, botonAvanzar(p, () => void refrescar(), opciones.alSesionVencida), cancelar),
         h(
@@ -524,7 +528,16 @@ export function abrirVistaRapida(inicial: PedidoAdmin, opciones: { alCambiar: ()
             { clase: "cajon-acciones" },
             wa ? h("a", { clase: "boton boton-fantasma boton-chico", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "WhatsApp") : h("span", { clase: "producto-detalle" }, "Sin teléfono"),
             h("a", { clase: "boton boton-fantasma boton-chico", href: `#/clientes/${p.clienteId}`, al: { click: () => cajon.close() } }, "Ver cliente"),
+            p.estado === "cancelado" ? null : h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => { cambiandoCliente = true; pintar(p); } } }, "Cambiar cliente"),
           ),
+          cambiandoCliente
+            ? formularioCambiarCliente({
+                pedidos: [p],
+                alTerminar: async () => { cambiandoCliente = false; await refrescar(); },
+                alCancelar: () => { cambiandoCliente = false; pintar(p); },
+                alSesionVencida: opciones.alSesionVencida,
+              })
+            : null,
         ),
         panelPagos(p, refrescar, opciones.alSesionVencida),
         p.notaInterna ? h("section", { clase: "cajon-seccion" }, h("h3", null, "Nota interna"), h("p", { clase: "cajon-nota" }, p.notaInterna)) : null,
@@ -598,6 +611,68 @@ export function selectorForma(valor: FormaPago | "" = ""): HTMLSelectElement {
     valor,
     () => {},
   );
+}
+
+/** "Cambiar precio" dentro del cajón: se escribe en cuánto se lo dejaste y lo que debe se recalcula. */
+function cambiarPrecio(p: PedidoAdmin, alCambiar: () => Promise<void>, alSesionVencida: () => void): HTMLElement {
+  const precio = h("input", { type: "number", inputmode: "decimal", min: 0, step: 10, value: p.precioPactado });
+  const resumen = h("p", { clase: "panel-ayuda", "aria-live": "polite" });
+  const guardar = h("button", { type: "submit", clase: "boton boton-primario boton-chico" }, "Guardar precio");
+  const nuevo = () => (precio.value.trim() === "" ? Number.NaN : Number(precio.value));
+  const calcular = () => {
+    const n = nuevo();
+    if (!(n > 0) || n < p.anticipo) {
+      resumen.textContent = p.anticipo > 0 ? `Ya te pagó ${fmtPesos(p.anticipo)}: el precio no puede quedar por debajo.` : "Escribe el precio que le diste.";
+      return;
+    }
+    const c = cambioDePrecio(p, n);
+    const falta = n - p.anticipo;
+    resumen.textContent = `${c.descuento > 0 ? `Descuento de ${fmtPesos(c.descuento)}. ` : ""}${falta > 0 ? `Queda debiendo ${fmtPesos(falta)}.` : "Queda pagado."}`;
+  };
+  precio.addEventListener("input", () => { marcarErrores(form, []); calcular(); });
+  calcular();
+
+  const abrir = h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => mostrar(true) } }, "Cambiar precio");
+  const form: HTMLFormElement = h(
+    "form",
+    {
+      clase: "cajon-precio",
+      novalidate: true,
+      hidden: true,
+      al: {
+        submit: async (e) => {
+          e.preventDefault();
+          marcarErrores(form, []);
+          try {
+            await conBotonOcupado(guardar, "Guardando…", async () => {
+              await servicios.ventas.guardarCambios(p, cambioDePrecio(p, nuevo()));
+              await alCambiar();
+            });
+            avisar(`Pedido #${p.id}: el precio quedó en ${fmtPesos(nuevo())}.`, "exito");
+          } catch (err) {
+            if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
+            else avisar(mensajeDe(err), "error");
+            if (esDeSesion(err)) alSesionVencida();
+          }
+        },
+      },
+    },
+    campo("¿En cuánto se lo dejaste?", precio, { nombre: "precio" }),
+    resumen,
+    h("div", { clase: "cajon-acciones" }, guardar, h("button", { type: "button", clase: "boton boton-fantasma boton-chico", al: { click: () => mostrar(false) } }, "Cancelar")),
+  );
+  function mostrar(si: boolean) {
+    form.hidden = !si;
+    abrir.hidden = si;
+    if (si) precio.select();
+    else {
+      precio.value = String(p.precioPactado);
+      marcarErrores(form, []);
+      calcular();
+      abrir.focus();
+    }
+  }
+  return h("div", { clase: "cajon-cambiar-precio" }, abrir, form);
 }
 
 /** Cobros del pedido: lista, "Pagó todo" y registrar un abono. */
@@ -709,7 +784,7 @@ export function vistaPedido(id: number, navegar: (r: string) => void, alSesionVe
   }
   const cerrado = !esActivo(p.estado);
   // un fiado ya se entregó pero todavía debe: su precio y descuento sí se pueden corregir
-  const precioFijo = cerrado && !esFiado(p);
+  const precioFijo = !puedeCambiarPrecio(p);
   const num = (v: string) => (v.trim() === "" ? Number.NaN : Number(v));
 
   // precio de lista = lo que pagó el pedido + lo que se le descontó

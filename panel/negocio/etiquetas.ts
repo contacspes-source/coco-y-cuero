@@ -21,6 +21,7 @@ import type { Bitmap, ImpresoraEtiquetas, PasoDeImpresion, RepositorioLogosMarca
 import { ImpresoraNiimbotBluetooth } from "../datos/impresora-niimbot";
 import { RepositorioLogosMarcaSupabase } from "../datos/repositorio-logos-marca";
 import { fmtMl } from "./decants";
+import { nombreSinTester } from "./tester";
 
 export type { Bitmap } from "../datos/contratos";
 
@@ -140,6 +141,8 @@ export interface DatosDeEtiqueta {
   logoMarca?: string | null;
   /** si viene, es etiqueta de precios (un precio por tamaño de decant) y no lleva ml ni fecha */
   precios?: PrecioEnEtiqueta[];
+  /** nada más el nombre: ni marca, ni ml, ni fecha, ni precio, ni logo */
+  soloNombre?: boolean;
 }
 
 export interface PrecioEnEtiqueta {
@@ -159,10 +162,13 @@ export const ML_PRECIOS = 0;
  */
 export const ML_BOTELLA = -1;
 
-/** El precio de la botella como una sola columna: "100 ml · EDP" / "$950". */
-export function precioDeBotella(ml: number, precio: number, tipo?: string | null): PrecioEnEtiqueta[] {
+/** Y con este, la que lleva SOLO el nombre del perfume, sin importar los campos elegidos. */
+export const ML_NOMBRE = -2;
+
+/** El precio de la botella como una sola columna: "100 ml · EDP" / "$950". Si es tester, lo dice ahí mismo. */
+export function precioDeBotella(ml: number, precio: number, tipo?: string | null, tester = false): PrecioEnEtiqueta[] {
   if (!(precio > 0)) return [];
-  return [{ titulo: [fmtMl(ml), tipo?.trim() || null].filter(Boolean).join(" · "), precio }];
+  return [{ titulo: [tester ? "TESTER" : null, fmtMl(ml), tipo?.trim() || null].filter(Boolean).join(" · "), precio }];
 }
 
 /**
@@ -179,6 +185,7 @@ const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDi
 /** Arma la etiqueta con los campos elegidos. `fecha` como Date o "AAAA-MM-DD". */
 export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date | string = new Date()): TextoEtiqueta {
   const limpio = (t: string) => t.trim().replace(/\s+/g, " ");
+  if (d.soloNombre) return { nombre: limpio(d.nombre), detalle: "" };
   const nombre = limpio(`${d.nombre}${c.concentracion && d.tipo ? ` ${d.tipo}` : ""}`);
   const detalle = d.precios?.length ? "" : [
     c.ml ? fmtMl(d.ml) : null,
@@ -207,17 +214,17 @@ export type NombresEtiqueta = Record<string, string>;
 
 export const MAX_NOMBRE_ETIQUETA = 40;
 
-/** El nombre que va impreso: el que pusiste tú o, si no, el del catálogo. */
+/** El nombre que va impreso: el que pusiste tú o, si no, el del catálogo (sin la palabra "Tester"; la botella lo dice junto al precio). */
 export function nombreEnEtiqueta(perfumeId: number, nombreCatalogo: string, nombres: NombresEtiqueta): string {
   const propio = nombres[String(perfumeId)]?.trim();
-  return propio ? propio : nombreCatalogo;
+  return propio ? propio : nombreSinTester(nombreCatalogo);
 }
 
 /** Guarda (o borra, si lo dejas vacío o igual al del catálogo) el nombre propio. Regresa un objeto nuevo. */
 export function cambiarNombreEtiqueta(nombres: NombresEtiqueta, perfumeId: number, nombreCatalogo: string, nuevo: string): NombresEtiqueta {
   const limpio = nuevo.trim().replace(/\s+/g, " ").slice(0, MAX_NOMBRE_ETIQUETA);
   const r = { ...nombres };
-  if (!limpio || limpio === nombreCatalogo.trim()) delete r[String(perfumeId)];
+  if (!limpio || limpio === nombreCatalogo.trim() || limpio === nombreSinTester(nombreCatalogo)) delete r[String(perfumeId)];
   else r[String(perfumeId)] = limpio;
   return r;
 }

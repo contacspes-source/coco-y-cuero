@@ -6,6 +6,7 @@
  */
 import type { ClienteAdmin, Perfume } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
+import { esTester } from "./tester";
 import { textoExistencia } from "./precios-costos";
 
 /** Lo que muestra el buscador por cada resultado. */
@@ -84,8 +85,8 @@ export function opcionesDePerfume(perfumes: Perfume[]): OpcionDeBusqueda<Present
       p.presentaciones.map((pr) => ({
         clave: String(pr.id),
         titulo: `${p.marca} ${p.nombre}`,
-        detalle: `${pr.ml} ml · ${pesos(pr.precioVenta)}${pr.existencia == null ? "" : ` · ${textoExistencia(pr.existencia)}`}${p.publicado ? "" : " · oculto en la página"}`,
-        pajar: sinAcentos(`${p.marca} ${p.nombre} ${p.nombre} ${pr.ml}ml ${pr.ml} ml`),
+        detalle: `${esTester(p.nombre) ? "Tester · " : ""}${pr.ml} ml · ${pesos(pr.precioVenta)}${pr.existencia == null ? "" : ` · ${textoExistencia(pr.existencia)}`}${p.publicado ? "" : " · oculto en la página"}`,
+        pajar: sinAcentos(`${p.marca} ${p.nombre} ${p.nombre} ${pr.ml}ml ${pr.ml} ml${esTester(p.nombre) ? " tester" : ""}`),
         tenue: !p.publicado,
         dato: {
           presentacionId: pr.id,

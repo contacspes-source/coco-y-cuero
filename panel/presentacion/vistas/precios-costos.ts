@@ -18,6 +18,7 @@ import {
   type FiltroPrecio,
   type RenglonPrecio,
 } from "../../negocio/precios-costos";
+import { CLASES, contarClases, esTester, parejas, testerDe, type ClasePerfume } from "../../negocio/tester";
 import { ganancia } from "../../negocio/precios";
 import { estado, recargar, servicios } from "../estado";
 import { avisar, confirmar, conBotonOcupado, fmtPesos, h, vaciar } from "../ui";
@@ -28,6 +29,7 @@ const POR_PAGINA = 40;
 // búsqueda, filtro y "ver más" se recuerdan al abrir un perfume y regresar
 let texto = "";
 let filtro: FiltroPrecio = "todos";
+let clase: ClasePerfume = "todos";
 let mostrar = POR_PAGINA;
 
 /** `dentro`: va como pestaña de Precios e inventario (sin su propia cabecera). */
@@ -38,6 +40,11 @@ export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false):
 
   const lista = h("div", { clase: "pc-lista", role: "list" });
   const contador = h("p", { clase: "contador" });
+  const clases = h("div", { clase: "pestanas pestanas-chicas pc-clases", role: "tablist", "aria-label": "Normales o tester" });
+  /** cada tester con su perfume normal (y al revés) */
+  let pares = new Map<number, RenglonPrecio>();
+  /** renglón con el alta de tester abierta */
+  let creando: number | null = null;
   const filtros = h("div", { clase: "pestanas", role: "tablist" });
   const estadoBarra = h("p", { clase: "barra-guardar-estado" });
   const descartar = h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => void descartarTodo() } }, "Descartar");
@@ -66,6 +73,8 @@ export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false):
 
   function renglon(r: RenglonPrecio): HTMLElement {
     const v = valoresDe(r, ediciones);
+    const soyTester = esTester(r.nombre);
+    const par = pares.get(r.presentacionId);
     const costo = h("input", { type: "text", inputmode: "decimal", value: v.costo ?? "", placeholder: "—", "aria-label": `Costo de ${r.marca} ${r.nombre} ${r.ml} ml` });
     const precio = h("input", { type: "text", inputmode: "decimal", value: Number.isFinite(v.precio) ? v.precio : "", "aria-label": `Precio de ${r.marca} ${r.nombre} ${r.ml} ml` });
     const piezas = h("input", { type: "text", inputmode: "numeric", value: v.piezas ?? "", placeholder: "—", title: "Vacío = sobre pedido (no llevas inventario)", "aria-label": `Piezas de ${r.marca} ${r.nombre} ${r.ml} ml` });
@@ -79,13 +88,25 @@ export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false):
         "div",
         { clase: "pc-nombre" },
         h("a", { href: `#/perfume/${r.perfumeId}`, clase: "renglon-titulo" }, `${r.marca} ${r.nombre}`),
-        h("p", { clase: "renglon-detalle" }, `${r.ml} ml${r.publicado ? "" : " · oculto"}`),
+        h(
+          "p",
+          { clase: "renglon-detalle" },
+          soyTester ? h("span", { clase: "chip-tester" }, "Tester") : null,
+          `${r.ml} ml${r.publicado ? "" : " · oculto"}`,
+          soyTester && par ? ` · normal ${fmtPesos(par.precio)}` : null,
+        ),
+        soyTester
+          ? null
+          : par
+            ? h("button", { type: "button", clase: "enlace pc-tester", al: { click: () => verTester(par) } }, `Ver tester ${fmtPesos(par.precio)}`)
+            : h("button", { type: "button", clase: "enlace pc-tester", "aria-expanded": String(creando === r.presentacionId), al: { click: () => { creando = creando === r.presentacionId ? null : r.presentacionId; pintarLista(); } } }, "＋ Tester"),
       ),
       h("label", { clase: "pc-campo" }, h("span", null, "Costo"), costo),
       h("label", { clase: "pc-campo" }, h("span", null, "Precio"), precio),
       h("label", { clase: "pc-campo pc-campo-piezas" }, h("span", null, "Piezas"), piezas),
       gan,
       error,
+      creando === r.presentacionId ? altaTester(r) : null,
     );
 
     const refrescar = () => {
@@ -128,7 +149,89 @@ export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false):
     return fila;
   }
 
+  /** Salta al tester de ese perfume (con la lista filtrada a él). */
+  function verTester(t: RenglonPrecio) {
+    texto = buscador.value = `${t.marca} ${t.nombre} ${t.ml} ml`;
+    clase = "tester";
+    filtro = "todos";
+    mostrar = POR_PAGINA;
+    pintarFiltros();
+    pintarLista();
+  }
+
+  /** Alta del tester ahí mismo: solo precio, costo y piezas; lo demás se copia del normal. */
+  function altaTester(r: RenglonPrecio): HTMLElement {
+    const entrada = (modo: "decimal" | "numeric", marcador: string) => h("input", { type: "text", inputmode: modo, autocomplete: "off", placeholder: marcador });
+    const costo = entrada("decimal", "$");
+    const precio = entrada("decimal", "$");
+    const piezas = entrada("numeric", "0");
+    const problema = h("p", { clase: "pc-tester-error", role: "alert" });
+    const crear = h("button", { type: "button", clase: "boton boton-primario boton-chico" }, "Crear tester");
+    async function alCrear() {
+      const p = leerNumero(precio.value);
+      const c = leerNumero(costo.value);
+      const pz = leerNumero(piezas.value);
+      const problemas = validarPrecioCosto(p, c, pz);
+      problema.textContent = problemas.map((x) => x.mensaje).join(" ");
+      const normal = estado.perfumes.find((x) => x.id === r.perfumeId);
+      if (problemas.length || p === null || !normal) return;
+      try {
+        const errorPiezas = await conBotonOcupado(crear, "Creando…", async () => {
+          const id = await servicios.catalogo.guardar(testerDe(estado.perfumes, normal, { ml: r.ml, precio: p, costo: c }));
+          creando = null; // ya existe: si algo falla después, no se debe crear otra vez
+          await recargar();
+          const nueva = estado.perfumes.find((x) => x.id === id)?.presentaciones.find((x) => x.ml === r.ml);
+          if (pz === null || !nueva) return null;
+          const g = await servicios.catalogo.guardarPreciosYCostos([], [{ presentacionId: nueva.id, piezas: pz }]);
+          await recargar();
+          return g.errorPiezas;
+        });
+        avisar(`Tester de ${r.nombre} creado en ${fmtPesos(p)} (oculto en la página). Ya sale en Etiquetas.`, "exito");
+        if (errorPiezas) avisar(`Pero no se guardaron las piezas: ${mensajeDe(errorPiezas)}`, "error");
+      } catch (e) {
+        avisar(mensajeDe(e), "error");
+        if (esDeSesion(e)) alSesionVencida();
+      }
+      pintarFiltros();
+      pintarLista();
+    }
+    crear.addEventListener("click", () => void alCrear());
+    const caja = h(
+      "div",
+      { clase: "pc-alta-tester", role: "group", "aria-label": `Tester de ${r.marca} ${r.nombre}` },
+      h("p", { clase: "pc-alta-titulo" }, h("strong", null, `Tester de ${r.nombre} · ${r.ml} ml`), h("span", null, `El normal se vende en ${fmtPesos(r.precio)}. La foto y los demás datos se copian.`)),
+      h("label", null, h("span", null, "Costo"), costo),
+      h("label", null, h("span", null, "Precio"), precio),
+      h("label", null, h("span", null, "Piezas"), piezas),
+      crear,
+      problema,
+    );
+    caja.addEventListener("input", () => { problema.textContent = ""; });
+    caja.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement) void alCrear();
+    });
+    setTimeout(() => costo.focus({ preventScroll: true }), 0);
+    return caja;
+  }
+
   function pintarFiltros() {
+    const cuantos = contarClases(renglonesDePrecio(estado.perfumes).map((r) => r.nombre));
+    vaciar(
+      clases,
+      ...(Object.entries(CLASES) as [ClasePerfume, string][]).map(([v, t]) =>
+        h(
+          "button",
+          {
+            type: "button",
+            role: "tab",
+            clase: `pestana${clase === v ? " activa" : ""}`,
+            "aria-selected": String(clase === v),
+            al: { click: () => { clase = v; mostrar = POR_PAGINA; pintarFiltros(); pintarLista(); } },
+          },
+          `${t} (${cuantos[v]})`,
+        ),
+      ),
+    );
     vaciar(
       filtros,
       ...(Object.entries(FILTROS_PRECIO) as [FiltroPrecio, string][]).map(([v, t]) =>
@@ -149,12 +252,13 @@ export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false):
 
   function pintarLista() {
     const todos = renglonesDePrecio(estado.perfumes);
-    const visibles = filtrarRenglones(todos, texto, filtro, ediciones);
+    const visibles = filtrarRenglones(todos, texto, filtro, ediciones, clase);
+    pares = parejas(todos);
     contador.textContent = `${visibles.length} ${visibles.length === 1 ? "presentación" : "presentaciones"}`;
     const pagina = visibles.slice(0, mostrar);
     vaciar(
       lista,
-      ...(pagina.length ? pagina.map(renglon) : [h("div", { clase: "vacio" }, h("p", null, filtro === "editados" ? "No hay cambios sin guardar." : "Nada coincide con la búsqueda."))]),
+      ...(pagina.length ? pagina.map(renglon) : [h("div", { clase: "vacio" }, h("p", null, filtro === "editados" ? "No hay cambios sin guardar." : clase === "tester" ? "Ningún tester coincide. Para agregar uno, busca el perfume en «Normales» y toca «＋ Tester»." : "Nada coincide con la búsqueda."))]),
       ...(visibles.length > mostrar
         ? [h("button", { type: "button", clase: "boton boton-fantasma pc-mas", al: { click: () => { mostrar += POR_PAGINA; pintarLista(); } } }, `Ver ${Math.min(POR_PAGINA, visibles.length - mostrar)} más`)]
         : []),
@@ -233,13 +337,13 @@ export function vistaPreciosCostos(alSesionVencida: () => void, dentro = false):
       dentro ? masivo : null,
     ),
     filtros,
-    h("div", { clase: "barra barra-sola" }, buscador),
+    h("div", { clase: "barra barra-sola pc-barra" }, buscador, clases),
     contador,
     lista,
     barra,
   );
   pintarFiltros();
   pintarLista();
-  if (estado.perfumes.length === 0) void recargar().then(pintarLista);
+  if (estado.perfumes.length === 0) void recargar().then(() => { pintarFiltros(); pintarLista(); });
   return vista;
 }

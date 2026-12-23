@@ -4,6 +4,8 @@
  * se le puede pasar un repositorio falso en memoria.
  */
 import type {
+  TarjetaDeCliente,
+  UsoDeRegalo,
   NotaDeCliente,
   UnionDeClientes,
   CambioDeExistencia,
@@ -124,6 +126,10 @@ export interface RepositorioVentas {
   registrarPago(pedidoId: number, monto: number, forma: FormaPago, nota: string): Promise<void>;
   eliminarPago(pagoId: number): Promise<void>;
   actualizarPedido(id: number, cambios: CambiosDePedido): Promise<void>;
+  /** Pasa pedidos a otro cliente, todos o ninguno. */
+  cambiarClienteDePedidos(ids: number[], clienteId: number): Promise<void>;
+  /** Boletos de esas ventas en rifas abiertas, a nombre del cliente nuevo. Las sorteadas no cambian. */
+  renombrarBoletosDePedidos(ids: number[], nombre: string, telefono: string | null): Promise<void>;
   guardarNotaInterna(pedidoId: number, nota: string | null): Promise<void>;
   /** null borra el costo registrado. */
   guardarCostoReal(pedidoId: number, costo: number | null): Promise<void>;
@@ -175,6 +181,18 @@ export interface RepositorioDecants {
   venderDecants(v: NuevaVentaDecants): Promise<number[]>;
   /** Borra una venta de decant (con pagos y costo) y regresa los ml al frasco. */
   borrarVenta(pedidoId: number): Promise<void>;
+}
+
+/** Tarjeta de sellos (migración 040). */
+export interface RepositorioLealtad {
+  /** La de un cliente, o todas con null. null = falta la migración. */
+  cargar(clienteId: number | null): Promise<TarjetaDeCliente[] | null>;
+  /** padrinoId null = quitarlo. La base revisa que sea un amigo nuevo. */
+  guardarPadrino(clienteId: number, padrinoId: number | null): Promise<void>;
+  /** Registra la entrega del regalo; devuelve el número de pedido. */
+  usarRegalo(u: UsoDeRegalo): Promise<number>;
+  /** Para quien entra con su teléfono y olvidó su contraseña. */
+  crearEnlaceContrasena(clienteId: number): Promise<{ codigo: string; venceEn: string }>;
 }
 
 export interface RepositorioRifas {

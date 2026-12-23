@@ -334,6 +334,16 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
     if ((revisar(r) as unknown[]).length === 0) throw traducirError({ code: "42501" });
   }
 
+  async cambiarClienteDePedidos(ids: number[], clienteId: number): Promise<void> {
+    const r = await supabase().from("pedido").update({ cliente_id: clienteId }).in("id", ids).select("id");
+    if ((revisar(r) as unknown[]).length === 0) throw traducirError({ code: "42501" });
+  }
+
+  async renombrarBoletosDePedidos(ids: number[], nombre: string, telefono: string | null): Promise<void> {
+    // con RLS, los boletos de rifas ya sorteadas simplemente no cambian
+    revisar(await supabase().from("rifa_boleto").update({ nombre: nombre.trim().slice(0, 80), telefono }).in("pedido_id", ids).select("numero"));
+  }
+
   async guardarNotaInterna(pedidoId: number, nota: string | null): Promise<void> {
     const tabla = supabase().from("pedido_nota_interna");
     const r = nota?.trim()

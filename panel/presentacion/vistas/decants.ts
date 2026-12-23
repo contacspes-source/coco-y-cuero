@@ -14,7 +14,8 @@
  */
 import type { FrascoDecant } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
-import { RECARGO_POR_OMISION, filtrarFrascos, fmtMl, frascoAbierto, capacidadFrasco } from "../../negocio/decants";
+import { EXTRA_POR_OMISION } from "../../../compartido/decants";
+import { filtrarFrascos, fmtMl, frascoAbierto, capacidadFrasco } from "../../negocio/decants";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import { crearBuscador } from "../buscador";
 import { cargarLogosDeMarca, subirNombresDeEsteAparato } from "../etiqueta";
@@ -329,16 +330,16 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
 
   // ================================================================ tamaños y precios
   function seccionTamanos(): HTMLElement {
-    const renglon = (t: { ml: number; recargo: number; costoEnvase: number; activo: boolean } | null) => {
+    const renglon = (t: { ml: number; extra: number; costoEnvase: number; activo: boolean } | null) => {
       const ml = h("input", { type: "number", min: 1, max: 100, step: 1, inputmode: "numeric", value: t ? String(t.ml) : "", disabled: !!t, "aria-label": "ml" });
-      const recargo = h("input", { type: "number", min: 0, max: 500, step: 1, inputmode: "numeric", value: t ? String(t.recargo) : String(RECARGO_POR_OMISION), "aria-label": "% extra" });
+      const extra = h("input", { type: "number", min: 0, max: 1000, step: 1, inputmode: "numeric", value: t ? String(t.extra) : String(EXTRA_POR_OMISION), "aria-label": "Pesos extra" });
       const envase = h("input", { type: "number", min: 0, step: 1, inputmode: "decimal", value: t ? String(t.costoEnvase) : "0", "aria-label": "Costo del atomizador" });
       const activo = h("input", { type: "checkbox", checked: t ? t.activo : true, "aria-label": "Se vende" });
       const guardar = h("button", { type: "button", clase: "boton boton-fantasma boton-chico" }, t ? "Guardar" : "Agregar");
       guardar.addEventListener("click", () =>
         void conBotonOcupado(guardar, "…", async () => {
           try {
-            await servicios.decants.guardarTamano({ ml: leer(ml.value), recargo: leer(recargo.value), costoEnvase: envase.value === "" ? 0 : leer(envase.value), activo: activo.checked });
+            await servicios.decants.guardarTamano({ ml: leer(ml.value), extra: leer(extra.value), costoEnvase: envase.value === "" ? 0 : leer(envase.value), activo: activo.checked });
             await recargarDecants();
             avisar("Tamaño guardado.", "exito");
             pintar();
@@ -348,7 +349,7 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
           }
         }),
       );
-      return h("tr", null, h("td", null, ml), h("td", null, recargo), h("td", null, envase), h("td", { clase: "centro" }, activo), h("td", null, guardar));
+      return h("tr", null, h("td", null, ml), h("td", null, extra), h("td", null, envase), h("td", { clase: "centro" }, activo), h("td", null, guardar));
     };
 
     const precios = estado.decants.precios
@@ -362,14 +363,14 @@ export function vistaDecants(alSesionVencida: () => void): HTMLElement {
       "section",
       { clase: "panel panel-angosto decant-tamanos" },
       h("h2", null, "Tamaños y precios"),
-      h("p", { clase: "campo-ayuda" }, "Precio sugerido = precio del frasco ÷ sus ml × ml del decant + el % extra, redondeado a decenas. El atomizador se suma al costo (no al precio)."),
+      h("p", { clase: "campo-ayuda" }, "Precio sugerido = precio del frasco ÷ sus ml × ml del decant + los pesos extra, redondeado a decenas. El atomizador se suma al costo (no al precio)."),
       h(
         "div",
         { clase: "decant-tabla-envoltura" },
         h(
           "table",
           { clase: "tabla-reporte decant-tabla" },
-          h("thead", null, h("tr", null, h("th", null, "ml"), h("th", null, "% extra"), h("th", null, "Atomizador $"), h("th", null, "Se vende"), h("th", null, ""))),
+          h("thead", null, h("tr", null, h("th", null, "ml"), h("th", null, "Extra $"), h("th", null, "Atomizador $"), h("th", null, "Se vende"), h("th", null, ""))),
           h("tbody", null, ...estado.decants.tamanos.map((t) => renglon(t)), renglon(null)),
         ),
       ),

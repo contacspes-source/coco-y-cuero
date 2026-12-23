@@ -11,19 +11,19 @@ import {
   costoDecant,
   decantsQueSalen,
   precioDecant,
-  precioSugeridoDecant,
   mlEnVenta,
   resumenDecants,
   totalDecants,
   validarVentaDecant,
   validarVentaDecants,
 } from "../panel/negocio/decants";
+import { precioSugeridoDecant } from "../compartido/decants";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 
 const datos: DatosDecants = {
   tamanos: [
-    { ml: 5, recargo: 25, costoEnvase: 12, activo: true },
-    { ml: 10, recargo: 20, costoEnvase: 15, activo: true },
+    { ml: 5, extra: 10, costoEnvase: 12, activo: true },
+    { ml: 10, extra: 10, costoEnvase: 15, activo: true },
   ],
   precios: [{ perfumeId: 7, ml: 10, precio: 150 }],
   frascos: [{ id: 1, presentacionId: 70, mlInicial: 100, mlRestante: 42, costo: 600, abiertoEn: "2026-11-29T18:00:00Z", sinMedir: false, mlVendido: 58 }],
@@ -45,22 +45,27 @@ const venta = (v: Partial<NuevaVentaDecant> = {}): NuevaVentaDecant => ({
 });
 
 describe("precio sugerido (lo que pidió Jorge)", () => {
-  test("frasco de 100 ml a $900: 10 ml = 90 + 20 % → $110", () => {
-    expect(precioSugeridoDecant(900, 100, 10, 20)).toBe(110);
+  test("frasco de 100 ml a $1,200: 10 ml = 120 + 10 → $130 y 5 ml = 60 + 10 → $70", () => {
+    expect(precioSugeridoDecant(1200, 100, 10, 10)).toBe(130);
+    expect(precioSugeridoDecant(1200, 100, 5, 10)).toBe(70);
   });
-  test("5 ml = 45 + 25 % → $60", () => {
-    expect(precioSugeridoDecant(900, 100, 5, 25)).toBe(60);
+  test("en uno caro solo se suman $10, no un porcentaje", () => {
+    expect(precioSugeridoDecant(5000, 100, 10, 10)).toBe(510); // antes $600
+  });
+  test("los pesos extra se pueden cambiar por tamaño y se redondea a decenas", () => {
+    expect(precioSugeridoDecant(1200, 100, 10, 20)).toBe(140);
+    expect(precioSugeridoDecant(900, 100, 5, 10)).toBe(60); // 55
   });
   test("sin precio o sin ml no sugiere nada", () => {
-    expect(precioSugeridoDecant(0, 100, 5, 25)).toBe(0);
-    expect(precioSugeridoDecant(900, 0, 5, 25)).toBe(0);
+    expect(precioSugeridoDecant(0, 100, 5, 10)).toBe(0);
+    expect(precioSugeridoDecant(900, 0, 5, 10)).toBe(0);
   });
-  test("usa el precio guardado del perfume si existe, si no el sugerido con el % del tamaño", () => {
-    expect(precioDecant(datos, { perfumeId: 7, precio: 900, ml: 100 }, 10)).toEqual({ precio: 150, fijo: true, sugerido: 110 });
+  test("usa el precio guardado del perfume si existe, si no el sugerido con el extra del tamaño", () => {
+    expect(precioDecant(datos, { perfumeId: 7, precio: 900, ml: 100 }, 10)).toEqual({ precio: 150, fijo: true, sugerido: 100 });
     expect(precioDecant(datos, { perfumeId: 7, precio: 900, ml: 100 }, 5)).toEqual({ precio: 60, fijo: false, sugerido: 60 });
   });
-  test("un tamaño que no está en la tabla usa 25 %", () => {
-    expect(precioDecant(datos, { perfumeId: 8, precio: 1000, ml: 100 }, 3).precio).toBe(40); // 30 × 1.25 = 37.5
+  test("un tamaño que no está en la tabla suma $10", () => {
+    expect(precioDecant(datos, { perfumeId: 8, precio: 1000, ml: 100 }, 3).precio).toBe(40);
   });
 });
 

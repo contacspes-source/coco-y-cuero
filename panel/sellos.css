@@ -1,0 +1,41 @@
+/* Tarjeta de sellos (presentacion/sellos.ts y vistas/sellos.ts) */
+.sellos { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; max-width: 340px; }
+.sello { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1.5px dashed var(--linea-fuerte); color: var(--tinta-tenue); font-size: 12px; }
+.sello.lleno { border: 0; background: var(--cuero); color: var(--crema); font-size: 14px; }
+.sello.de-amigo { background: var(--caramelo); color: var(--ebano); }
+.sellos.chicos { max-width: 220px; gap: 4px; }
+.sellos.chicos .sello { font-size: 10px; }
+
+.sellos-ficha { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.sellos-ficha .sellos { width: 100%; }
+.sellos-texto { margin: 0; font-size: 14px; line-height: 1.45; }
+.sellos-ficha .panel-ayuda { margin: 0; }
+.sellos-wa { display: inline-flex; align-items: center; gap: 6px; }
+
+.sellos-regalo { width: 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--ebano); color: var(--crema); }
+.sellos-regalo p { margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.sellos-regalo p span { font-size: 12.5px; opacity: 0.75; }
+.sellos-regalo .boton-primario { background: var(--caramelo); color: var(--ebano); }
+.sellos-regalo .boton-primario:hover:not(:disabled) { background: var(--crema); }
+
+.sellos-dialogo { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.sellos-form { display: flex; flex-direction: column; gap: 12px; min-height: 260px; }
+.sellos-form .panel-ayuda, .sellos-cuenta { margin: 0; }
+.sellos-cuenta { font-weight: 500; }
+.sellos-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.sellos-opcion { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--linea-fuerte); background: var(--papel); color: var(--tinta); font: inherit; cursor: pointer; }
+.sellos-opcion.activa { background: var(--ebano); border-color: var(--ebano); color: var(--crema); }
+.sellos-opcion:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.sellos-aviso p { margin: 0; text-align: left; }
+.sellos-aviso { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.sellos-aviso-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.sellos-lista { list-style: none; margin: 0; padding: 0; }
+.sellos-lista li:not(.sello) { display: grid; grid-template-columns: minmax(0, 1fr) 220px 160px; align-items: center; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--linea); }
+.sellos-lista-quien { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sellos-lista li > .boton, .sellos-lista li > .producto-detalle { justify-self: end; }
+@media (max-width: 760px) {
+  .sellos-lista li:not(.sello) { grid-template-columns: 1fr auto; gap: 10px; }
+  .sellos-lista-quien { grid-column: 1 / -1; }
+}
