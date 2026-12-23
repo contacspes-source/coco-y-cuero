@@ -835,7 +835,7 @@ export function abrirEntrar(continuar?: () => void, aviso?: string, correo = "")
             if (quien && "telefono" in quien) {
               vaciar(
                 error,
-                document.createTextNode("Te mandamos un enlace para poner otra contraseña. "),
+                document.createTextNode("Pídenos un enlace para poner otra contraseña. "),
                 h("a", { clase: "enlace cta-error-accion", target: "_blank", rel: "noopener", href: linkWhatsApp(`Hola, olvidé mi contraseña de Coco & Cuero. Mi WhatsApp es ${telefonoLegible(quien.telefono)}.`) }, "Pedirlo por WhatsApp"),
               );
               return;

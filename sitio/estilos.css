@@ -1065,19 +1065,19 @@ html.con-hoja{overflow:hidden}
 
 /* tarjeta de sellos (presentacion/sellos.ts) */
 .sellos{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;list-style:none;margin:0;padding:0}
-.sello{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1.5px dashed var(--linea-fuerte);font-size:14px;color:var(--cuero)}
-.sello.lleno{border:0;background:var(--caramelo);color:var(--ebano)}
+.casilla{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1.5px dashed var(--linea-fuerte);font-size:14px;color:var(--cuero)}
+.casilla.lleno{border:0;background:var(--caramelo);color:var(--ebano)}
 .tarjeta-sellos{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:22px;background:var(--ebano);color:var(--crema)}
 .tarjeta-sellos p,.tarjeta-sellos h3{margin:0}
 .tarjeta-sellos h3{font-family:var(--display);font-size:28px;font-weight:500;line-height:1.1;text-wrap:balance}
-.tarjeta-sellos .sello{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
-.tarjeta-sellos .sello.lleno{color:var(--ebano)}
+.tarjeta-sellos .casilla{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
+.tarjeta-sellos .casilla.lleno{color:var(--ebano)}
 .tarjeta-rotulo{font-size:14px;color:var(--caramelo)}
 .tarjeta-texto{font-size:14.5px;line-height:1.5}
 .tarjeta-nota{font-size:13px;line-height:1.5;color:rgba(248,241,232,.75)}
 .enlace-sellos{padding:16px;border-radius:22px;background:var(--ebano)}
-.enlace-sellos .sello{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
-.enlace-sellos .sello.lleno{color:var(--ebano)}
+.enlace-sellos .casilla{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
+.enlace-sellos .casilla.lleno{color:var(--ebano)}
 .cta-bloque{padding:18px;border:1px solid var(--linea);border-radius:22px;background:var(--papel)}
 .cta-bloque h3{margin:0 0 4px;font-family:var(--display);font-size:23px;font-weight:500}
 .cta-bloque-texto{margin:0 0 14px;font-size:14.5px;color:var(--tinta-suave)}
@@ -1085,7 +1085,7 @@ html.con-hoja{overflow:hidden}
 .invita-otros .boton{flex:1}
 .invita-qr{margin-top:14px;text-align:center}
 .invita-qr[hidden]{display:none}
-.invita-qr svg{width:min(220px,70%);background:#fff;border-radius:var(--radio)}
+.invita-qr svg{width:min(220px,70%);height:auto;aspect-ratio:1;stroke:none;background:#fff;border-radius:var(--radio)}
 .amigos,.otra-vez{list-style:none;margin:14px 0 0;padding:0}
 .amigos li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--linea);font-size:14.5px}
 .amigo-listo{color:var(--verde)}

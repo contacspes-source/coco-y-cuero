@@ -26,6 +26,8 @@
 .qrc-aviso p { margin: 0; font-size: 14px; color: var(--tinta); }
 .qrc-aviso .boton { flex: none; }
 .panel .qrc-aviso { margin: 14px 0 0; }
+/* en la columna angosta de Venta rápida, el botón va debajo del texto */
+.rapida-exito .qrc-aviso, .rapida-ticket .qrc-aviso { flex-direction: column; align-items: stretch; text-align: left; }
 @media (max-width: 680px) {
   .qrc-aviso { flex-direction: column; align-items: stretch; text-align: left; }
 }

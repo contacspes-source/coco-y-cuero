@@ -20,7 +20,7 @@ export function circulos(sellos: number, meta: number, lista: TarjetaSellos["lis
     { clase: "sellos", role: "img", "aria-label": `${sellos} de ${meta} sellos` },
     Array.from({ length: meta }, (_, i) => {
       const s = lista[i];
-      return h("li", { clase: `sello${i < sellos ? " lleno" : ""}`, title: s ? [TITULO[s.tipo], s.nombre].filter(Boolean).join(" · ") : null }, i < sellos ? "✓" : i === meta - 1 ? "★" : "");
+      return h("li", { clase: `casilla${i < sellos ? " lleno" : ""}`, title: s ? [TITULO[s.tipo], s.nombre].filter(Boolean).join(" · ") : null }, i < sellos ? "✓" : i === meta - 1 ? "★" : "");
     }),
   );
 }
@@ -82,7 +82,7 @@ function invitar(t: MiTarjeta): HTMLElement {
     "section",
     { clase: "cta-bloque" },
     h("h3", null, "Invita y suma"),
-    h("p", { clase: "cta-bloque-texto" }, "Cuando un amigo compre su primer decant, ganas un sello. Él empieza su propia tarjeta con uno."),
+    h("p", { clase: "cta-bloque-texto" }, "Cuando un amigo compre su primer decant, ganas un sello. Al crear su cuenta, tu amigo empieza su propia tarjeta con uno."),
     h("a", { clase: "boton boton-oscuro boton-ancho", target: "_blank", rel: "noopener", href: `https://wa.me/?text=${encodeURIComponent(texto)}` }, "Invitar por WhatsApp"),
     h("div", { clase: "invita-otros" }, ver, copiar),
     caja,

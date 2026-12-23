@@ -113,6 +113,7 @@ puede entrar ni registrarse**.
 | **Providers → Email → Minimum password length** | `8` | Igual que el código |
 | **Providers → Email → Password requirements** | *Letters and digits* | Igual que el código |
 | **Providers → Email → Prevent use of leaked passwords** | Solo en plan Pro; en el plan gratis Supabase no deja activarlo | Rechazaría contraseñas que ya aparecieron en filtraciones (HaveIBeenPwned). Mientras no se tenga, la compensación es una contraseña de admin larga y única (§3.5) |
+| **Providers → Phone** | Activado, con *Enable phone confirmations* **apagado**. Solo **después** de aplicar la migración 040 | El cliente entra con teléfono y contraseña sin pagar SMS. El teléfono lo comprueba el enlace de un solo uso que se manda a su WhatsApp: el trigger de la 040 rechaza cualquier registro con teléfono que no traiga ese enlace |
 | **Attack Protection → Enable Captcha protection** | Turnstile + secreto (§3.1) | Frena registro masivo y fuerza bruta |
 | **Rate Limits** | Revisa que *Emails sent per hour* no sea más alto de lo que necesitas (30/h con SMTP propio está bien). Ojo: Supabase **no** limita por IP el registro ni el login con correo y contraseña; solo limita cuántos correos manda por hora y los inicios anónimos | Es la segunda barrera para el registro masivo (cada registro manda un correo). Para el login, la única barrera es el CAPTCHA |
 | **URL Configuration → Site URL** | `https://cocoycuero.com` | A dónde vuelven los enlaces de correo |
