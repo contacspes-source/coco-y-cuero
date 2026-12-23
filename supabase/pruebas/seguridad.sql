@@ -5,7 +5,7 @@
 -- Supabase y ejecútalo. Todo corre dentro de una transacción que
 -- termina en ROLLBACK, así que NO deja datos de prueba.
 --
--- Resultado esperado: las 287 filas con estado = 'OK' (la numeración salta del 8 al 11).
+-- Resultado esperado: las 328 filas con estado = 'OK' (la numeración salta del 8 al 11).
 -- Si alguna dice 'FALLA', no publiques el cambio que hiciste.
 --
 -- Córrelas cada vez que toques una política RLS, un GRANT o una
@@ -1359,7 +1359,7 @@ end $$;
 -- ===== 031 · ENLAZAR CLIENTE CON SU CUENTA (QR) =====
 do $$
 declare
-  r text; cod text; cod2 text; viejo text; marta bigint; luis bigint; rosa bigint; beto bigint;
+  r text; j jsonb; cod text; cod2 text; viejo text; marta bigint; luis bigint; rosa bigint; beto bigint;
   num int; antes bigint; jefe constant text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
 begin
   -- clientes que dio de alta el admin en el panel (sin cuenta)
@@ -1400,8 +1400,9 @@ begin
   -- lo que ve quien abre el enlace: solo si sirve y el primer nombre
   perform set_config('request.jwt.claims', '', true);
   set local role anon;
-  r := public.revisar_enlace_cuenta(cod)::text;
-  reset role; insert into _p values (209,'anon revisa enlace válido','{"nombre": "Marta", "valido": true}',r);
+  j := public.revisar_enlace_cuenta(cod);
+  r := concat_ws(' ', j->>'tipo', j->>'nombre', j->>'telefono', j->>'valido');
+  reset role; insert into _p values (209,'anon revisa enlace válido','cuenta Marta 3311112222 true',r);
   set local role anon;
   r := public.revisar_enlace_cuenta(replace(gen_random_uuid()::text,'-',''))::text;
   reset role; insert into _p values (210,'código inventado no sirve','{"valido": false}',r);
@@ -1991,6 +1992,239 @@ begin
   insert into _p values (287,'la venta ya hecha queda con el costo nuevo (parte del frasco + envase)','true',r);
   select (select costo::int from public.pedido_costo where pedido_id = v2) || ' ' || (select costo::int from public.pedido_costo where pedido_id = v3) into r;
   insert into _p values (288,'no toca el costo corregido a mano ni el de un frasco completo','55 700',r);
+end $$;
+
+-- =============================================================
+-- 040 · Tarjeta de sellos, invitaciones y entrar con teléfono
+-- =============================================================
+do $$
+declare
+  r text; j jsonb; i int; v bigint; cod text; inv text; pres bigint; fr bigint; ml0 numeric; ini timestamptz;
+  ana bigint; ami bigint; vie bigint; mos bigint; dup bigint; otra bigint;
+  c_admin constant text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+  c_ana   constant text := '{"sub":"a0400000-0000-0000-0000-000000000001","role":"authenticated"}';
+begin
+  -- el programa "arrancó" hace 30 días, para poder fechar ventas antes y después
+  ini := now() - interval '30 days';
+  update privado.lealtad set arranque = ini, compras_desde = ini - interval '20 days';
+  select pr.id into pres from public.presentacion pr
+   where not exists (select 1 from public.decant_frasco d where d.presentacion_id = pr.id and d.cerrado_en is null)
+   order by pr.id limit 1;
+  insert into public.decant_frasco (presentacion_id, ml_inicial, ml_restante, costo) values (pres, 100, 100, 1000) returning id into fr;
+  insert into public.cliente (nombre, telefono) values ('Ana Sellos', '3310400001') returning id into ana;
+  insert into public.cliente (nombre, telefono) values ('Pepe Amigo Nuevo', '3310400002') returning id into ami;
+  insert into public.cliente (nombre, telefono) values ('Vieja Clienta', '3310400003') returning id into vie;
+
+  -- 3 decants de $50 antes del arranque, 1 más viejo que el programa, 1 botella y 1 fiado
+  for i in 1..3 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+    values (ana, pres, 'entregado', 50, 50, 5, fr, ini - interval '5 days');
+  end loop;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+  values (ana, pres, 'entregado', 50, 50, 5, fr, ini - interval '40 days');
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo) values (ana, pres, 'entregado', 900, 900);
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id)
+  values (ana, pres, 'entregado', 80, 30, 5, fr) returning id into v;
+  update public.pedido_evento e set creado_en = p.creado_en from public.pedido p where p.id = e.pedido_id and p.cliente_id = ana;
+
+  insert into _p values (289,'sin cuenta no cuentan compras viejas, botellas ni fiados','0 false',
+    (privado.tarjeta(ana)->>'sellos') || ' ' || (privado.tarjeta(ana)->>'con_cuenta'));
+  insert into _p values (290,'el enlace anuncia los sellos que tendría al abrir su cuenta','4', privado.tarjeta(ana, true)->>'sellos');
+  update public.pedido set anticipo = 80 where id = v;
+  insert into _p values (291,'el fiado da sello al liquidarse','1', privado.tarjeta(ana)->>'sellos');
+
+  -- cuenta con teléfono: solo con su enlace y su número
+  begin
+    insert into auth.users (id, phone, raw_user_meta_data) values ('a0400000-0000-0000-0000-000000000009','523310400001','{"nombre":"Intruso"}'); r := 'ENTRO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  insert into _p values (292,'registro con teléfono sin enlace','bloqueado',r);
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  select codigo into cod from public.crear_enlace_cuenta(ana);
+  reset role;
+  begin
+    insert into auth.users (id, phone, raw_user_meta_data) values ('a0400000-0000-0000-0000-000000000009','523310400002', jsonb_build_object('enlace', cod)); r := 'ENTRO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  insert into _p values (293,'el enlace de una clienta con el teléfono de otra persona','bloqueado',r);
+  insert into auth.users (id, phone, phone_confirmed_at, raw_user_meta_data)
+  values ('a0400000-0000-0000-0000-000000000001','523310400001', now(), jsonb_build_object('enlace', cod));
+  select (auth_user_id = 'a0400000-0000-0000-0000-000000000001')::text into r from public.cliente where id = ana;
+  insert into _p values (294,'con su enlace y su número queda en su mismo expediente','true',r);
+  insert into _p values (295,'al abrir la cuenta entran las compras viejas y el sello de la cuenta (3+1+1)','5 true',
+    (privado.tarjeta(ana)->>'sellos') || ' ' || (privado.tarjeta(ana)->>'con_cuenta'));
+  set local role authenticated;
+  begin perform public.crear_enlace_cuenta(ana); r := 'CREO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role;
+  insert into _p values (296,'enlace de cuenta para quien ya entra con teléfono','bloqueado',r);
+  begin update auth.users set phone = '523310400003' where id = 'a0400000-0000-0000-0000-000000000001'; r := 'CAMBIO';
+  exception when raise_exception then r := 'bloqueado'; end;
+  insert into _p values (297,'nadie se cambia el teléfono de acceso','bloqueado',r);
+
+  -- invitados
+  perform set_config('request.jwt.claims', c_ana, true);
+  set local role authenticated;
+  inv := public.mi_tarjeta()->>'codigo';
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  r := public.revisar_invitacion(lower(inv));
+  reset role;
+  insert into _p values (298,'la invitación solo dice el primer nombre','Ana',r);
+
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+  values (vie, pres, 'entregado', 50, 50, 5, fr, now() - interval '3 days');
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  begin perform public.guardar_padrino(vie, ana); r := 'GUARDO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (299,'invitar a quien ya compraba','bloqueado',r);
+  insert into public.cliente (nombre) values ('Sin Telefono') returning id into otra;
+  set local role authenticated;
+  begin perform public.guardar_padrino(otra, ana); r := 'GUARDO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (300,'invitado sin teléfono','bloqueado',r);
+  set local role authenticated;
+  begin perform public.guardar_padrino(ana, ana); r := 'GUARDO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (301,'invitarse a sí misma','bloqueado',r);
+  set local role authenticated;
+  perform public.guardar_padrino(ami, ana);
+  reset role;
+  insert into _p values (302,'el amigo no suma hasta que compra','5', privado.tarjeta(ana)->>'sellos');
+  for i in 1..2 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id)
+    values (ami, pres, 'entregado', 100, 100, 10, fr);
+  end loop;
+  insert into _p values (303,'cada amigo suma un solo sello aunque compre dos','6', privado.tarjeta(ana)->>'sellos');
+  perform set_config('request.jwt.claims', c_ana, true);
+  set local role authenticated;
+  j := public.mi_tarjeta();
+  reset role;
+  insert into _p values (304,'la clienta ve a su amigo sin apellido ni lo que pagó','Pepe A. true f',
+    concat_ws(' ', j->'amigos'->0->>'nombre', j->'amigos'->0->>'compro',
+      (select bool_or(x ? 'monto') from jsonb_array_elements(j->'lista') x where x->>'tipo' = 'amigo')));
+
+  -- se llena: (50*3 + 80 + 100 + 60 + 60) / 7 = 64.28 → 70; la cuenta no entra al promedio
+  for i in 1..3 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+    values (ana, pres, 'entregado', 60, 60, 5, fr, now() + i * interval '1 second');
+  end loop;
+  update public.pedido_evento e set creado_en = p.creado_en from public.pedido p where p.id = e.pedido_id and p.cliente_id = ana and p.creado_en > now();
+  j := privado.tarjeta(ana);
+  insert into _p values (305,'8 sellos dan un regalo del promedio y el noveno abre otra tarjeta','70 disponible 1',
+    concat_ws(' ', j->'regalos'->0->>'valor', j->'regalos'->0->>'estado', j->>'sellos'));
+
+  -- usarlo
+  perform set_config('request.jwt.claims', c_ana, true);
+  set local role authenticated;
+  begin perform public.usar_regalo(ana, pres, 5, 50); r := 'USO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (306,'la clienta no se entrega su regalo sola','bloqueado',r);
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  begin perform public.usar_regalo(ana, pres, 10, 120); r := 'USO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (307,'más caro sin decir cómo pagó la diferencia','bloqueado',r);
+  select ml_restante into ml0 from public.decant_frasco where id = fr;
+  set local role authenticated;
+  v := public.usar_regalo(ana, pres, 10, 120, 'efectivo');
+  reset role;
+  select concat_ws(' ', p.precio_pactado::int, p.descuento::int, p.anticipo::int, (ml0 - f.ml_restante)::int, (k.costo > 0)) into r
+    from public.pedido p join public.decant_frasco f on f.id = p.decant_frasco_id join public.pedido_costo k on k.pedido_id = p.id where p.id = v;
+  insert into _p values (308,'paga la diferencia, baja los ml y guarda el costo','50 70 50 10 t',r);
+  insert into _p values (309,'el regalo queda usado y no da sello','usado 1',
+    concat_ws(' ', privado.tarjeta(ana)->'regalos'->0->>'estado', privado.tarjeta(ana)->>'sellos'));
+  set local role authenticated;
+  begin perform public.usar_regalo(ana, pres, 5, 50); r := 'USO'; exception when raise_exception then r := 'bloqueado'; end;
+  j := public.boleto_por_venta(v);
+  reset role;
+  insert into _p values (310,'no se usa dos veces','bloqueado',r);
+  insert into _p values (311,'el regalo no da boleto de rifa','regalo', j->>'motivo');
+  delete from public.pedido where id = v;
+  insert into _p values (312,'si se borra la entrega, el regalo vuelve','disponible', privado.tarjeta(ana)->'regalos'->0->>'estado');
+
+  -- unir duplicados conserva a los invitados
+  insert into public.cliente (nombre, telefono) values ('Pepe Repetido', '3310400005') returning id into dup;
+  set local role authenticated;
+  perform public.unir_clientes(ami, dup);
+  reset role;
+  select (padrino_id = ana)::text into r from public.cliente_padrino where cliente_id = dup;
+  insert into _p values (313,'al unir clientes el invitado sigue siendo invitado','true',r);
+
+  -- caducidad
+  update auth.users set phone_confirmed_at = ini where id = 'a0400000-0000-0000-0000-000000000001';
+  update privado.lealtad set arranque = now() - interval '2 years', compras_desde = now() - interval '2 years';
+  insert into public.cliente (nombre, telefono) values ('Olga Olvido', '3310400006') returning id into otra;
+  for i in 1..2 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+    values (otra, pres, 'entregado', 50, 50, 5, fr, now() - interval '7 months');
+  end loop;
+  update public.pedido_evento e set creado_en = p.creado_en from public.pedido p where p.id = e.pedido_id and p.cliente_id = otra;
+  insert into _p values (314,'los sellos caducan a los 6 meses sin comprar','0', privado.tarjeta(otra)->>'sellos');
+  for i in 1..8 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, decant_frasco_id, creado_en)
+    values (otra, pres, 'entregado', 50, 50, 5, fr, now() - interval '61 days');
+  end loop;
+  update public.pedido_evento e set creado_en = p.creado_en from public.pedido p where p.id = e.pedido_id and p.cliente_id = otra;
+  insert into _p values (315,'el regalo de quien no tiene cuenta espera a que la abra','50 sin_cuenta',
+    concat_ws(' ', privado.tarjeta(otra)->'regalos'->0->>'valor', privado.tarjeta(otra)->'regalos'->0->>'estado'));
+  set local role authenticated;
+  begin perform public.usar_regalo(otra, pres, 5, 50); r := 'USO'; exception when raise_exception then get stacked diagnostics r = pg_exception_hint; end;
+  reset role; insert into _p values (316,'sin cuenta no usa el regalo','sin_cuenta',r);
+  insert into auth.users (id, email, email_confirmed_at) values ('a0400000-0000-0000-0000-000000000002','olga@prueba.mx', now() - interval '1 year');
+  delete from public.cliente where auth_user_id = 'a0400000-0000-0000-0000-000000000002';
+  update public.cliente set auth_user_id = 'a0400000-0000-0000-0000-000000000002' where id = otra;
+  insert into _p values (317,'el regalo vence a los 60 días','vencido',
+    (select x->>'estado' from jsonb_array_elements(privado.tarjeta(otra)->'regalos') x order by (x->>'numero')::int desc limit 1));
+  select id into mos from public.cliente where lower(btrim(nombre)) = 'venta de mostrador' limit 1;
+  insert into _p values (318,'Venta de mostrador no tiene tarjeta','true', (mos is null or privado.tarjeta(mos) is null)::text);
+
+  -- contraseña nueva con enlace
+  insert into auth.sessions (id, user_id) values ('a0400000-0000-0000-0000-0000000000aa','a0400000-0000-0000-0000-000000000001');
+  set local role authenticated;
+  begin perform public.crear_enlace_contrasena(otra); r := 'CREO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (319,'enlace de contraseña para quien entra con correo','bloqueado',r);
+  perform set_config('request.jwt.claims', c_ana, true);
+  set local role authenticated;
+  begin perform public.crear_enlace_contrasena(ana); r := 'CREO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (320,'una clienta no genera enlaces de contraseña','bloqueado',r);
+  perform set_config('request.jwt.claims', c_admin, true);
+  set local role authenticated;
+  select codigo into cod from public.crear_enlace_contrasena(ana);
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  set local role anon;
+  begin perform public.cambiar_contrasena_con_enlace(cod, 'corta1'); r := 'CAMBIO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (321,'contraseña débil','bloqueado',r);
+  set local role anon;
+  r := public.cambiar_contrasena_con_enlace(cod, 'Perfume2026');
+  reset role;
+  select r || ' ' || (encrypted_password = extensions.crypt('Perfume2026', encrypted_password)) || ' ' ||
+         (select count(*) from auth.sessions where user_id = u.id) into r from auth.users u where id = 'a0400000-0000-0000-0000-000000000001';
+  insert into _p values (322,'cambia la contraseña y cierra las sesiones','523310400001 true 0',r);
+  set local role anon;
+  begin perform public.cambiar_contrasena_con_enlace(cod, 'Perfume2027'); r := 'CAMBIO'; exception when raise_exception then r := 'bloqueado'; end;
+  reset role; insert into _p values (323,'el enlace de contraseña sirve una vez','bloqueado',r);
+
+  -- nadie más lee ni escribe
+  set local role anon;
+  begin perform public.mi_tarjeta(); r := 'LEYO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (324,'anon no pide tarjetas','bloqueado',r);
+  perform set_config('request.jwt.claims', c_ana, true);
+  set local role authenticated;
+  begin perform public.tarjetas_admin(); r := 'LEYO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (325,'una clienta no ve las tarjetas de todos','bloqueado',r);
+  set local role authenticated;
+  begin insert into public.cliente_padrino (cliente_id, padrino_id) values (vie, ana); r := 'ESCRIBIO'; exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (326,'una clienta no se anota invitados por la API','bloqueado',r);
+  set local role authenticated;
+  select count(*)::text into r from public.cliente_padrino;
+  reset role; insert into _p values (327,'una clienta no lee quién invitó a quién','0',r);
+
+  -- registro con invitación
+  insert into auth.users (id, email, raw_user_meta_data) values ('a0400000-0000-0000-0000-000000000003','nueva@prueba.mx',
+    jsonb_build_object('nombre','Nueva Invitada','telefono','3310400007','invita',inv));
+  select (cp.padrino_id = ana)::text into r from public.cliente_padrino cp join public.cliente c on c.id = cp.cliente_id where c.auth_user_id = 'a0400000-0000-0000-0000-000000000003';
+  insert into _p values (328,'quien se registra con la invitación queda como invitado','true',r);
+  set local role authenticated;
+  perform set_config('request.jwt.claims', c_admin, true);
+  select count(*)::text into r from public.tarjetas_admin(ana) t where t.invitados = 2;
+  reset role; insert into _p values (329,'el panel ve la tarjeta y cuántos invitó','1',r);
 end $$;
 
 select n, prueba, esperado, obtenido,
