@@ -23,3 +23,8 @@
 
 /panel/assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# fotos restauradas del catálogo: un día en el aparato y luego se revisa
+# si cambiaron mientras se muestra la guardada
+/assets/img/hd/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
