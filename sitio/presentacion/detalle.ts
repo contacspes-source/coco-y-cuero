@@ -19,6 +19,7 @@ import {
   disponibilidad,
 } from "../negocio/catalogo";
 import { precioConBienvenida } from "../negocio/cuenta";
+import { piramideDe } from "../negocio/piramide";
 import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO, GARANTIA, PASOS_DE_COMPRA } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
 import { icono as iconoDeJuego, iconoFamilia, iconoWhatsApp } from "./iconos";
@@ -101,6 +102,31 @@ function bloqueDecants(p: PerfumePublico): HTMLElement | null {
       ),
     ),
   );
+}
+
+/**
+ * Salida, corazón y fondo. Llega aparte del catálogo: la sección se
+ * queda oculta hasta tener datos y, si el perfume no tiene pirámide
+ * registrada, nunca aparece (no se inventa nada).
+ */
+function seccionPiramide(perfumeId: number): HTMLElement {
+  const lista = h("div", { clase: "det-piramide" });
+  const seccion = h("section", { clase: "det-seccion det-seccion-piramide", hidden: true }, h("h3", null, "Pirámide olfativa"), lista);
+  void piramideDe(perfumeId).then((etapas) => {
+    if (!etapas.length) return;
+    lista.append(
+      ...etapas.map((e) =>
+        h(
+          "div",
+          { clase: "det-etapa" },
+          h("p", { clase: "det-etapa-nombre" }, e.nombre, h("small", null, e.explica)),
+          h("p", { clase: "det-etapa-notas" }, e.notas.join(" · ")),
+        ),
+      ),
+    );
+    seccion.hidden = false;
+  });
+  return seccion;
 }
 
 export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: AccionesDetalle): HTMLElement {
@@ -247,6 +273,8 @@ export function vistaDetalle(p: PerfumePublico, todos: PerfumePublico[], acc: Ac
           ]),
 
       h("section", { clase: "det-seccion" }, h("h3", null, "Descripción"), h("p", { clase: "det-descripcion" }, descripcionDe(p))),
+
+      seccionPiramide(p.id),
 
       grupos.length
         ? h(

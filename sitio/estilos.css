@@ -918,6 +918,14 @@ html.con-hoja{overflow:hidden}
 .det-familia svg{width:24px;height:24px;margin-top:1px;stroke-width:1.1;color:var(--cuero)}
 .det-familia strong{display:block;font-weight:500;line-height:1.35}
 .det-familia span{font-size:13.5px;color:var(--tinta-suave)}
+/* Pirámide olfativa (046): salida, corazón y fondo con líneas finas */
+.det-piramide{display:grid}
+.det-etapa{display:grid;grid-template-columns:minmax(118px,32%) 1fr;gap:6px 18px;padding:12px 0;border-top:1px solid var(--caramelo)}
+.det-etapa:last-child{border-bottom:1px solid var(--caramelo)}
+.det-etapa-nombre{margin:0;font-size:11.5px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--cuero);line-height:1.4}
+.det-etapa-nombre small{display:block;margin-top:3px;font-size:11.5px;letter-spacing:0;text-transform:none;font-weight:400;color:var(--tinta-suave)}
+.det-etapa-notas{margin:0;font-family:var(--display);font-size:19px;line-height:1.35;color:var(--tinta)}
+@media (max-width:520px){.det-etapa{grid-template-columns:1fr}}
 
 /* cómo comprar, pagos y entrega: plegados */
 .det-plegables{margin-top:36px;border-top:1px solid var(--linea)}
