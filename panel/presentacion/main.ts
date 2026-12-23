@@ -14,6 +14,7 @@ import { vistaInicio } from "./vistas/inicio";
 import { vistaFormulario } from "./vistas/formulario";
 import { vistaPrecios } from "./vistas/precios";
 import { vistaCliente, vistaClientes } from "./vistas/clientes";
+import { vistaSellos } from "./vistas/sellos";
 import { vistaUnirClientes } from "./vistas/unir-clientes";
 import { vistaPedido, vistaPedidos } from "./vistas/pedidos";
 import { vistaVenta } from "./vistas/venta";
@@ -305,6 +306,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaUnirClientes(unir[1]!, unir[2], navegar, sesionVencida);
   } else if (cliente) {
     vista = vistaCliente(cliente[1]!, navegar, sesionVencida);
+  } else if (ruta === "#/clientes/sellos") {
+    vista = vistaSellos(sesionVencida);
   } else if (ruta.startsWith("#/clientes")) {
     vista = vistaClientes();
   } else {

@@ -34,6 +34,7 @@ import { miniatura } from "./catalogo";
 import { pantallaTransferencia } from "./transferencia";
 import "../../decants-rapida.css";
 import { avisoQrDeVenta } from "../qr-cuenta";
+import { avisoDeRegalo, avisoDeSellos } from "../sellos";
 
 interface Renglon {
   linea: LineaDecant;
@@ -234,6 +235,26 @@ export function seccionVentaRapida(op: {
     },
   });
   const cajaRifa = h("div");
+  // si el cliente elegido ya ganó un decant, se le entrega desde aquí
+  const cajaRegalo = h("div");
+  let regaloDe: number | null = null;
+  function pintarRegalo() {
+    const id = cliente.tipo === "existente" ? cliente.id : null;
+    if (id === regaloDe) return;
+    regaloDe = id;
+    vaciar(cajaRegalo);
+    if (!id) return;
+    void avisoDeRegalo(id, {
+      alSesionVencida: op.alSesionVencida,
+      alEntregar: () => {
+        regaloDe = null;
+        pintarRegalo();
+        op.alCambiarFrascos();
+        pintarRejilla();
+        void recargarVentas().then(pintarHoy, () => {});
+      },
+    }).then((a) => { if (a && regaloDe === id) vaciar(cajaRegalo, a); });
+  }
   const cajaMostrador = h(
     "div",
     { clase: "rapida-mostrador" },
@@ -254,6 +275,7 @@ export function seccionVentaRapida(op: {
     cajaMostrador.hidden = cliente.tipo !== "mostrador";
     cajaBusca.hidden = cliente.tipo !== "existente";
     cajaNuevo.hidden = cliente.tipo !== "nuevo";
+    pintarRegalo();
     pintarBotones();
   }
   function clienteInicial() {
@@ -486,6 +508,14 @@ export function seccionVentaRapida(op: {
         pintarHoy();
         const qr = ids.length ? avisoQrDeVenta(ids[0]!, { alSesionVencida: op.alSesionVencida }) : null;
         if (qr && !exito.hidden) exito.append(qr);
+        // cuántos sellos lleva (si ya empezó otra venta, no estorba)
+        const suyo = estado.pedidos.find((x) => x.id === ids[0])?.clienteId;
+        const venta = exito.firstElementChild;
+        if (suyo && idsDecants.length) {
+          void avisoDeSellos(suyo, { alSesionVencida: op.alSesionVencida }).then((a) => {
+            if (a && !exito.hidden && exito.firstElementChild === venta) exito.append(a);
+          }, () => {});
+        }
       }, () => {});
     }
   }
@@ -564,6 +594,7 @@ export function seccionVentaRapida(op: {
     cajaMostrador,
     cajaBusca,
     cajaNuevo,
+    cajaRegalo,
     errorGeneral,
     h("div", { clase: "rapida-pagos" }, efectivo, transferencia),
     h("div", { clase: "rapida-otros-pagos" }, verClabe, fiado),

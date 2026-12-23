@@ -327,7 +327,7 @@ revoke execute on function privado.pasar_padrinos(bigint, bigint) from public, a
 -- 4. Panel: ver tarjetas y entregar el regalo
 -- -------------------------------------------------------------
 create or replace function public.tarjetas_admin(p_cliente_id bigint default null)
-returns table (cliente_id bigint, tarjeta jsonb, padrino_id bigint, padrino text, invitados bigint)
+returns table (cliente_id bigint, tarjeta jsonb, al_abrir jsonb, padrino_id bigint, padrino text, invitados bigint)
 language plpgsql stable security definer
 set search_path = ''
 as $$
@@ -336,7 +336,10 @@ begin
     raise exception 'Solo administradores' using errcode = '42501';
   end if;
   return query
-  select c.id, privado.tarjeta(c.id), cp.padrino_id, pa.nombre,
+  select c.id, privado.tarjeta(c.id),
+         -- cómo quedaría si abriera su cuenta hoy: para animarlo a abrirla
+         privado.tarjeta(c.id, true),
+         cp.padrino_id, pa.nombre,
          (select count(*) from public.cliente_padrino i where i.padrino_id = c.id)
     from public.cliente c
     left join public.cliente_padrino cp on cp.cliente_id = c.id
