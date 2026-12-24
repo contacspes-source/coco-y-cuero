@@ -9,11 +9,17 @@ describe("imagen de cada nota", () => {
     expect(fotoDeNota("Raíz de iris")).toBe("iris");
     expect(fotoDeNota("Pimienta rosa")).toBe("pimienta");
     // sin foto propia: pendiente, nunca una parecida
-    expect(fotoDeNota("Bergamota")).toBeNull();
-    expect(fotoDeNota("Mandarina")).toBeNull();
-    expect(fotoDeNota("Jazmín")).toBeNull();
     expect(fotoDeNota("Pimienta negra")).toBeNull();
-    expect(fotoDeNota("Haba tonka")).toBeNull();
+    expect(fotoDeNota("Naranja sanguina")).toBeNull();
+    expect(fotoDeNota("Ambroxan")).toBeNull();
+    // cada uno con la suya, no con la de otro parecido
+    expect(fotoDeNota("Bergamota")).toBe("bergamota");
+    expect(fotoDeNota("Mandarina")).toBe("mandarina");
+    expect(fotoDeNota("Limón")).toBe("limon");
+    expect(fotoDeNota("Jazmín")).toBe("jazmin");
+    expect(fotoDeNota("Haba tonka")).toBe("haba-tonka");
+    // olíbano e incienso son la misma resina
+    expect(fotoDeNota("Olíbano")).toBe(fotoDeNota("Incienso"));
     // la foto de «flor amarilla» es ylang-ylang, y la de «terroso», raíz de vetiver
     expect(fotoDeNota("Ylang-ylang")).toBe("flor-amarilla");
     expect(fotoDeNota("Vetiver")).toBe("terroso");
@@ -38,7 +44,7 @@ describe("imagen de cada nota", () => {
   test("una sola imagen por nota, igual en todos los perfumes", () => {
     expect(imagenDeNota("Vainilla")).toEqual(imagenDeNota("vainilla"));
     expect(imagenDeNota("Vainilla")?.src).toBe("/assets/img/ingredientes/vainilla-1.webp");
-    expect(imagenDeNota("Bergamota")).toBeNull();
+    expect(imagenDeNota("Pimienta negra")).toBeNull();
   });
 
   test("notas principales: con foto, sin repetir foto y con tope", () => {
