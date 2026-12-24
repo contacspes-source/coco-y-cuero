@@ -73,6 +73,7 @@ const boleto = (numero: number, parcial: Partial<BoletoRifa> = {}): BoletoRifa =
   apartadoEn: "2026-12-01T06:00:00Z",
   pagadoEn: null,
   pedidoId: null,
+  clienteId: null,
   ...parcial,
 });
 

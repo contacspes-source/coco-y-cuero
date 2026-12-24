@@ -18,6 +18,7 @@ import { crearServicioVentas } from "./ventas";
 import { crearServicioDecants } from "./decants";
 import { crearServicioEtiquetas } from "./etiquetas";
 import { crearServicioRifas } from "./rifas";
+import { crearServicioParticipantes } from "./participantes";
 import { crearServicioPreventa } from "./preventa";
 import { crearServicioLealtad } from "./lealtad";
 import { crearServicioInventario } from "./inventario-movimientos";
@@ -206,6 +207,7 @@ export function crearServicios() {
     decants: crearServicioDecants(ventas),
     etiquetas: crearServicioEtiquetas(),
     rifas: crearServicioRifas(),
+    participantes: crearServicioParticipantes(),
     lealtad: crearServicioLealtad(),
     preventa: crearServicioPreventa((n) => ventas.crearPedido(n)),
   };

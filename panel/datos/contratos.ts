@@ -39,6 +39,10 @@ import type {
   ActaSorteo,
   BoletoDeVenta,
   EventoRifa,
+  EstadoMensaje,
+  MensajesYPermisos,
+  TipoMensaje,
+  TipoPermiso,
   CompraDeBoleto,
   MovimientoExistencia,
   NuevoMovimientoExistencia,
@@ -243,6 +247,17 @@ export interface RepositorioRifas {
   ventasQueNoParticipan(): Promise<{ noQuiso: number[]; regalo: number[] }>;
   /** numero null = al azar entre los que participan (pagados y con su compra entregada). Devuelve el ganador, cierra la rifa y levanta el acta. `evidencia`: de dónde salió el número, si fue por fuera. */
   sortear(rifaId: number, numero: number | null, evidencia: string | null): Promise<number>;
+}
+
+export interface RepositorioParticipantes {
+  /** Mensajes y permisos de todos. null = falta la migración 049. Solo admin. */
+  cargarMensajes(): Promise<MensajesYPermisos | null>;
+  /** Guarda (o reemplaza) el mensaje sin confirmar de ese tipo. Devuelve su id. */
+  preparar(rifaId: number, tipo: TipoMensaje, telefono: string, texto: string): Promise<number>;
+  marcar(mensajeId: number, estado: EstadoMensaje): Promise<void>;
+  anotarPermiso(clienteId: number, tipo: TipoPermiso, acepta: boolean, como: string): Promise<void>;
+  /** De qué cliente son esos boletos apartados a mano. */
+  ligar(rifaId: number, numeros: number[], clienteId: number): Promise<void>;
 }
 
 export interface RepositorioPreventa {

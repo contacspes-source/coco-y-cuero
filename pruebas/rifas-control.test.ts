@@ -9,7 +9,7 @@ const rifa = (p: Partial<Rifa> = {}): Rifa => ({
   archivadaEn: null, ganadorAvisadoEn: null, premioEntregadoEn: null, ...p,
 });
 const boleto = (numero: number, p: Partial<BoletoRifa> = {}): BoletoRifa => ({
-  rifaId: 1, numero, nombre: "Ana Ruíz", telefono: "3312345678", pagado: true, apartadoEn: "x", pagadoEn: "x", pedidoId: null, ...p,
+  rifaId: 1, numero, nombre: "Ana Ruíz", telefono: "3312345678", pagado: true, apartadoEn: "x", pagadoEn: "x", pedidoId: null, clienteId: null, ...p,
 });
 const compra = (id: number, p: Partial<CompraDeBoleto> = {}): [number, CompraDeBoleto] => [
   id,
