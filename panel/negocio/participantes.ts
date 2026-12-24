@@ -6,7 +6,7 @@
  * si tú lo ligaste. Si solo coincide el WhatsApp o el nombre, se avisa.
  * Abrir WhatsApp deja el mensaje «preparado»; «enviado» lo dices tú.
  */
-import type { BoletoRifa, ClienteAdmin, CompraDeBoleto, DatosRifas, EstadoMensaje, Mensaje, MensajesYPermisos, Permiso, Rifa, TarjetaDeCliente, TipoMensaje, TipoPermiso } from "../../compartido/tipos";
+import type { BoletoRifa, ClienteAdmin, CompraDeBoleto, DatosRifas, EstadoMensaje, Mensaje, MensajesYPermisos, Permiso, Rifa, TarjetaDeCliente, TipoMensaje, TipoMensajeRifa, TipoPermiso } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
 import type { RepositorioParticipantes } from "../datos/contratos";
 import { RepositorioParticipantesSupabase } from "../datos/repositorio-participantes";
@@ -152,6 +152,12 @@ const PERMISO_DE: Record<TipoMensaje, TipoPermiso | null> = {
   ganador: null,
   seguimiento: "promociones",
   cuenta: "promociones",
+  vence: "promociones",
+  regalo: "promociones",
+  caducan: "promociones",
+  poco: "promociones",
+  compra: "promociones",
+  volver: "promociones",
 };
 
 /** Por qué no se le puede mandar ese mensaje. null = sí se puede. La base revisa lo mismo. */
@@ -172,6 +178,12 @@ export const NOMBRE_MENSAJE: Record<TipoMensaje, string> = {
   ganador: "Avisar que ganó",
   seguimiento: "Agradecer e invitar",
   cuenta: "Invitar a crear su cuenta",
+  vence: "Avisar que vence su regalo",
+  regalo: "Avisar de su decant gratis",
+  caducan: "Avisar que caducan sus sellos",
+  poco: "Decirle que le falta poco",
+  compra: "Preguntar cómo le fue",
+  volver: "Invitar a volver",
 };
 export const NOMBRE_ESTADO_MENSAJE: Record<EstadoMensaje, string> = { preparado: "Sin confirmar", enviado: "Enviado", descartado: "No se envió" };
 
@@ -179,10 +191,10 @@ export const NOMBRE_ESTADO_MENSAJE: Record<EstadoMensaje, string> = { preparado:
 const vigentes = (boletos: BoletoRifa[], compras: Compras) => boletos.filter((b) => participacion(b, compraDe(b, compras)) !== "cancelada");
 
 /** Qué mensajes tienen sentido hoy para quien tiene esos boletos de la rifa; el primero es el sugerido. */
-export function mensajesPosibles(r: Rifa, suyos: BoletoRifa[], compras: Compras, sinCuenta = false): TipoMensaje[] {
+export function mensajesPosibles(r: Rifa, suyos: BoletoRifa[], compras: Compras, sinCuenta = false): TipoMensajeRifa[] {
   const boletos = vigentes(suyos, compras);
   if (!boletos.length || r.estado === "cancelada") return [];
-  const cuenta: TipoMensaje[] = sinCuenta ? ["cuenta"] : [];
+  const cuenta: TipoMensajeRifa[] = sinCuenta ? ["cuenta"] : [];
   if (r.estado === "sorteada") return [...(boletos.some((b) => b.numero === r.ganador) ? (["ganador", "seguimiento"] as const) : (["seguimiento"] as const)), ...cuenta];
   const debe = r.automatica === null && boletos.some((b) => !b.pagado);
   return [...(debe ? (["recordatorio_pago"] as const) : []), "confirmacion", "aviso_sorteo", ...cuenta];
@@ -208,7 +220,7 @@ export const previosDe = (mensajes: readonly Mensaje[], rifaId: number, tipo: Ti
   mensajes.filter((m) => m.tipo === tipo && (tipo === "cuenta" || m.rifaId === rifaId));
 
 /** El texto sugerido. Se puede cambiar antes de abrir WhatsApp. */
-export function textoMensaje(tipo: Exclude<TipoMensaje, "cuenta">, r: Rifa, nombre: string, suyos: BoletoRifa[], compras: Compras): string {
+export function textoMensaje(tipo: Exclude<TipoMensajeRifa, "cuenta">, r: Rifa, nombre: string, suyos: BoletoRifa[], compras: Compras): string {
   const boletos = vigentes(suyos, compras).sort((a, b) => a.numero - b.numero);
   const lista = (x: BoletoRifa[]) => x.map((b) => fmtNumero(b.numero, r.boletos)).join(", ");
   const fecha = fmtFechaSorteo(r.fechaSorteo);
@@ -257,7 +269,7 @@ export function ultimoEnviado(mensajes: readonly Mensaje[]): Mensaje | null {
 }
 
 /** A quiénes de esa rifa les toca ese mensaje y todavía no se los envías. */
-export function faltanPorEscribir(r: Rifa, tipo: TipoMensaje, lista: readonly Participante[], compras: Compras, x: MensajesYPermisos): Participante[] {
+export function faltanPorEscribir(r: Rifa, tipo: TipoMensajeRifa, lista: readonly Participante[], compras: Compras, x: MensajesYPermisos): Participante[] {
   return lista.filter((p) => {
     const suyos = p.boletos.filter((b) => b.rifaId === r.id);
     // al ganador se le escribe aparte: aquí va el resto
@@ -294,7 +306,7 @@ export class ServicioParticipantes {
   }
 
   /** Lo guarda como preparado. NO lo envía: eso lo haces tú en WhatsApp. */
-  async preparar(rifaId: number, tipo: TipoMensaje, telefono: string, texto: string): Promise<number> {
+  async preparar(rifaId: number, tipo: TipoMensajeRifa, telefono: string, texto: string): Promise<number> {
     if (!texto.trim()) throw new ErrorDeValidacion([{ campo: "texto", mensaje: "Escribe el mensaje." }]);
     return this.repo.preparar(rifaId, tipo, telefono, texto.trim());
   }

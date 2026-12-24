@@ -21,6 +21,7 @@ import { crearServicioRifas } from "./rifas";
 import { crearServicioParticipantes } from "./participantes";
 import { crearServicioPreventa } from "./preventa";
 import { crearServicioLealtad } from "./lealtad";
+import { crearServicioSeguimiento } from "./seguimiento";
 import { crearServicioInventario } from "./inventario-movimientos";
 
 export class ServicioCatalogo {
@@ -209,6 +210,7 @@ export function crearServicios() {
     rifas: crearServicioRifas(),
     participantes: crearServicioParticipantes(),
     lealtad: crearServicioLealtad(),
+    seguimiento: crearServicioSeguimiento(),
     preventa: crearServicioPreventa((n) => ventas.crearPedido(n)),
   };
 }

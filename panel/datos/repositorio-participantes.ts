@@ -1,4 +1,4 @@
-import type { EstadoMensaje, Mensaje, MensajesYPermisos, Permiso, TipoMensaje, TipoPermiso } from "../../compartido/tipos";
+import type { EstadoMensaje, Mensaje, MensajesYPermisos, Permiso, TipoMensaje, TipoMensajeRifa, TipoPermiso } from "../../compartido/tipos";
 import type { RepositorioParticipantes } from "./contratos";
 import { faltaEnEsquema, filasSiExiste, type Respuesta } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
@@ -18,6 +18,7 @@ export function aMensaje(x: Record<string, unknown>): Mensaje {
     clienteId: id(x.cliente_id),
     rifaId: id(x.rifa_id),
     tipo: x.tipo as TipoMensaje,
+    clave: x.clave === null || x.clave === undefined ? null : String(x.clave),
     telefono: String(x.telefono),
     texto: String(x.texto),
     estado: x.estado as EstadoMensaje,
@@ -39,7 +40,7 @@ export class RepositorioParticipantesSupabase implements RepositorioParticipante
     return m && p ? { mensajes: m.map(aMensaje), permisos: p.map(aPermiso) } : null;
   }
 
-  async preparar(rifaId: number, tipo: TipoMensaje, telefono: string, texto: string): Promise<number> {
+  async preparar(rifaId: number, tipo: TipoMensajeRifa, telefono: string, texto: string): Promise<number> {
     return Number(revisar(await supabase().rpc("preparar_mensaje", { p_rifa_id: rifaId, p_tipo: tipo, p_telefono: telefono, p_texto: texto })));
   }
 

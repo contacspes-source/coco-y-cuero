@@ -21,7 +21,7 @@ const compra = (id: number, p: Partial<CompraDeBoleto> = {}): [number, CompraDeB
 ];
 const cliente = (id: number, nombre: string, telefono: string | null) => ({ id, nombre, telefono, rol: "cliente", numeroCliente: 1000 + id }) as ClienteAdmin;
 const mensaje = (id: number, p: Partial<Mensaje> = {}): Mensaje => ({
-  id, clienteId: null, rifaId: 1, tipo: "confirmacion", telefono: "3312345678", texto: "Hola", estado: "enviado", preparadoEn: "2026-12-11T00:00:00Z", enviadoEn: "2026-12-11T00:00:00Z", ...p,
+  id, clienteId: null, rifaId: 1, tipo: "confirmacion", clave: null, telefono: "3312345678", texto: "Hola", estado: "enviado", preparadoEn: "2026-12-11T00:00:00Z", enviadoEn: "2026-12-11T00:00:00Z", ...p,
 });
 const permiso = (id: number, acepta: boolean, p: Partial<Permiso> = {}): Permiso => ({ id, clienteId: 12, tipo: "avisos", acepta, como: "WhatsApp", creadoEn: "x", ...p });
 

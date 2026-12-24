@@ -41,7 +41,8 @@ import type {
   EventoRifa,
   EstadoMensaje,
   MensajesYPermisos,
-  TipoMensaje,
+  SeguimientoPendiente,
+  TipoMensajeRifa,
   TipoPermiso,
   CompraDeBoleto,
   MovimientoExistencia,
@@ -253,11 +254,18 @@ export interface RepositorioParticipantes {
   /** Mensajes y permisos de todos. null = falta la migración 049. Solo admin. */
   cargarMensajes(): Promise<MensajesYPermisos | null>;
   /** Guarda (o reemplaza) el mensaje sin confirmar de ese tipo. Devuelve su id. */
-  preparar(rifaId: number, tipo: TipoMensaje, telefono: string, texto: string): Promise<number>;
+  preparar(rifaId: number, tipo: TipoMensajeRifa, telefono: string, texto: string): Promise<number>;
   marcar(mensajeId: number, estado: EstadoMensaje): Promise<void>;
   anotarPermiso(clienteId: number, tipo: TipoPermiso, acepta: boolean, como: string): Promise<void>;
   /** De qué cliente son esos boletos apartados a mano. */
   ligar(rifaId: number, numeros: number[], clienteId: number): Promise<void>;
+}
+
+export interface RepositorioSeguimiento {
+  /** A quién conviene escribirle hoy, un motivo por cliente. null = falta la migración 050. Solo admin. */
+  cargarPendientes(): Promise<SeguimientoPendiente[] | null>;
+  /** Guarda (o reemplaza) ese aviso sin confirmar. Falla si ya no le toca. Devuelve su id. */
+  preparar(clienteId: number, clave: string, texto: string): Promise<number>;
 }
 
 export interface RepositorioPreventa {
