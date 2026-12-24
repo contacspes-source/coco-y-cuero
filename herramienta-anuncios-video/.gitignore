@@ -9,3 +9,5 @@ producciones/**/*.wav
 producciones/**/_trabajo_*/
 __pycache__/
 *.pyc
+producciones/**/versiones/**/*.png
+anuncios/**/versiones/**/*.png

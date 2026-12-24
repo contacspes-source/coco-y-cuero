@@ -1,6 +1,25 @@
 {
   "etapa": "revision",
-  "pasos": {},
+  "pasos": {
+    "version_instagram_reels": {
+      "ok": true,
+      "huella": "1c401bc81d842889"
+    },
+    "version_facebook_reels": {
+      "ok": true,
+      "huella": "1c401bc81d842889"
+    },
+    "version_tiktok": {
+      "ok": true,
+      "huella": "1c401bc81d842889"
+    },
+    "versiones": {
+      "ok": true,
+      "huella": "1c401bc81d842889",
+      "inicio": "2026-12-24T00:22:14",
+      "fin": "2026-12-24T00:25:21"
+    }
+  },
   "errores": [],
   "qc": {
     "aprobado": true,

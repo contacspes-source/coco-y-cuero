@@ -12,6 +12,24 @@
       "huella": "4d81d2e8fc558bd1",
       "inicio": "2026-12-24T00:13:32",
       "fin": "2026-12-24T00:13:48"
+    },
+    "version_instagram_reels": {
+      "ok": true,
+      "huella": "456247d70d060c9a"
+    },
+    "version_facebook_reels": {
+      "ok": true,
+      "huella": "456247d70d060c9a"
+    },
+    "version_tiktok": {
+      "ok": true,
+      "huella": "456247d70d060c9a"
+    },
+    "versiones": {
+      "ok": true,
+      "huella": "456247d70d060c9a",
+      "inicio": "2026-12-24T00:21:23",
+      "fin": "2026-12-24T00:22:13"
     }
   },
   "errores": [],

@@ -1,0 +1,49 @@
+{
+  "duracion": 22.1,
+  "plataformas": {
+    "instagram_reels": {
+      "video": "producciones\\2026-12-24 batalla hawas\\versiones\\instagram_reels\\video.mp4",
+      "portada": "producciones\\2026-12-24 batalla hawas\\versiones\\instagram_reels\\portada.png",
+      "texto": "¿Cuál de estos usarías en una primera cita?\n\n✨ Hawas · Sillage\n\n💬 Compártelo con alguien que usaría este perfume.\n\n🔗 Link en el perfil (cocoycuero.com)\n\n#Rasasi #Hawas #Armaf #Sillage #perfumes",
+      "avisos": [
+        "Fuera de zona segura: pastilla de 'momento' (escena heroe) (y 1555-1630); marca de agua COCO Y CUERO (y 1770-1810)"
+      ]
+    },
+    "facebook_reels": {
+      "video": "producciones\\2026-12-24 batalla hawas\\versiones\\facebook_reels\\video.mp4",
+      "portada": "producciones\\2026-12-24 batalla hawas\\versiones\\facebook_reels\\portada.png",
+      "texto": "¿Cuál de estos usarías en una primera cita?\n\n✨ Hawas · Sillage\n\n💬 Compártelo con alguien que usaría este perfume.\n\n🔗 https://www.cocoycuero.com/?q=hawas\n\n#Rasasi #Hawas #Armaf",
+      "avisos": [
+        "Fuera de zona segura: pastilla de 'momento' (escena heroe) (y 1555-1630); marca de agua COCO Y CUERO (y 1770-1810); enlace cocoycuero.com (cierre) (y 1420-1500)"
+      ]
+    },
+    "tiktok": {
+      "video": "producciones\\2026-12-24 batalla hawas\\versiones\\tiktok\\video.mp4",
+      "portada": "producciones\\2026-12-24 batalla hawas\\versiones\\tiktok\\portada.png",
+      "texto": "¿Cuál de estos usarías en una primera cita? 💬 #Rasasi #Hawas #Armaf #Sillage #perfumes",
+      "avisos": [
+        "Fuera de zona segura: pastilla de 'momento' (escena heroe) (y 1555-1630); marca de agua COCO Y CUERO (y 1770-1810); enlace cocoycuero.com (cierre) (y 1420-1500)"
+      ]
+    },
+    "instagram_stories": {
+      "partes": [
+        "producciones\\2026-12-24 batalla hawas\\versiones\\instagram_stories\\historia_01.mp4",
+        "producciones\\2026-12-24 batalla hawas\\versiones\\instagram_stories\\historia_02.mp4"
+      ],
+      "cortes": [
+        [
+          0.0,
+          9.9
+        ],
+        [
+          9.9,
+          22.1
+        ]
+      ],
+      "enlace": "https://www.cocoycuero.com/?q=hawas",
+      "avisos": [
+        "Fuera de zona segura: pastilla de 'momento' (escena heroe) (y 1555-1630); marca de agua COCO Y CUERO (y 1770-1810)"
+      ]
+    }
+  }
+}
