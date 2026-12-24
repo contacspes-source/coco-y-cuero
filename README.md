@@ -167,6 +167,16 @@ Requiere aplicar una vez `supabase/migrations/20261224050000_048_seguimiento_del
 
 Requiere aplicar una vez `supabase/migrations/20261224060000_049_participantes_y_mensajes.sql` en el SQL Editor, después de la 048. Sin ella WhatsApp se abre, pero no queda historial. Reglas en `panel/negocio/participantes.ts`.
 
+## Seguimiento a clientes (Panel → Clientes → Seguimiento)
+
+A quién conviene escribirle hoy por WhatsApp y por qué, con el mensaje ya escrito. Sale un solo motivo por cliente, el más urgente: su decant gratis vence, ya se ganó uno, sus sellos caducan, le falta poco, invitarlo a abrir su cuenta (con un recordatorio a los 7 días), preguntar cómo le fue con su compra o invitarlo a volver. Inicio avisa cuántos hay.
+
+- El panel abre WhatsApp y **no envía nada**. Queda «sin confirmar» hasta que marcas «Ya lo envié». «Omitir» quita ese aviso.
+- No sale quien pidió no recibir promociones, ni a quien ya le escribiste en los últimos 7 días (salvo por un regalo).
+- Los resultados cuentan a quien abrió su cuenta o compró después de tu mensaje; no prueban que fue por el mensaje.
+
+Requiere aplicar una vez `supabase/migrations/20261224070000_050_seguimiento_a_clientes.sql` en el SQL Editor, después de la 049. Las reglas están en esa migración; los textos, en `panel/negocio/seguimiento.ts`.
+
 ## Inventario (Panel → Inventario)
 
 Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.

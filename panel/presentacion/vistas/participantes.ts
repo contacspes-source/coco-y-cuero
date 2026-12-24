@@ -357,7 +357,7 @@ export function vistaParticipantes(clave: string | null, alSesionVencida: () => 
               h(
                 "li",
                 { clase: m.estado },
-                h("p", null, h("strong", null, NOMBRE_MENSAJE[m.tipo]), h("span", { clase: "renglon-detalle" }, ` · ${m.rifaId === null ? "rifa borrada" : (nombreDe.get(m.rifaId) ?? "")}`)),
+                h("p", null, h("strong", null, NOMBRE_MENSAJE[m.tipo]), h("span", { clase: "renglon-detalle" }, ` · ${m.clave !== null ? "seguimiento" : m.rifaId === null ? "rifa borrada" : (nombreDe.get(m.rifaId) ?? "")}`)),
                 h("p", { clase: "renglon-detalle" }, `${NOMBRE_ESTADO_MENSAJE[m.estado]} · ${dia(m.enviadoEn ?? m.preparadoEn)}`),
                 h("details", null, h("summary", null, "Ver mensaje"), h("p", { clase: "participante-texto" }, m.texto)),
                 m.estado === "preparado"

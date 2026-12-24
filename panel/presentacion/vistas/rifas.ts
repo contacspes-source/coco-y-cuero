@@ -9,7 +9,7 @@
  *     Sorteo      → al azar entre los que participan, o el número que salió por fuera; después, el acta
  *     Datos       → editar, cancelar o archivar la rifa, y su historial
  */
-import type { MensajesYPermisos, TipoMensaje, ActaSorteo, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
+import type { MensajesYPermisos, TipoMensajeRifa, ActaSorteo, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -853,7 +853,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     return h("button", { type: "button", clase: "boton-wa", title: "Escribirle por WhatsApp", "aria-label": `Escribirle a ${p.nombre}`, al: { click: () => void escribirA(r, p) } }, iconoWhatsApp());
   }
 
-  async function escribirA(r: Rifa, p: Participante, tipo?: TipoMensaje) {
+  async function escribirA(r: Rifa, p: Participante, tipo?: TipoMensajeRifa) {
     const x = await escribirle({ rifa: r, participante: p, boletos: p.boletos, compras, registro, tipo });
     if (x.cambio) await refrescar().catch(fallo);
   }
@@ -866,7 +866,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       .map((tipo) => ({ tipo, faltan: faltanPorEscribir(r, tipo, personas, compras, reg) }))
       .filter((x) => x.faltan.length);
     if (!tipos.length) return null;
-    const empezar = async (tipo: TipoMensaje, faltan: Participante[]) => {
+    const empezar = async (tipo: TipoMensajeRifa, faltan: Participante[]) => {
       let cambio = false;
       for (const [i, p] of faltan.entries()) {
         const x = await escribirle({ rifa: r, participante: p, boletos: p.boletos, compras, registro: reg, tipo, avance: `${i + 1} de ${faltan.length}` });
