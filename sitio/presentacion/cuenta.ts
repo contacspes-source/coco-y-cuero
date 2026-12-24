@@ -62,7 +62,7 @@ const volverAqui = () => `${location.origin}/`;
 const PORCENTAJE = `${Math.round(DESCUENTO_BIENVENIDA * 100)} %`;
 
 /** Para quien ya es cliente de la tienda y no tiene cuenta. */
-const PIDE_ENLACE = "Hola, ya les he comprado y quiero mi enlace para abrir mi cuenta y ver mis sellos.";
+export const PIDE_ENLACE = "Hola, ya les he comprado y quiero mi enlace para abrir mi cuenta y ver mis sellos.";
 
 export const haySesion = () => sesion !== null;
 
