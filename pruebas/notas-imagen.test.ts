@@ -7,11 +7,15 @@ describe("imagen de cada nota", () => {
   test("ingredientes de la pirámide: solo la foto que los muestra tal cual", () => {
     expect(fotoDeNota("Vainilla Bourbon")).toBe("vainilla");
     expect(fotoDeNota("Raíz de iris")).toBe("iris");
-    expect(fotoDeNota("Pimienta rosa")).toBe("pimienta");
-    // sin foto propia: pendiente, nunca una parecida
-    expect(fotoDeNota("Pimienta negra")).toBeNull();
-    expect(fotoDeNota("Naranja sanguina")).toBeNull();
-    expect(fotoDeNota("Ambroxan")).toBeNull();
+    expect(fotoDeNota("Pimienta rosa")).toBe("pimienta-rosa");
+    expect(fotoDeNota("S'mores de fresa")).toBe("smores-de-fresa");
+    // solos: sin el hielo, las frambuesas o el limón de las fotos de la portada
+    expect(fotoDeNota("Menta")).toBe("menta-fresca");
+    expect(fotoDeNota("Durazno")).toBe("durazno-entero");
+    expect(fotoDeNota("Naranja")).toBe("naranja");
+    // sin foto propia: pendiente, nunca una parecida (las moléculas de laboratorio no tienen)
+    for (const n of ["Ambroxan", "Cashmeran", "Hedione", "Clearwood", "Salicilato de amilo"]) expect(fotoDeNota(n), n).toBeNull();
+    expect(fotoDeNota("Pimienta")).toBeNull();
     // cada uno con la suya, no con la de otro parecido
     expect(fotoDeNota("Bergamota")).toBe("bergamota");
     expect(fotoDeNota("Mandarina")).toBe("mandarina");
@@ -44,7 +48,7 @@ describe("imagen de cada nota", () => {
   test("una sola imagen por nota, igual en todos los perfumes", () => {
     expect(imagenDeNota("Vainilla")).toEqual(imagenDeNota("vainilla"));
     expect(imagenDeNota("Vainilla")?.src).toBe("/assets/img/ingredientes/vainilla-1.webp");
-    expect(imagenDeNota("Pimienta negra")).toBeNull();
+    expect(imagenDeNota("Ambroxan")).toBeNull();
   });
 
   test("notas principales: con foto, sin repetir foto y con tope", () => {
