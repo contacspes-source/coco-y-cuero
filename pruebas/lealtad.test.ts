@@ -65,6 +65,12 @@ describe("panel", () => {
     expect(m).toContain("https://x/#enlazar=1");
   });
 
+  test("con regalo ganado lo dice primero, con su valor", () => {
+    const m = mensajeDeEnlaceConSellos("Ana López", tarjeta({ sellos: 0, regalos: [regalo] }), "https://x/#enlazar=1");
+    expect(m).toContain("ya te ganaste un decant gratis de hasta $60");
+    expect(m).not.toContain("0 de 8");
+  });
+
   test("la diferencia nunca es negativa", () => {
     expect(diferenciaDeRegalo(120, regalo)).toBe(60);
     expect(diferenciaDeRegalo(50, regalo)).toBe(0);
