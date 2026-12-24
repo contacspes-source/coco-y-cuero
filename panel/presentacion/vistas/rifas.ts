@@ -9,7 +9,7 @@
  *     Sorteo      → al azar entre los que participan, o el número que salió por fuera; después, el acta
  *     Datos       → editar, cancelar o archivar la rifa, y su historial
  */
-import type { ActaSorteo, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
+import type { MensajesYPermisos, TipoMensaje, ActaSorteo, BoletoRifa, CompraDeBoleto, DatosRifas, PedidoAdmin, Rifa, RifaEditable, TipoRifaAutomatica } from "../../../compartido/tipos";
 import { opcionesDePerfume, type PresentacionElegible } from "../../negocio/busqueda";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
 import {
@@ -20,8 +20,6 @@ import {
   fmtFechaSorteo,
   fmtHoraDelSorteo,
   fmtNumero,
-  mensajeComprador,
-  mensajeGanador,
   resumenRifa,
   rifaNueva,
   textoActa,
@@ -39,12 +37,14 @@ import {
   repartirParticipacion,
   ventasSinBoleto,
 } from "../../negocio/rifas";
-import { enlaceWhatsApp } from "../../negocio/ventas";
+import { claveDe, faltanPorEscribir, mensajesDe, mensajesPosibles, NOMBRE_MENSAJE, participantes, ultimoEnviado, type Participante } from "../../negocio/participantes";
 import { crearBuscador } from "../buscador";
-import { estado, recargar, servicios } from "../estado";
+import { asegurarClientes, estado, recargar, servicios } from "../estado";
 import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, pedirMotivo, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
+import { escribirle } from "../mensaje-rifa";
+import { rutaDeParticipante } from "./participantes";
 import { comoEntran, fotoPremio, pantallaControl } from "./rifas-control";
 
 type Pestana = "boletos" | "compradores" | "sorteo" | "datos";
@@ -78,6 +78,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   let compras: Map<number, CompraDeBoleto> | null = new Map();
   // el acta de la rifa abierta, si ya se sorteó
   let acta: ActaSorteo | null = null;
+  // mensajes y permisos; null = falta la migración 049 o no se pudieron leer
+  let registro: MensajesYPermisos | null = null;
   // ventas entregadas que se quedaron sin boleto, por rifa
   let faltantes: Map<number, number> = new Map();
 
@@ -98,9 +100,11 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       compras = await servicios.rifas.comprasDeBoletos(datos.boletos.filter((b) => !canceladas.has(b.rifaId))).catch(() => null);
     }
     if (r) {
-      [compras, acta] = await Promise.all([
+      [compras, acta, registro] = await Promise.all([
         servicios.rifas.comprasDeBoletos(boletosDe(datos, r.id)).catch(() => null),
         r.estado === "sorteada" ? servicios.rifas.acta(r.id).catch(() => null) : null,
+        servicios.participantes.cargarMensajes().catch(() => null),
+        asegurarClientes().catch(() => undefined),
       ]);
     }
   }
@@ -490,21 +494,21 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       const x = viendo === null ? undefined : porNumero.get(viendo);
       detalle.hidden = !x;
       if (!x) return vaciar(detalle);
-      const wa = enlaceWhatsApp(x.telefono, mensajeComprador(r, compradores(b.filter((y) => y.nombre === x.nombre && y.telefono === x.telefono))[0]!));
+      const persona = participantes({ rifas: [r], boletos: b }, compras, estado.clientes).find((p) => p.clave === claveDe(x, compras))!;
       vaciar(
         detalle,
         h("p", { clase: "rifa-detalle-numero" }, fmtNumero(x.numero, r.boletos)),
         h(
           "div",
           { clase: "rifa-detalle-texto" },
-          h("p", { clase: "renglon-titulo" }, x.nombre),
+          h("p", { clase: "renglon-titulo" }, h("a", { clase: "enlace-suave", href: rutaDeParticipante(persona.clave) }, x.nombre)),
           h("p", { clase: "renglon-detalle" }, [x.telefono ?? "sin WhatsApp", r.automatica ? null : x.pagado ? "pagado" : `debe ${fmtPesos(r.precioBoleto)}`].filter(Boolean).join(" · ")),
           detalleCompra(r, x),
         ),
         h(
           "div",
           { clase: "rifa-detalle-acciones" },
-          wa ? h("a", { clase: "boton-wa", href: wa, target: "_blank", rel: "noopener", title: "WhatsApp", "aria-label": "WhatsApp" }, iconoWhatsApp()) : null,
+          botonEscribir(r, persona),
           // el boleto de una automática es gratis: no hay pago que quitar
           abiertaR && !(r.automatica && x.pagado)
             ? h(
@@ -843,8 +847,47 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   }
 
   // ---------------------------------------------------------- compradores
+  /** Abre el mensaje para esa persona. null = no hay a dónde o qué escribirle. */
+  function botonEscribir(r: Rifa, p: Participante): HTMLElement | null {
+    if (!p.telefono || !mensajesPosibles(r, p.boletos, compras).length) return null;
+    return h("button", { type: "button", clase: "boton-wa", title: "Escribirle por WhatsApp", "aria-label": `Escribirle a ${p.nombre}`, al: { click: () => void escribirA(r, p) } }, iconoWhatsApp());
+  }
+
+  async function escribirA(r: Rifa, p: Participante, tipo?: TipoMensaje) {
+    const x = await escribirle({ rifa: r, participante: p, boletos: p.boletos, compras, registro, tipo });
+    if (x.cambio) await refrescar().catch(fallo);
+  }
+
+  /** Uno por uno: a quiénes todavía no les mandas cada mensaje. Tú das enviar en cada chat. */
+  function seccionEscribirles(r: Rifa, personas: Participante[]): HTMLElement | null {
+    const reg = registro;
+    if (!reg || r.estado === "cancelada") return null;
+    const tipos = (["recordatorio_pago", "confirmacion", "aviso_sorteo", "seguimiento"] as const)
+      .map((tipo) => ({ tipo, faltan: faltanPorEscribir(r, tipo, personas, compras, reg) }))
+      .filter((x) => x.faltan.length);
+    if (!tipos.length) return null;
+    const empezar = async (tipo: TipoMensaje, faltan: Participante[]) => {
+      let cambio = false;
+      for (const [i, p] of faltan.entries()) {
+        const x = await escribirle({ rifa: r, participante: p, boletos: p.boletos, compras, registro: reg, tipo, avance: `${i + 1} de ${faltan.length}` });
+        cambio ||= x.cambio;
+        if (!x.seguir) break;
+      }
+      if (cambio) await refrescar().catch(fallo);
+    };
+    return h(
+      "section",
+      { clase: "panel" },
+      h("h2", null, "Escribirles uno por uno"),
+      h("p", { clase: "panel-ayuda" }, "Se abre WhatsApp con el mensaje ya escrito y tú lo envías. Aquí queda a quién le falta."),
+      h("div", { clase: "chips-forma rifa-escribirles" }, tipos.map((x) => h("button", { type: "button", clase: "chip-forma", al: { click: () => void empezar(x.tipo, x.faltan) } }, `${NOMBRE_MENSAJE[x.tipo]} (${x.faltan.length})`))),
+    );
+  }
+
   function seccionCompradores(r: Rifa, b: BoletoRifa[]): HTMLElement {
-    const lista = compradores(b);
+    const personas = participantes({ rifas: [r], boletos: b }, compras, estado.clientes);
+    const porPagar = (p: Participante) => p.boletos.filter((x) => !x.pagado).length;
+    const lista = [...personas].sort((x, y) => porPagar(y) - porPagar(x));
     if (!lista.length) {
       return h("div", { clase: "vacio" }, h("p", null, "Nadie ha apartado números todavía."), h("p", { clase: "panel-ayuda" }, "Ve a la pestaña Boletos y toca los números para apartarlos."));
     }
@@ -853,12 +896,13 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       "div",
       { clase: "rifa-compradores" },
       kpis(r, b),
+      seccionEscribirles(r, personas),
       h(
         "div",
         { clase: "lista", role: "list" },
         lista.map((c) => {
-          const wa = enlaceWhatsApp(c.telefono, mensajeComprador(r, c));
-          const suyos = b.filter((x) => c.numeros.includes(x.numero));
+          const suyos = c.boletos;
+          const enviado = registro ? ultimoEnviado(mensajesDe(c, registro.mensajes).filter((m) => m.rifaId === r.id)) : null;
           const sinPagar = suyos.filter((x) => !x.pagado).map((x) => x.numero);
           const participan = repartirParticipacion(suyos, compras).participa.length;
           const chip = (x: BoletoRifa) => h("span", { clase: `rifa-chip ${r.ganador === x.numero ? "ganador" : x.pagado ? "pagado" : "apartado"}` }, fmtNumero(x.numero, r.boletos));
@@ -868,8 +912,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
             h(
               "div",
               { clase: "rifa-comprador-texto" },
-              h("p", { clase: "renglon-titulo" }, c.nombre),
-              h("p", { clase: "renglon-detalle" }, `${c.numeros.length} ${c.numeros.length === 1 ? "boleto" : "boletos"} · ${c.telefono ?? "sin WhatsApp"}`),
+              h("p", { clase: "renglon-titulo" }, h("a", { clase: "enlace-suave", href: rutaDeParticipante(c.clave) }, c.nombre)),
+              h("p", { clase: "renglon-detalle" }, `${suyos.length} ${suyos.length === 1 ? "boleto" : "boletos"} · ${c.telefono ?? "sin WhatsApp"}${enviado ? ` · ${NOMBRE_MENSAJE[enviado.tipo].toLowerCase()}: enviado el ${fechaCorta.format(new Date(enviado.enviadoEn!))}` : ""}`),
               r.automatica
                 ? h(
                     "ul",
@@ -884,8 +928,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
               // en las automáticas el boleto es gratis: lo que importa es si ya entra al sorteo
               r.automatica
                 ? h("p", { clase: `rifa-comprador-debe${suyos.length > participan ? " debe" : ""}` }, participan === suyos.length ? "Participa" : participan ? `Participan ${participan} de ${suyos.length}` : "Aún no participa")
-                : h("p", { clase: `rifa-comprador-debe${c.porPagar ? " debe" : ""}` }, c.porPagar ? `Debe ${fmtPesos(c.porPagar * r.precioBoleto)}` : "Pagado"),
-              wa ? h("a", { clase: "boton-wa", href: wa, target: "_blank", rel: "noopener", title: "Mandarle sus números por WhatsApp", "aria-label": "WhatsApp" }, iconoWhatsApp()) : null,
+                : h("p", { clase: `rifa-comprador-debe${sinPagar.length ? " debe" : ""}` }, sinPagar.length ? `Debe ${fmtPesos(sinPagar.length * r.precioBoleto)}` : "Pagado"),
+              botonEscribir(r, c),
               abiertaR && sinPagar.length
                 ? h(
                     "button",
@@ -1015,7 +1059,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
 
     if (r.estado === "sorteada" && r.ganador !== null) {
       const g = b.find((x) => x.numero === r.ganador);
-      const wa = g ? enlaceWhatsApp(g.telefono, mensajeGanador(r, g)) : null;
+      const quienGano = g ? participantes({ rifas: [r], boletos: b }, compras, estado.clientes).find((p) => p.clave === claveDe(g, compras)) : undefined;
       return h(
         "div",
         { clase: "rifa-sorteo" },
@@ -1025,9 +1069,9 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           h("p", { clase: "tarjeta-titulo" }, "Número ganador"),
           h("p", { clase: "rifa-ganador-numero" }, fmtNumero(r.ganador, r.boletos)),
           h("p", { clase: "rifa-ganador-nombre" }, g?.nombre ?? "—"),
-          h("p", { clase: "renglon-detalle" }, [g?.telefono ?? "sin WhatsApp", r.premio].join(" · ")),
+          h("p", { clase: "renglon-detalle" }, [quienGano?.telefono ?? "sin WhatsApp", r.premio].join(" · ")),
           g && detalleCompra(r, g),
-          wa ? h("a", { clase: "boton boton-primario boton-con-icono", href: wa, target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Avisarle que ganó") : null,
+          quienGano?.telefono ? h("button", { type: "button", clase: "boton boton-primario boton-con-icono", al: { click: () => void escribirA(r, quienGano, "ganador") } }, iconoWhatsApp(), "Avisarle que ganó") : null,
           botonSiguiente(r),
         ),
         seccionSeguimiento(r),

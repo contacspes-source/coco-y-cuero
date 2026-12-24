@@ -26,6 +26,7 @@ import { MENU, MENU_MOVIL, estaEnBarraMovil, rutaAjuste, rutaDeInventario, type 
 import { vistaDecants } from "./vistas/decants";
 import { pestanaDeEtiquetas, vistaEtiquetas } from "./vistas/etiquetas";
 import { vistaRifas } from "./vistas/rifas";
+import { vistaParticipantes } from "./vistas/participantes";
 import { vistaVitrina } from "./vistas/vitrina";
 import { pantallaDePreventa, vistaPreventa } from "./vistas/preventa";
 import { tituloDeRuta } from "../negocio/navegacion";
@@ -266,6 +267,7 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
   const cliente = ruta.match(/^#\/clientes\/(nuevo|\d+)$/);
   const unir = ruta.match(/^#\/clientes\/(\d+)\/unir(?:\?con=(\d+))?$/);
   const rifa = ruta.match(/^#\/rifas(?:\/(nueva|\d+))?$/);
+  const participante = ruta.match(/^#\/rifas\/participantes(?:\/(.+))?$/);
   const preventa = pantallaDePreventa(ruta);
   const inventario = rutaDeInventario(ruta);
   const etiquetas = pestanaDeEtiquetas(ruta);
@@ -287,6 +289,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaEtiquetas(etiquetas, sesionVencida);
   } else if (preventa) {
     vista = vistaPreventa(preventa, navegar, sesionVencida);
+  } else if (participante) {
+    vista = vistaParticipantes(participante[1] ? decodeURIComponent(participante[1]) : null, sesionVencida);
   } else if (rifa) {
     vista = vistaRifas(rifa[1] === "nueva" ? "nueva" : rifa[1] ? Number(rifa[1]) : null, navegar, sesionVencida);
   } else if (/^#\/vitrina(\/(qr|precios|conteo|transferencia))?$/.test(ruta)) {

@@ -156,6 +156,15 @@ Requiere aplicar una vez `supabase/migrations/20261224020000_045_sorteo_con_acta
 
 Requiere aplicar una vez `supabase/migrations/20261224050000_048_seguimiento_del_ganador.sql` en el SQL Editor, después de la 045. También quita la escritura directa en `rifa_boleto`: los boletos solo cambian por sus funciones. Reglas en `panel/negocio/rifas-control.ts`.
 
+## Participantes y mensajes (Panel → Rifas → Participantes)
+
+- La ficha junta los boletos de una persona en todas sus rifas, lo que pagó y debe, sus premios, los mensajes que le mandaste y cuáles quiere recibir. También se abre desde Compradores o desde la ficha del cliente.
+- Un boleto que viene de una venta es de ese cliente. Uno apartado a mano se liga cuando tú lo confirmas: si coincide el WhatsApp o el nombre, el panel solo avisa. Nadie se une solo.
+- Hay cinco mensajes: confirmar números, recordar el pago, avisar del sorteo, avisar que ganó y agradecer. «Escribirles uno por uno» recorre a quienes les falta. El panel abre WhatsApp con el texto escrito; **no envía nada**. Queda como «sin confirmar» hasta que tú marcas «Ya lo envié».
+- Si alguien pide no recibir avisos o promociones, la base ya no deja prepararle esos mensajes. Al ganador siempre se le avisa.
+
+Requiere aplicar una vez `supabase/migrations/20261224060000_049_participantes_y_mensajes.sql` en el SQL Editor, después de la 048. Sin ella WhatsApp se abre, pero no queda historial. Reglas en `panel/negocio/participantes.ts`.
+
 ## Inventario (Panel → Inventario)
 
 Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.

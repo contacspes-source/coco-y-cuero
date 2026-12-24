@@ -3003,6 +3003,110 @@ begin
     (select string_agg(nombre || ' ' || coalesce(telefono, '-'), ', ' order by rifa_id = rc, numero) from public.rifa_boleto where rifa_id in (ra, rc)));
 end $$;
 
+-- ------------------------------------------------------------- 049 participantes y mensajes
+do $$
+declare rv bigint; rg bigint; r text; ca bigint; cb bigint; m bigint; m2 bigint; ped bigint; n int;
+        c_admin text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+        c_beto  text := '{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}';
+begin
+  reset role;
+  perform set_config('request.jwt.claims', c_admin, true);
+  insert into public.cliente (nombre, telefono) values ('Lola Cuarenta', '3390000001') returning id into ca;
+  insert into public.cliente (nombre, telefono) values ('Lola C.', '3390000002') returning id into cb;
+  set local role authenticated;
+  rv := public.guardar_rifa(null, 'Rifa 049', 'Khamrah', null, 100, 50, 10);
+  perform public.apartar_boletos(rv, array[1, 2], 'Lola', '3390000001', true);
+  perform public.apartar_boletos(rv, array[3], 'Sin liga', '3390000009');
+  reset role;
+  select id into ped from public.pedido where estado <> 'cancelado' and not exists (select 1 from public.rifa_boleto b where b.pedido_id = pedido.id) order by id limit 1;
+  insert into public.rifa_boleto (rifa_id, numero, nombre, pagado, pedido_id) values (rv, 4, 'De venta', true, ped);
+  insert into _p values (480,'la base no liga sola aunque el WhatsApp coincida','0', (select count(cliente_id)::text from public.rifa_boleto where rifa_id = rv));
+
+  set local role authenticated;
+  r := public.ligar_boletos(rv, array[1, 2], ca)::text;
+  begin perform public.ligar_boletos(rv, array[3, 4], ca); r := r || ' LIGO'; exception when raise_exception then r := r || ' venta no'; end;
+  begin perform public.ligar_boletos(rv, array[3], -1); r := r || ' LIGO'; exception when raise_exception then r := r || ' cliente no'; end;
+  reset role;
+  insert into _p values (481,'se liga un boleto a mano; uno de venta o a un cliente que no existe, no','2 venta no cliente no', r);
+
+  -- preparar no es enviar; repetir no duplica
+  set local role authenticated;
+  m := public.preparar_mensaje(rv, 'confirmacion', '3390000001', 'Hola');
+  m2 := public.preparar_mensaje(rv, 'confirmacion', '3390000001', 'Hola otra vez');
+  reset role;
+  select (m = m2)::text || ' ' || estado || ' ' || (enviado_en is null)::text || ' ' || texto || ' ' || (cliente_id = ca)::text into r from public.mensaje where id = m;
+  insert into _p values (482,'preparar dos veces deja un solo mensaje, preparado y sin hora de envío','true preparado true Hola otra vez true', r);
+
+  set local role authenticated;
+  perform public.marcar_mensaje(m, 'enviado');
+  begin perform public.marcar_mensaje(m, 'descartado'); r := 'DESCARTO'; exception when raise_exception then r := 'no'; end;
+  m2 := public.preparar_mensaje(rv, 'confirmacion', '3390000001', 'Segundo');
+  begin perform public.marcar_mensaje(m, 'preparado'); r := r || ' REGRESO'; exception when raise_exception then r := r || ' no'; end;
+  perform public.marcar_mensaje(m2, 'descartado');
+  perform public.marcar_mensaje(m, 'preparado');
+  perform public.marcar_mensaje(m, 'enviado');
+  reset role;
+  insert into _p values (483,'enviado solo cuando se confirma, se puede deshacer y no se descarta','no no enviado true descartado',
+    r || ' ' || (select estado || ' ' || (enviado_en is not null)::text from public.mensaje where id = m) || ' ' || (select estado from public.mensaje where id = m2));
+
+  -- a quién y cuándo
+  set local role authenticated;
+  begin perform public.preparar_mensaje(rv, 'confirmacion', '3399999999', 'X'); r := 'PREPARO'; exception when raise_exception then r := 'ajeno'; end;
+  begin perform public.preparar_mensaje(rv, 'ganador', '3390000001', 'X'); r := r || ' PREPARO'; exception when raise_exception then r := r || ' sin sorteo'; end;
+  perform public.anotar_permiso(ca, 'avisos', false, 'Me lo dijo en el tianguis');
+  begin perform public.preparar_mensaje(rv, 'aviso_sorteo', '3390000001', 'X'); r := r || ' PREPARO'; exception when raise_exception then r := r || ' baja'; end;
+  perform public.anotar_permiso(ca, 'avisos', true, 'Por WhatsApp');
+  perform public.preparar_mensaje(rv, 'aviso_sorteo', '3390000001', 'X');
+  perform public.anotar_permiso(ca, 'avisos', false, 'Por WhatsApp');
+  perform public.anotar_permiso(ca, 'promociones', false, 'Por WhatsApp');
+  begin perform public.anotar_permiso(ca, 'avisos', true, ' '); r := r || ' ANOTO'; exception when raise_exception then r := r || ' sin cómo'; end;
+  reset role;
+  insert into _p values (484,'solo a quien tiene boleto, en su momento y si no pidió la baja','ajeno sin sorteo baja sin cómo', r);
+
+  -- gana Lola: el aviso sale aunque pidió la baja, y marcarlo avisa en la rifa
+  set local role authenticated;
+  perform public.sortear_rifa(rv, 1, 'Prueba 049');
+  begin perform public.preparar_mensaje(rv, 'ganador', '3390000009', 'X'); r := 'PREPARO'; exception when raise_exception then r := 'no gano'; end;
+  begin perform public.preparar_mensaje(rv, 'seguimiento', '3390000001', 'X'); r := r || ' PREPARO'; exception when raise_exception then r := r || ' baja'; end;
+  m := public.preparar_mensaje(rv, 'ganador', '3390000001', 'Ganaste');
+  reset role;
+  r := r || ' ' || (select (ganador_avisado_en is null)::text from public.rifa where id = rv);
+  set local role authenticated;
+  perform public.marcar_mensaje(m, 'enviado');
+  reset role;
+  insert into _p values (485,'al ganador siempre se le avisa, y solo cuenta al confirmarlo','no gano baja true true', r || ' ' || (select (ganador_avisado_en is not null)::text from public.rifa where id = rv));
+
+  -- unir: rifa ya cerrada, con boletos, mensajes y permisos
+  set local role authenticated;
+  perform public.unir_clientes(ca, cb);
+  reset role;
+  insert into _p values (486,'unir clientes pasa boletos a mano, mensajes y permisos','2 4 4',
+    (select count(*) from public.rifa_boleto where cliente_id = cb) || ' ' || (select count(*) from public.mensaje where cliente_id = cb) || ' ' || (select count(*) from public.cliente_permiso where cliente_id = cb));
+
+  -- nadie más, y ni el admin escribe directo
+  set local role authenticated;
+  begin insert into public.mensaje (rifa_id, tipo, telefono, texto) values (rv, 'ganador', '3390000001', 'X'); r := 'ESCRIBIO'; exception when insufficient_privilege then r := 'no'; end;
+  begin update public.mensaje set estado = 'preparado', enviado_en = null; r := r || ' CAMBIO'; exception when insufficient_privilege then r := r || ' no'; end;
+  begin delete from public.cliente_permiso; r := r || ' BORRO'; exception when insufficient_privilege then r := r || ' no'; end;
+  reset role;
+  insert into _p values (487,'mensajes y permisos solo se escriben por sus funciones','no no no', r);
+
+  perform set_config('request.jwt.claims', c_beto, true);
+  set local role authenticated;
+  select count(*) into n from public.mensaje; r := n::text;
+  select count(*) into n from public.cliente_permiso; r := r || ' ' || n;
+  begin perform public.preparar_mensaje(rv, 'ganador', '3390000001', 'X'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  begin perform public.marcar_mensaje(m, 'preparado'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  begin perform public.anotar_permiso(cb, 'avisos', true, 'Yo mismo'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  begin perform public.ligar_boletos(rv, array[1], cb); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  reset role;
+  set local role anon;
+  begin select count(*) into n from public.mensaje; r := r || ' LEYO'; exception when insufficient_privilege then r := r || ' anon no'; end;
+  begin perform public.preparar_mensaje(rv, 'ganador', '3390000001', 'X'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  reset role;
+  insert into _p values (488,'un cliente o un anónimo no ven ni preparan mensajes','0 0 no no no no anon no no', r);
+end $$;
+
 select n, prueba, esperado, obtenido,
        case when obtenido = esperado then 'OK' else 'FALLA' end as estado
 from _p order by n;

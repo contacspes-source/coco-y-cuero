@@ -577,6 +577,41 @@ export interface BoletoRifa {
   pagadoEn: string | null;
   /** la venta que le dio este boleto (rifas automáticas) */
   pedidoId: number | null;
+  /** solo en los apartados a mano que ligaste a un cliente; con venta, su cliente es el de la venta */
+  clienteId: number | null;
+}
+
+export type TipoMensaje = "confirmacion" | "recordatorio_pago" | "aviso_sorteo" | "ganador" | "seguimiento";
+/** preparado = se abrió WhatsApp; enviado = tú lo confirmaste */
+export type EstadoMensaje = "preparado" | "enviado" | "descartado";
+
+export interface Mensaje {
+  id: number;
+  clienteId: number | null;
+  rifaId: number | null;
+  tipo: TipoMensaje;
+  telefono: string;
+  texto: string;
+  estado: EstadoMensaje;
+  preparadoEn: string;
+  enviadoEn: string | null;
+}
+
+export type TipoPermiso = "avisos" | "promociones";
+
+/** Cada respuesta del cliente es un renglón; vale el último. */
+export interface Permiso {
+  id: number;
+  clienteId: number;
+  tipo: TipoPermiso;
+  acepta: boolean;
+  como: string;
+  creadoEn: string;
+}
+
+export interface MensajesYPermisos {
+  mensajes: Mensaje[];
+  permisos: Permiso[];
 }
 
 /** Lo que se compró en la venta que dio un boleto: para identificarlo en la rifa. */

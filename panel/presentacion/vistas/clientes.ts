@@ -434,6 +434,7 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
             c.rol === "admin"
               ? null
               : h("button", { type: "button", clase: c.activo ? "boton boton-peligro" : "boton boton-fantasma", al: { click: () => void cambiarActivo() } }, c.activo ? "Dar de baja" : "Reactivar"),
+            sePuedeUnir(c) ? h("a", { clase: "boton boton-fantasma", href: `#/rifas/participantes/c${c.id}` }, "Sus rifas") : null,
             sePuedeUnir(c) ? h("a", { clase: "boton boton-fantasma", href: `#/clientes/${c.id}/unir` }, "Unir con otro") : null,
             sePuedeBorrar ? h("button", { type: "button", clase: "boton boton-peligro", al: { click: () => void borrar() } }, "Borrar para siempre") : null,
             c.activo ? h("a", { clase: "boton boton-fantasma", href: `#/preventa/nueva?cliente=${c.id}` }, "+ Cotización") : null,

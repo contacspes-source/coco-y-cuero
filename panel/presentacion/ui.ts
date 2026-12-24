@@ -54,8 +54,8 @@ export function confirmar(opciones: {
   });
 }
 
-/** Como `confirmar`, pero pide el motivo. null = se arrepintió. */
-export function pedirMotivo(opciones: { titulo: string; texto: string; aceptar: string; ejemplo: string }): Promise<string | null> {
+/** Como `confirmar`, pero pide el motivo (u otra cosa, con `etiqueta`). null = se arrepintió. */
+export function pedirMotivo(opciones: { titulo: string; texto: string; aceptar: string; ejemplo: string; etiqueta?: string; peligro?: boolean }): Promise<string | null> {
   return new Promise((resolver) => {
     const motivo = h("input", { type: "text", maxlength: 300, autocomplete: "off", placeholder: opciones.ejemplo });
     const formulario = h(
@@ -63,18 +63,18 @@ export function pedirMotivo(opciones: { titulo: string; texto: string; aceptar: 
       { method: "dialog", novalidate: true },
       h("h2", null, opciones.titulo),
       h("p", null, opciones.texto),
-      campo("Motivo", motivo, { nombre: "motivo", obligatorio: true }),
+      campo(opciones.etiqueta ?? "Motivo", motivo, { nombre: "motivo", obligatorio: true }),
       h(
         "div",
         { clase: "dialogo-acciones" },
         h("button", { type: "button", clase: "boton boton-fantasma", al: { click: () => dialogo.close("no") } }, "Cancelar"),
-        h("button", { type: "submit", clase: "boton boton-peligro", value: "si" }, opciones.aceptar),
+        h("button", { type: "submit", clase: `boton ${opciones.peligro === false ? "boton-primario" : "boton-peligro"}`, value: "si" }, opciones.aceptar),
       ),
     );
     formulario.addEventListener("submit", (e) => {
       if (motivo.value.trim().length >= 3) return;
       e.preventDefault();
-      marcarErrores(formulario, [{ campo: "motivo", mensaje: "Escribe el motivo." }]);
+      marcarErrores(formulario, [{ campo: "motivo", mensaje: opciones.etiqueta ? "Escríbelo aquí." : "Escribe el motivo." }]);
     });
     const dialogo = h("dialog", { clase: "dialogo" }, formulario);
     dialogo.addEventListener("close", () => {
