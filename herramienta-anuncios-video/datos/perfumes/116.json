@@ -1,0 +1,84 @@
+{
+  "id": 116,
+  "marca": "Armaf",
+  "nombre_catalogo": "Club de Nuit Iconic",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "verde",
+      "familia": "Fresco y cítrico",
+      "fuerza": 10
+    },
+    {
+      "nota": "ahumado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 9
+    },
+    {
+      "nota": "balsámico",
+      "familia": "Ámbar y cuero",
+      "fuerza": 8
+    },
+    {
+      "nota": "picante",
+      "familia": "Amaderado",
+      "fuerza": 7
+    },
+    {
+      "nota": "fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 6
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 5
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 4
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 3
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 2
+    },
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Fresco y cítrico",
+  "familia_coco": "club de nuit",
+  "foto": "armaf-cdn-iconic",
+  "color": "#2A4AC8",
+  "etiqueta": "EL AZUL",
+  "notas": [
+    "toronja",
+    "menta",
+    "pimienta"
+  ],
+  "nombres_notas": [
+    "Toronja",
+    "Menta",
+    "Pimienta rosa"
+  ],
+  "momento": {
+    "icono": "sol",
+    "texto": "Para el día a día"
+  },
+  "emoji": "💙",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

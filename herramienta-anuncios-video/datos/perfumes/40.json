@@ -1,0 +1,74 @@
+{
+  "id": 40,
+  "marca": "Jean Paul Gaultier",
+  "nombre_catalogo": "Le Male Elixir",
+  "concentracion": "Parfum",
+  "genero": "caballero",
+  "categoria": "disenador",
+  "acordes_catalogo": [
+    {
+      "nota": "verde",
+      "familia": "Fresco y cítrico",
+      "fuerza": 8
+    },
+    {
+      "nota": "tabaco",
+      "familia": "Ámbar y cuero",
+      "fuerza": 7
+    },
+    {
+      "nota": "lavanda",
+      "familia": "Floral",
+      "fuerza": 6
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 5
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 4
+    },
+    {
+      "nota": "miel",
+      "familia": "Dulce y gourmand",
+      "fuerza": 3
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 2
+    },
+    {
+      "nota": "vainilla",
+      "familia": "Dulce y gourmand",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Fresco y cítrico",
+  "familia_coco": "le male",
+  "foto": "jpg-le-male-elixir",
+  "color": "#B8862A",
+  "etiqueta": "EL DORADO",
+  "notas": [
+    "lavanda",
+    "tonka",
+    "benjui"
+  ],
+  "nombres_notas": [
+    "Lavanda",
+    "Haba tonka",
+    "Benjuí"
+  ],
+  "momento": {
+    "icono": "luna",
+    "texto": "Para la noche"
+  },
+  "emoji": "💛",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

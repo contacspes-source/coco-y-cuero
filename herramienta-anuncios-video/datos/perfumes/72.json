@@ -1,0 +1,84 @@
+{
+  "id": 72,
+  "marca": "Armaf",
+  "nombre_catalogo": "Club de Nuit Sillage",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "rosa",
+      "familia": "Floral",
+      "fuerza": 10
+    },
+    {
+      "nota": "floral",
+      "familia": "Floral",
+      "fuerza": 9
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 8
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 7
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 6
+    },
+    {
+      "nota": "atalcado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 5
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 4
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 3
+    },
+    {
+      "nota": "almizcle",
+      "familia": "Ámbar y cuero",
+      "fuerza": 2
+    },
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Floral",
+  "familia_coco": "club de nuit",
+  "foto": "armaf-cdn-sillage",
+  "color": "#8A9098",
+  "etiqueta": "EL PLATEADO",
+  "notas": [
+    "bergamota",
+    "jengibre",
+    "iris"
+  ],
+  "nombres_notas": [
+    "Bergamota",
+    "Jengibre",
+    "Iris"
+  ],
+  "momento": {
+    "icono": "maletin",
+    "texto": "Para la oficina"
+  },
+  "emoji": "🤍",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

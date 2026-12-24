@@ -1,0 +1,79 @@
+{
+  "id": 10,
+  "marca": "Rasasi",
+  "nombre_catalogo": "Hawas Black",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 9
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 8
+    },
+    {
+      "nota": "pachulí",
+      "familia": "Amaderado",
+      "fuerza": 7
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 6
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 5
+    },
+    {
+      "nota": "terroso",
+      "familia": "Amaderado",
+      "fuerza": 4
+    },
+    {
+      "nota": "musgoso",
+      "familia": "Amaderado",
+      "fuerza": 3
+    },
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 2
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Amaderado",
+  "familia_coco": "hawas",
+  "foto": "rasasi-hawas-black",
+  "color": "#2E2E2E",
+  "etiqueta": "EL NEGRO",
+  "notas": [
+    "pina",
+    "toronja",
+    "pachuli"
+  ],
+  "nombres_notas": [
+    "Piña",
+    "Toronja",
+    "Pachulí"
+  ],
+  "momento": {
+    "icono": "luna",
+    "texto": "Para la noche"
+  },
+  "emoji": "🖤",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

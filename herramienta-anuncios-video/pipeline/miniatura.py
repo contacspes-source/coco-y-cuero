@@ -20,8 +20,8 @@ def armar_props(episodio, estilo):
     if not pregunta:
         raise SystemExit("Falta 'miniatura': {\"pregunta\": \"...\"} en el guion (3 o 4 palabras del gancho).")
     return {
-        "anio": episodio["anio"],
-        "era": episodio["era"],
+        "anio": episodio.get("anio", ""),
+        "era": episodio.get("era", 0),
         "pregunta": pregunta,
         "marca": estilo["marca_de_agua"],
         "nombre": datos.get("nombre", ""),  # nombre del perfume, en dorado

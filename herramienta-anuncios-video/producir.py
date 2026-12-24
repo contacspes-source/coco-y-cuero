@@ -23,16 +23,30 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from pipeline.config import abrir_url
+from pipeline.estado import Estado, huella
+
 RAIZ = Path(__file__).resolve().parent
 PRODUCTOS = RAIZ / "remotion" / "public" / "productos"
 CATALOGO = "https://www.cocoycuero.com/api/catalogo"
 SITIO = "https://www.cocoycuero.com"
 SITIO_CORTO = "cocoycuero.com"
+DATOS = RAIZ / "datos" / "perfumes"
+
+
+def con_datos(p):
+    """Completa un perfume de la familia con su ficha de datos/perfumes/<id>.json (notas, color, fuentes...).
+    Lo que diga la familia gana; así los guiones viejos siguen igual."""
+    ficha = DATOS / f"{p['id']}.json"
+    if not ficha.exists():
+        return p
+    base = json.loads(ficha.read_text(encoding="utf-8"))
+    return {**{k: v for k, v in base.items() if not k.startswith("_")}, **p}
 
 
 def leer_catalogo():
     pedido = urllib.request.Request(CATALOGO, headers={"User-Agent": "coco-y-cuero-anuncios"})
-    with urllib.request.urlopen(pedido, timeout=30) as r:
+    with abrir_url(pedido, timeout=30) as r:
         datos = json.loads(r.read())
     return {p["id"]: p for p in (datos if isinstance(datos, list) else datos.get("perfumes", []))}
 
@@ -82,6 +96,7 @@ def armar_trama(familia, fotos, iconos):
 
 def armar_guion(familia, catalogo):
     fotos, fichas = [], []
+    familia["perfumes"] = [con_datos(p) for p in familia["perfumes"]]
     for i, p in enumerate(familia["perfumes"]):
         perfume = catalogo.get(p["id"])
         if not perfume:
@@ -118,7 +133,7 @@ def armar_guion(familia, catalogo):
     return {
         "titulo": f"Coco y Cuero - {familia['nombre']}",
         "_fuentes": familia.get("fuentes", ""),
-        "anio": "", "era": 0, "formato": "vertical", "motor": "codigo", "tono": familia.get("tono", "alegre"),
+        "formato": "vertical", "motor": "codigo", "tono": familia.get("tono", "alegre"),
         "tema": "claro", "volumen_musica": familia.get("volumen_musica", 0.16), "marca": "COCO Y CUERO", "color_titulo": "#8A5A1A",
         "voz_ajustes": familia.get("voz_ajustes", {"stability": 0.35, "style": 0.5, "speed": 1.08}),
         "miniatura": {"pregunta": familia.get("miniatura", "¿Cuál es el tuyo?"), "nombre": familia["nombre"], "foto": fotos[0]},
@@ -158,7 +173,7 @@ Enlace: {enlace}
 |---|---|---|
 | Instagram Reels + Facebook Reels | el mismo video | Súbelo una vez en Meta Business Suite y marca las dos cuentas, o usa `py publicar_meta.py` |
 | TikTok | el mismo video | Pon el enlace en tu perfil; en el texto di "link en mi perfil" |
-| YouTube Shorts | el mismo video | Dura más de 60 s: YouTube lo acepta como Short hasta 3 min |
+| YouTube Shorts | el mismo video | {"Dura más de 60 s: YouTube lo acepta como Short hasta 3 min" if duracion > 60 else "Cabe como Short"} |
 
 **Hora sugerida:** martes a jueves entre 7 y 9 de la noche, o sábado a mediodía (hora del centro de México).
 Es una guía general: después de 3 o 4 videos, revisa en las estadísticas a qué hora te ven más y usa esa.
@@ -196,39 +211,56 @@ def main():
     parser = argparse.ArgumentParser(description="Produce el anuncio de una familia de perfumes")
     parser.add_argument("familia", help="archivo de la familia, por ejemplo familias/hawas.json")
     parser.add_argument("--prueba", action="store_true", help="sin voz real (gratis), para revisar")
+    parser.add_argument("--forzar", action="store_true", help="repite todo aunque ya esté hecho")
     args = parser.parse_args()
 
     familia = json.loads((RAIZ / args.familia).read_text(encoding="utf-8"))
     print(f"== {familia['nombre']} ==\n1/4 Catálogo y fotos")
     guion = armar_guion(familia, leer_catalogo())
     carpeta = RAIZ / "anuncios" / f"{datetime.date.today():%Y-%m} familia {familia['clave']}"
-    carpeta.mkdir(parents=True, exist_ok=True)
+    est = Estado(carpeta)
+    est.mover("guion")
     archivo = carpeta / "anuncio.json"
     archivo.write_text(json.dumps(guion, indent=2, ensure_ascii=False), encoding="utf-8")
+    video = carpeta / "anuncio.mp4"
 
-    print("2/4 Video")
-    entorno = None
-    if args.prueba:
-        import os
-        entorno = {**os.environ, "ELEVENLABS_API_KEY": ""}
-    subprocess.run([sys.executable, str(RAIZ / "generar.py"), str(archivo.relative_to(RAIZ))], check=True, cwd=RAIZ, env=entorno)
+    # El render se salta si el guion no cambió desde el último video bueno (reanudar sin repetir).
+    h_render = huella(guion, "prueba" if args.prueba else "voz")
+    est.mover("produccion")
+    if not args.forzar and est.hecha("render", h_render, [video]):
+        print("2/4 Video: el guion no cambió, se reutiliza el video anterior")
+    else:
+        print("2/4 Video")
+        entorno = None
+        if args.prueba:
+            import os
+            entorno = {**os.environ, "ELEVENLABS_API_KEY": ""}
+        with est.etapa("render", h_render):
+            subprocess.run([sys.executable, str(RAIZ / "generar.py"), str(archivo.relative_to(RAIZ))], check=True, cwd=RAIZ, env=entorno)
 
-    print("3/4 Copia ligera para el chat")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(carpeta / "anuncio.mp4"), "-vf", "scale=720:-2",
-                    "-c:v", "libx264", "-crf", "28", "-c:a", "aac", "-b:a", "128k", str(carpeta / "anuncio_para_chat.mp4")], check=True)
-
-    # Versión para subir: 1080p, menos de 20 MB (cabe en WhatsApp y en el chat)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(carpeta / "anuncio.mp4"), "-c:v", "libx264", "-preset", "slow",
-                    "-b:v", "1550k", "-maxrate", "2500k", "-bufsize", "4000k", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                    "-b:a", "160k", "-movflags", "+faststart", str(carpeta / "anuncio_para_subir.mp4")], check=True)
-    # Portada clara: el cuadro final con todos los frascos
-    props_dur = json.loads((carpeta / "_trabajo_anuncio" / "props.json").read_text(encoding="utf-8"))["duracion"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{props_dur - 1.2:.2f}", "-i", str(carpeta / "anuncio.mp4"),
-                    "-frames:v", "1", str(carpeta / "portada_clara.png")], check=True)
+    h_copias = huella(video)
+    salidas = [carpeta / n for n in ("anuncio_para_chat.mp4", "anuncio_para_subir.mp4", "portada_clara.png")]
+    if not args.forzar and est.hecha("copias", h_copias, salidas):
+        print("3/4 Copias: ya estaban hechas")
+    else:
+        print("3/4 Copia ligera para el chat")
+        with est.etapa("copias", h_copias):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", "scale=720:-2",
+                            "-c:v", "libx264", "-crf", "28", "-c:a", "aac", "-b:a", "128k", str(salidas[0])], check=True)
+            # Versión para subir: 1080p, menos de 20 MB (cabe en WhatsApp y en el chat)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-c:v", "libx264", "-preset", "slow",
+                            "-b:v", "1550k", "-maxrate", "2500k", "-bufsize", "4000k", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                            "-b:a", "160k", "-movflags", "+faststart", str(salidas[1])], check=True)
+            # Portada clara: el cuadro final con todos los frascos
+            props_dur = json.loads((carpeta / "_trabajo_anuncio" / "props.json").read_text(encoding="utf-8"))["duracion"]
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{props_dur - 1.2:.2f}", "-i", str(video),
+                            "-frames:v", "1", str(salidas[2])], check=True)
 
     print("4/4 Paquete para publicar")
     props = json.loads((carpeta / "_trabajo_anuncio" / "props.json").read_text(encoding="utf-8"))
-    paquete_publicar(familia, carpeta, props["duracion"])
+    with est.etapa("paquete"):
+        paquete_publicar(familia, carpeta, props["duracion"])
+    est.mover("revision")
     print(f"\nListo: {carpeta.relative_to(RAIZ)}\\publicar.md te dice dónde y con qué texto publicarlo.")
     if args.prueba:
         print("OJO: es versión de PRUEBA (sin voz). No se publica.")

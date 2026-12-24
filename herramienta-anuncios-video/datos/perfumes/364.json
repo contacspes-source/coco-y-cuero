@@ -1,0 +1,74 @@
+{
+  "id": 364,
+  "marca": "Armaf",
+  "nombre_catalogo": "Armaf Club de Nuit Milestone",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 8
+    },
+    {
+      "nota": "violeta",
+      "familia": "Floral",
+      "fuerza": 7
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 6
+    },
+    {
+      "nota": "almizcle",
+      "familia": "Ámbar y cuero",
+      "fuerza": 5
+    },
+    {
+      "nota": "atalcado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 4
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 3
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 2
+    },
+    {
+      "nota": "marino",
+      "familia": "Fresco y cítrico",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Fresco y cítrico",
+  "familia_coco": "club de nuit",
+  "foto": "armaf-cdn-milestone",
+  "color": "#C9A86A",
+  "etiqueta": "EL DORADO",
+  "notas": [
+    "marino",
+    "frambuesa",
+    "violeta"
+  ],
+  "nombres_notas": [
+    "Notas marinas",
+    "Frutos rojos",
+    "Violeta"
+  ],
+  "momento": {
+    "icono": "ola",
+    "texto": "Para el calor"
+  },
+  "emoji": "💛",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

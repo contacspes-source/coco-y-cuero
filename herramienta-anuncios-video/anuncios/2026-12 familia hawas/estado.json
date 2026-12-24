@@ -1,0 +1,24 @@
+{
+  "etapa": "revision",
+  "pasos": {
+    "render": {
+      "ok": true,
+      "huella": "cff0cdf2f6fee3c2",
+      "inicio": "2026-12-24T00:00:26",
+      "fin": "2026-12-24T00:05:09"
+    },
+    "copias": {
+      "ok": true,
+      "huella": "73e3fb5abc0eb1ed",
+      "inicio": "2026-12-24T00:05:09",
+      "fin": "2026-12-24T00:05:59"
+    },
+    "paquete": {
+      "ok": true,
+      "huella": "",
+      "inicio": "2026-12-24T00:06:12",
+      "fin": "2026-12-24T00:06:12"
+    }
+  },
+  "errores": []
+}

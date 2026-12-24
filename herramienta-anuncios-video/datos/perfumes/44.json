@@ -1,0 +1,84 @@
+{
+  "id": 44,
+  "marca": "Jean Paul Gaultier",
+  "nombre_catalogo": "Le Beau Paradise Garden",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "disenador",
+  "acordes_catalogo": [
+    {
+      "nota": "fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 10
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 9
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 8
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 7
+    },
+    {
+      "nota": "acuático",
+      "familia": "Fresco y cítrico",
+      "fuerza": 6
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 5
+    },
+    {
+      "nota": "vainilla",
+      "familia": "Dulce y gourmand",
+      "fuerza": 4
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 3
+    },
+    {
+      "nota": "coco",
+      "familia": "Dulce y gourmand",
+      "fuerza": 2
+    },
+    {
+      "nota": "verde",
+      "familia": "Fresco y cítrico",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Fresco y cítrico",
+  "familia_coco": "le male",
+  "foto": "jpg-le-beau-paradise-garden",
+  "color": "#5A8A3A",
+  "etiqueta": "EL JARDÍN",
+  "notas": [
+    "agua_coco",
+    "higo",
+    "sandalo"
+  ],
+  "nombres_notas": [
+    "Agua de coco",
+    "Higo verde",
+    "Sándalo"
+  ],
+  "momento": {
+    "icono": "sol",
+    "texto": "Para un domingo de sol"
+  },
+  "emoji": "🌿",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

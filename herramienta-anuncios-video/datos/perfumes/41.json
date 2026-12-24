@@ -1,0 +1,79 @@
+{
+  "id": 41,
+  "marca": "Jean Paul Gaultier",
+  "nombre_catalogo": "Le Beau",
+  "concentracion": "EDT",
+  "genero": "caballero",
+  "categoria": "disenador",
+  "acordes_catalogo": [
+    {
+      "nota": "tropical",
+      "familia": "Fresco y cítrico",
+      "fuerza": 8
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 7
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 6
+    },
+    {
+      "nota": "cremoso",
+      "familia": "Dulce y gourmand",
+      "fuerza": 5
+    },
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 4
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 3
+    },
+    {
+      "nota": "vainilla",
+      "familia": "Dulce y gourmand",
+      "fuerza": 2
+    },
+    {
+      "nota": "coco",
+      "familia": "Dulce y gourmand",
+      "fuerza": 1
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": null
+    }
+  ],
+  "familia_olfativa": "Fresco y cítrico",
+  "familia_coco": "le male",
+  "foto": "jpg-le-beau",
+  "color": "#1F8A7A",
+  "etiqueta": "EL VERDE",
+  "notas": [
+    "bergamota",
+    "coco",
+    "tonka"
+  ],
+  "nombres_notas": [
+    "Bergamota",
+    "Coco",
+    "Haba tonka"
+  ],
+  "momento": {
+    "icono": "ola",
+    "texto": "Para la playa"
+  },
+  "emoji": "💚",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

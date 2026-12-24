@@ -1,0 +1,79 @@
+{
+  "id": 11,
+  "marca": "Rasasi",
+  "nombre_catalogo": "Hawas Ice",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "atalcado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 8
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 7
+    },
+    {
+      "nota": "almizcle",
+      "familia": "Ámbar y cuero",
+      "fuerza": 6
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 5
+    },
+    {
+      "nota": "fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 4
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 3
+    },
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 2
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 1
+    },
+    {
+      "nota": "floral",
+      "familia": "Floral",
+      "fuerza": null
+    }
+  ],
+  "familia_olfativa": "Ámbar y cuero",
+  "familia_coco": "hawas",
+  "foto": "rasasi-hawas-ice",
+  "color": "#4A8AD8",
+  "etiqueta": "EL HIELO",
+  "notas": [
+    "manzana",
+    "bergamota",
+    "anis"
+  ],
+  "nombres_notas": [
+    "Manzana",
+    "Bergamota",
+    "Anís"
+  ],
+  "momento": {
+    "icono": "copo",
+    "texto": "Para el calor más fuerte"
+  },
+  "emoji": "🧊",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

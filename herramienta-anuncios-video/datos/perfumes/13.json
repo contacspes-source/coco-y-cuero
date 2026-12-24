@@ -1,0 +1,74 @@
+{
+  "id": 13,
+  "marca": "Rasasi",
+  "nombre_catalogo": "Hawas Elixir",
+  "concentracion": "EDP",
+  "genero": "unisex",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "cacao",
+      "familia": "Ámbar y cuero",
+      "fuerza": 8
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 7
+    },
+    {
+      "nota": "picante",
+      "familia": "Amaderado",
+      "fuerza": 6
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 5
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 4
+    },
+    {
+      "nota": "verde",
+      "familia": "Fresco y cítrico",
+      "fuerza": 3
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 2
+    },
+    {
+      "nota": "vainilla",
+      "familia": "Dulce y gourmand",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Ámbar y cuero",
+  "familia_coco": "hawas",
+  "foto": "rasasi-hawas-elixir",
+  "color": "#C9A227",
+  "etiqueta": "EL DORADO",
+  "notas": [
+    "pera",
+    "canela",
+    "vainilla"
+  ],
+  "nombres_notas": [
+    "Pera",
+    "Canela",
+    "Vainilla"
+  ],
+  "momento": {
+    "icono": "copo",
+    "texto": "Para noches frías"
+  },
+  "emoji": "💛",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

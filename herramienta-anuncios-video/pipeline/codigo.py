@@ -31,8 +31,8 @@ def armar_props(episodio, voces, estilo, audio_rel):
         palabras += [[p, round(ini + t, 3), round(fin + t, 3)] for p, ini, fin in voz["palabras"]]
         t += voz["duracion"]
     return {
-        "anio": episodio["anio"],
-        "era": episodio["era"],
+        "anio": episodio.get("anio", ""),
+        "era": episodio.get("era", 0),
         "marca": estilo["marca_de_agua"],
         "tema": episodio.get("tema", "oscuro"),  # "claro": fondo claro, subtítulos oscuros
         "audio": audio_rel,

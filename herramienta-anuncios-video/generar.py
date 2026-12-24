@@ -27,7 +27,7 @@ from pipeline.voz import preparar_voz
 
 
 def validar(episodio, ruta):
-    faltan = [c for c in ("titulo", "anio", "era", "formato", "tomas") if c not in episodio]
+    faltan = [c for c in ("titulo", "formato", "tomas") if c not in episodio]
     if faltan:
         raise SystemExit(f"A {ruta} le faltan estos campos: {', '.join(faltan)}")
     if episodio["formato"] not in FORMATOS:

@@ -94,7 +94,7 @@ def crear_ass(episodio, voces, estilo, ancho, alto, destino):
     # Año de apertura (primeros 2.5 s con fundido)
     lineas.append(
         f"Dialogue: 2,{_tiempo(0)},{_tiempo(2.6)},Anio,,0,0,0,,"
-        f"{{\\fad(250,400)\\pos({centro_x},{int(alto * 0.45)})}}{_limpiar(episodio['anio'])}"
+        f"{{\\fad(250,400)\\pos({centro_x},{int(alto * 0.45)})}}{_limpiar(episodio.get('anio', ''))}"
     )
     # Marca de agua todo el video: en vertical a dos tercios de la altura (como la
     # referencia); en horizontal, discreta en la esquina superior derecha.
@@ -108,7 +108,7 @@ def crear_ass(episodio, voces, estilo, ancho, alto, destino):
     for toma, voz in zip(episodio["tomas"], voces):
         # Texto en pantalla de la toma (si no es solo el año, que ya sale aparte)
         texto = toma.get("texto")
-        if texto and texto.strip() != episodio["anio"].strip():
+        if texto and texto.strip() != episodio.get("anio", "").strip():
             lineas.append(
                 f"Dialogue: 1,{_tiempo(inicio_toma + 0.2)},{_tiempo(inicio_toma + voz['duracion'])},Texto,,0,0,0,,"
                 f"{{\\fad(200,200)\\pos({centro_x},{int(alto * 0.42)})}}{_limpiar(texto)}"

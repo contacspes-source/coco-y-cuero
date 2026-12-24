@@ -1,0 +1,94 @@
+{
+  "id": 39,
+  "marca": "Jean Paul Gaultier",
+  "nombre_catalogo": "Le Male",
+  "concentracion": "EDT",
+  "genero": "caballero",
+  "categoria": "disenador",
+  "acordes_catalogo": [
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 10
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 9
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 8
+    },
+    {
+      "nota": "atalcado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 7
+    },
+    {
+      "nota": "verde",
+      "familia": "Fresco y cítrico",
+      "fuerza": 6
+    },
+    {
+      "nota": "picante",
+      "familia": "Amaderado",
+      "fuerza": 5
+    },
+    {
+      "nota": "lavanda",
+      "familia": "Floral",
+      "fuerza": 4
+    },
+    {
+      "nota": "especiado fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 3
+    },
+    {
+      "nota": "vainilla",
+      "familia": "Dulce y gourmand",
+      "fuerza": 2
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 1
+    },
+    {
+      "nota": "musgoso",
+      "familia": "Amaderado",
+      "fuerza": null
+    },
+    {
+      "nota": "oriental",
+      "familia": "Ámbar y cuero",
+      "fuerza": null
+    }
+  ],
+  "familia_olfativa": "Amaderado",
+  "familia_coco": "le male",
+  "foto": "jpg-le-male",
+  "color": "#2E7FA0",
+  "etiqueta": "EL DE RAYAS",
+  "notas": [
+    "menta",
+    "lavanda",
+    "vainilla"
+  ],
+  "nombres_notas": [
+    "Menta",
+    "Lavanda",
+    "Vainilla"
+  ],
+  "momento": {
+    "icono": "maletin",
+    "texto": "Para diario"
+  },
+  "emoji": "💙",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

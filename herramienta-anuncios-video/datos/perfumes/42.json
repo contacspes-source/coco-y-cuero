@@ -1,0 +1,89 @@
+{
+  "id": 42,
+  "marca": "Jean Paul Gaultier",
+  "nombre_catalogo": "Le Beau Le Parfum",
+  "concentracion": "EDP",
+  "genero": "caballero",
+  "categoria": "disenador",
+  "acordes_catalogo": [
+    {
+      "nota": "cremoso",
+      "familia": "Dulce y gourmand",
+      "fuerza": 10
+    },
+    {
+      "nota": "iris",
+      "familia": "Floral",
+      "fuerza": 9
+    },
+    {
+      "nota": "atalcado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 8
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 7
+    },
+    {
+      "nota": "tropical",
+      "familia": "Fresco y cítrico",
+      "fuerza": 6
+    },
+    {
+      "nota": "vainilla",
+      "familia": "Dulce y gourmand",
+      "fuerza": 5
+    },
+    {
+      "nota": "ámbar",
+      "familia": "Ámbar y cuero",
+      "fuerza": 4
+    },
+    {
+      "nota": "coco",
+      "familia": "Dulce y gourmand",
+      "fuerza": 3
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 2
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 1
+    },
+    {
+      "nota": "madera",
+      "familia": "Amaderado",
+      "fuerza": null
+    }
+  ],
+  "familia_olfativa": "Dulce y gourmand",
+  "familia_coco": "le male",
+  "foto": "jpg-le-beau-le-parfum",
+  "color": "#0F5E66",
+  "etiqueta": "EL INTENSO",
+  "notas": [
+    "coco",
+    "tonka",
+    "sandalo"
+  ],
+  "nombres_notas": [
+    "Madera de coco",
+    "Haba tonka",
+    "Sándalo"
+  ],
+  "momento": {
+    "icono": "corazon",
+    "texto": "Para una cita"
+  },
+  "emoji": "🩵",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

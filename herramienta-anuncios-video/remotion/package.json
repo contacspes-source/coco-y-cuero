@@ -1,7 +1,7 @@
 {
-  "name": "videos-dc-remotion",
+  "name": "coco-y-cuero-remotion",
   "private": true,
-  "description": "Escenas animadas con código para el canal Videos d.C.",
+  "description": "Escenas animadas de los anuncios de Coco y Cuero",
   "scripts": {
     "estudio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts Episodio"

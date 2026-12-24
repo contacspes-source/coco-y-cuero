@@ -83,7 +83,7 @@ def preparar_imagenes(episodio, carpeta, estilo, ancho, alto, proporcion):
         for n, escena in enumerate(toma["escenas"], start=1):
             nombre = f"toma{toma['id']:02d}_{n}"
             destino = carpeta / f"{nombre}.png"
-            prompt = armar_prompt(escena, estilo, toma.get("era", episodio["era"]), proporcion)
+            prompt = armar_prompt(escena, estilo, toma.get("era", episodio.get("era", 0)), proporcion)
             prompts[nombre] = prompt
             existentes = [p for p in carpeta.glob(f"{nombre}.*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
             if existentes:

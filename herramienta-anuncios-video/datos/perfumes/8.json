@@ -1,0 +1,74 @@
+{
+  "id": 8,
+  "marca": "Armaf",
+  "nombre_catalogo": "Club de Nuit Intense Man",
+  "concentracion": "EDT",
+  "genero": "caballero",
+  "categoria": "arabes",
+  "acordes_catalogo": [
+    {
+      "nota": "fresco",
+      "familia": "Fresco y cítrico",
+      "fuerza": 8
+    },
+    {
+      "nota": "dulce",
+      "familia": "Dulce y gourmand",
+      "fuerza": 7
+    },
+    {
+      "nota": "aromático",
+      "familia": "Amaderado",
+      "fuerza": 6
+    },
+    {
+      "nota": "amaderado",
+      "familia": "Amaderado",
+      "fuerza": 5
+    },
+    {
+      "nota": "ahumado",
+      "familia": "Ámbar y cuero",
+      "fuerza": 4
+    },
+    {
+      "nota": "cuero",
+      "familia": "Ámbar y cuero",
+      "fuerza": 3
+    },
+    {
+      "nota": "frutal",
+      "familia": "Fresco y cítrico",
+      "fuerza": 2
+    },
+    {
+      "nota": "cítrico",
+      "familia": "Fresco y cítrico",
+      "fuerza": 1
+    }
+  ],
+  "familia_olfativa": "Fresco y cítrico",
+  "familia_coco": "club de nuit",
+  "foto": "armaf-cdn-intense-man",
+  "color": "#2E2E2E",
+  "etiqueta": "EL NEGRO",
+  "notas": [
+    "limon",
+    "pina",
+    "abedul"
+  ],
+  "nombres_notas": [
+    "Limón",
+    "Piña",
+    "Abedul"
+  ],
+  "momento": {
+    "icono": "luna",
+    "texto": "Para la noche"
+  },
+  "emoji": "🖤",
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}
