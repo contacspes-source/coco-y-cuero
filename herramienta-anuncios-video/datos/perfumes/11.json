@@ -54,6 +54,7 @@
   ],
   "familia_olfativa": "Ámbar y cuero",
   "familia_coco": "hawas",
+  "nombre": "Hawas Ice",
   "foto": "rasasi-hawas-ice",
   "color": "#4A8AD8",
   "etiqueta": "EL HIELO",
@@ -72,6 +73,8 @@
     "texto": "Para el calor más fuerte"
   },
   "emoji": "🧊",
+  "mundo": "hielo",
+  "lado": "izquierda",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

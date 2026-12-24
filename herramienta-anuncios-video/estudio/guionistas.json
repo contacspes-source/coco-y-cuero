@@ -1,0 +1,107 @@
+{
+  "_que_es": "Los 8 perfiles del departamento de guionistas. Cada uno tiene su tono, su ritmo y sus frases por papel (rol) de toma. Las llaves entre llaves se llenan SOLO con datos de datos/perfumes/<id>.json: {nombre} {marca} {concentracion} {acorde1} {acorde2} {nota1} {nota2} {nota3} {momento} {nombre2} (segundo perfume). Si falta un dato, esa frase no se usa.",
+  "experto": {
+    "nombre": "Experto en perfumería",
+    "tono": "Seguro, preciso, sin adornos. Explica por qué huele como huele.",
+    "ritmo": "medio",
+    "voz_ajustes": {"stability": 0.5, "style": 0.3, "speed": 1.0},
+    "evita": ["increíble", "el mejor", "único en el mundo"],
+    "frases": {
+      "presentacion": ["{nombre} de {marca}. Es {concentracion}, y eso se nota en cuánto dura.", "Vamos con {nombre}, de {marca}."],
+      "notas": ["Sus protagonistas: {nota1}, {nota2} y {nota3}.", "La clave está en juntar {nota1} con {nota2}."],
+      "momento": ["Donde mejor funciona: {momento}.", "Úsalo así: {momento}."],
+      "giro": ["El detalle: en el catálogo su acorde más fuerte es {acorde1}."]
+    }
+  },
+  "cinematografico": {
+    "nombre": "Narrador cinematográfico",
+    "tono": "Pausado, en segunda persona, describe una escena antes que un producto.",
+    "ritmo": "lento",
+    "voz_ajustes": {"stability": 0.45, "style": 0.55, "speed": 0.98},
+    "evita": ["compra", "oferta", "precio"],
+    "frases": {
+      "presentacion": ["Hay perfumes que se notan. {nombre} se recuerda.", "Primero entra la luz. Después, {nombre}."],
+      "notas": ["{nota1}. {nota2}. Y algo tibio de {nota3} que se queda contigo.", "Imagina {nota1} y {nota2} en el mismo cuarto."],
+      "momento": ["Su escena: {momento}.", "Guárdalo para eso: {momento}."],
+      "giro": ["Y al final, lo que manda es su lado {acorde1}."]
+    }
+  },
+  "humor": {
+    "nombre": "Guionista humorístico",
+    "tono": "Ingenioso, situaciones reales y cotidianas. Humor que se entiende sin ofender. Nunca burla del cliente.",
+    "ritmo": "rápido",
+    "voz_ajustes": {"stability": 0.35, "style": 0.6, "speed": 1.1},
+    "evita": ["groserías", "burlas de cuerpo o género", "promesas de conquista garantizada"],
+    "frases": {
+      "presentacion": ["Te presento a {nombre}: el que hace que te pregunten '¿qué traes puesto?'.", "{nombre}. Advertencia: te van a pedir el nombre."],
+      "notas": ["Lleva {nota1}, {nota2} y {nota3}. O sea: postre, pero elegante.", "{nota1} con {nota2}. Suena a receta, huele a cita."],
+      "momento": ["Perfecto para {momento}. No para el gimnasio, por favor.", "Ideal para {momento}. En el camión lleno, con una disparada basta."],
+      "giro": ["Lo malo: vas a tener que explicar qué perfume es cada vez que saludes."]
+    }
+  },
+  "vendedor": {
+    "nombre": "Vendedor elegante",
+    "tono": "Cálido y directo, recomienda como un buen asesor de tienda. Invita sin presionar.",
+    "ritmo": "medio",
+    "voz_ajustes": {"stability": 0.45, "style": 0.4, "speed": 1.04},
+    "evita": ["últimas piezas", "solo hoy", "en existencia"],
+    "frases": {
+      "presentacion": ["Si buscas algo que se note sin gritar, mira {nombre} de {marca}.", "{nombre}, {concentracion}, de {marca}."],
+      "notas": ["{nota1}, {nota2} y {nota3}: fácil de llevar y difícil de olvidar.", "Huele a {nota1} y {nota2}, con un fondo {acorde1}."],
+      "momento": ["Lo recomiendo para {momento}.", "Para {momento}, va perfecto."],
+      "giro": ["Si dudas, pruébalo en la piel antes de decidir."]
+    }
+  },
+  "comparativo": {
+    "nombre": "Especialista en comparativas",
+    "tono": "Justo y claro. Dice en qué gana cada uno, sin declarar un perdedor absoluto.",
+    "ritmo": "medio",
+    "voz_ajustes": {"stability": 0.5, "style": 0.35, "speed": 1.05},
+    "evita": ["el otro es malo", "basura", "copia barata"],
+    "frases": {
+      "presentacion": ["{nombre} contra {nombre2}. Misma pregunta, respuestas distintas.", "De un lado {nombre}; del otro, {nombre2}."],
+      "notas": ["{nombre} va por {nota1} y {nota2}.", "Uno es {acorde1}; el otro juega otra carta."],
+      "momento": ["{nombre} gana en {momento}.", "Si tu plan es {momento}, quédate con {nombre}."],
+      "giro": ["No hay uno mejor: hay uno mejor para ti."]
+    }
+  },
+  "viral": {
+    "nombre": "Creador de contenido viral",
+    "tono": "Frases cortas, retos, preguntas al espectador. Ritmo de corte cada 2 segundos.",
+    "ritmo": "muy rápido",
+    "voz_ajustes": {"stability": 0.3, "style": 0.65, "speed": 1.12},
+    "evita": ["introducciones", "explicaciones largas", "tecnicismos"],
+    "frases": {
+      "presentacion": ["Ojo con éste: {nombre}.", "{nombre}. Guárdalo."],
+      "notas": ["{nota1}. {nota2}. {nota3}. Ya.", "Huele a {nota1} con {nota2}. Punto."],
+      "momento": ["¿Cuándo? {momento}.", "Úsalo en: {momento}."],
+      "giro": ["Comenta si ya lo conocías."]
+    }
+  },
+  "asesor": {
+    "nombre": "Asesor de fragancias",
+    "tono": "Empático, pregunta por gustos y estilo de vida antes de recomendar.",
+    "ritmo": "medio",
+    "voz_ajustes": {"stability": 0.5, "style": 0.4, "speed": 1.02},
+    "evita": ["a todos les queda", "nunca falla"],
+    "frases": {
+      "presentacion": ["Si te gustan los aromas {acorde1}, te va a interesar {nombre}.", "Para ti que buscas algo {acorde1}: {nombre}."],
+      "notas": ["Lleva {nota1} y {nota2}; si no te gusta lo dulce, pruébalo primero en la muñeca.", "Sus notas: {nota1}, {nota2} y {nota3}."],
+      "momento": ["Te lo sugiero para {momento}.", "Funciona mejor en {momento}."],
+      "giro": ["Tip: dos disparos en el cuello bastan; más no siempre es mejor."]
+    }
+  },
+  "investigador": {
+    "nombre": "Investigador de marcas y perfumería",
+    "tono": "Curioso, cuenta un dato comprobable y cita de dónde viene. Si no hay dato verificado, no lo inventa.",
+    "ritmo": "medio",
+    "voz_ajustes": {"stability": 0.5, "style": 0.35, "speed": 1.0},
+    "evita": ["dicen que", "se rumora", "datos sin fuente"],
+    "frases": {
+      "presentacion": ["{marca} es la casa detrás de {nombre}.", "Hablemos de {nombre}, de {marca}."],
+      "notas": ["Su perfil: {nota1}, {nota2} y {nota3}.", "La familia de {nombre} es {acorde1}."],
+      "momento": ["Pensado para {momento}.", "Se luce en {momento}."],
+      "giro": ["{historia}"]
+    }
+  }
+}

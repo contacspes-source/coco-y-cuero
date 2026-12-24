@@ -1,0 +1,17 @@
+{
+  "_que_es": "Medidas y zonas seguras por plataforma (en píxeles sobre 1080x1920). La zona segura es donde ningún botón ni texto de la app tapa el video. Revisar cada semestre: las apps cambian.",
+  "_revisado": "2026-12",
+  "instagram_reels": {"ancho": 1080, "alto": 1920, "fps": 30, "duracion_max": 180, "duracion_ideal": [15, 45],
+                      "segura": {"arriba": 220, "abajo": 420, "izquierda": 60, "derecha": 140},
+                      "portada": "1080x1920 (se recorta a 1080x1440 en la cuadrícula)", "hashtags_max": 5, "texto_max": 2200},
+  "instagram_stories": {"ancho": 1080, "alto": 1920, "fps": 30, "duracion_max": 60, "duracion_ideal": [7, 15],
+                        "segura": {"arriba": 250, "abajo": 340, "izquierda": 60, "derecha": 60},
+                        "portada": null, "hashtags_max": 0, "texto_max": 0,
+                        "nota": "Cortar en partes de 15 s o menos; el CTA va como enlace de la historia."},
+  "facebook_reels": {"ancho": 1080, "alto": 1920, "fps": 30, "duracion_max": 90, "duracion_ideal": [15, 45],
+                     "segura": {"arriba": 220, "abajo": 480, "izquierda": 60, "derecha": 140},
+                     "portada": "1080x1920", "hashtags_max": 3, "texto_max": 2200},
+  "tiktok": {"ancho": 1080, "alto": 1920, "fps": 30, "duracion_max": 600, "duracion_ideal": [15, 40],
+             "segura": {"arriba": 160, "abajo": 480, "izquierda": 60, "derecha": 160},
+             "portada": "1080x1920", "hashtags_max": 5, "texto_max": 2200}
+}

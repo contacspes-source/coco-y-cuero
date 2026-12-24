@@ -1,0 +1,83 @@
+{
+  "objetivo": "B · Entretenimiento (compartidos y comentarios)",
+  "funcion": "B",
+  "publico": "caballero, 20 a 40 años, interesados en perfumería arabes",
+  "perfil_espectador": "Ve Reels por entretenimiento; se detiene si se reconoce en la situación en los primeros 2 s.",
+  "perfume": [
+    {
+      "id": 9,
+      "nombre": "Hawas",
+      "marca": "Rasasi"
+    },
+    {
+      "id": 72,
+      "nombre": "Sillage",
+      "marca": "Armaf"
+    }
+  ],
+  "familia_olfativa": "Ámbar y cuero",
+  "formato": "batalla",
+  "concepto": "Dos perfumes, un mismo reto. Cada uno gana en algo; el público decide.",
+  "emocion": "competencia",
+  "gancho": {
+    "tipo": "reto",
+    "texto": "¿Cuál de estos usarías en una primera cita?"
+  },
+  "ganchos_alternativos": [
+    {
+      "tipo": "reto",
+      "texto": "¿Cuál de estos usarías en una primera cita?"
+    },
+    {
+      "tipo": "reto",
+      "texto": "¿Hawas o Sillage? Solo puedes elegir uno."
+    }
+  ],
+  "narrativa": "gancho → uno → dos → giro → cta",
+  "estilo_visual": "pantalla dividida, contraste de mundos",
+  "direccion_fotografica": "Foto real del frasco sin fondo, sin alterar etiqueta ni tapa; luz de borde según el mundo; sombra de contacto y reflejo.",
+  "musica": "energia",
+  "voz": {
+    "guionista": "comparativo",
+    "perfil": "Especialista en comparativas",
+    "tono": "Justo y claro. Dice en qué gana cada uno, sin declarar un perdedor absoluto.",
+    "ajustes": {
+      "stability": 0.5,
+      "style": 0.35,
+      "speed": 1.05
+    }
+  },
+  "duracion_objetivo": [
+    25,
+    45
+  ],
+  "cta": "Compártelo con alguien que usaría este perfume.",
+  "plataforma": "instagram_reels",
+  "datos_usados": {
+    "nombre": "Hawas",
+    "marca": "Rasasi",
+    "concentracion": "EDP",
+    "momento": "la playa y el calor",
+    "nota1": "manzana",
+    "nota2": "canela",
+    "nota3": "ciruela",
+    "acorde1": "almizcle",
+    "acorde2": "ámbar",
+    "momento_opuesto": "una noche de frío",
+    "nombre_2": "Sillage",
+    "marca_2": "Armaf",
+    "concentracion_2": "EDP",
+    "momento_2": "la oficina",
+    "nota1_2": "bergamota",
+    "nota2_2": "jengibre",
+    "nota3_2": "iris",
+    "acorde1_2": "rosa",
+    "acorde2_2": "floral",
+    "nombre2": "Sillage",
+    "momento2": "la oficina"
+  },
+  "fuentes": [
+    "catálogo cocoycuero.com"
+  ],
+  "verificado": false
+}

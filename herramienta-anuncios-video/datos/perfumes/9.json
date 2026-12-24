@@ -49,6 +49,7 @@
   ],
   "familia_olfativa": "Ámbar y cuero",
   "familia_coco": "hawas",
+  "nombre": "Hawas",
   "foto": "rasasi-hawas-for-him",
   "color": "#7A6AC8",
   "etiqueta": "EL MORADO",
@@ -67,6 +68,8 @@
     "texto": "Para la playa y el calor"
   },
   "emoji": "💜",
+  "mundo": "playa",
+  "lado": "derecha",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

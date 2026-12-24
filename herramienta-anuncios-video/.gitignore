@@ -1,21 +1,11 @@
 .env
-salida/
-videos/*/_trabajo_*/
-videos/*/imagenes_*/prueba/
-videos/*/*.mp4
-videos/*/*.wav
+remotion/node_modules/
+remotion/out/
+anuncios/**/*.mp4
+anuncios/**/*.wav
+anuncios/**/_trabajo_*/
+producciones/**/*.mp4
+producciones/**/*.wav
+producciones/**/_trabajo_*/
 __pycache__/
 *.pyc
-.DS_Store
-Thumbs.db
-automatizacion/logs/
-# Música descargada: su licencia deja usarla en tus videos, no repartirla en un repositorio.
-musica/**/*.mp3
-musica/**/*.wav
-musica/**/*.m4a
-musica/**/*.ogg
-musica/**/*.flac
-# ...menos la música que compone componer.py: es nuestra y sí se sube.
-!musica/**/propia_*.mp3
-# Efectos que descargues de Pixabay u otro sitio (los creados por efectos.py sí se suben).
-efectos/descargados/

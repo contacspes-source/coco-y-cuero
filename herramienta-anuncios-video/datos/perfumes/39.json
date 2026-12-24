@@ -69,6 +69,7 @@
   ],
   "familia_olfativa": "Amaderado",
   "familia_coco": "le male",
+  "nombre": "Le Male",
   "foto": "jpg-le-male",
   "color": "#2E7FA0",
   "etiqueta": "EL DE RAYAS",
@@ -87,6 +88,8 @@
     "texto": "Para diario"
   },
   "emoji": "💙",
+  "mundo": "barberia",
+  "lado": "izquierda",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

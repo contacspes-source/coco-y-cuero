@@ -49,6 +49,7 @@
   ],
   "familia_olfativa": "Fresco y cítrico",
   "familia_coco": "le male",
+  "nombre": "Le Male Elixir",
   "foto": "jpg-le-male-elixir",
   "color": "#B8862A",
   "etiqueta": "EL DORADO",
@@ -67,6 +68,8 @@
     "texto": "Para la noche"
   },
   "emoji": "💛",
+  "mundo": "ciudad",
+  "lado": "derecha",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

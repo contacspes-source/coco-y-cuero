@@ -54,6 +54,7 @@
   ],
   "familia_olfativa": "Fresco y cítrico",
   "familia_coco": "le male",
+  "nombre": "Le Beau",
   "foto": "jpg-le-beau",
   "color": "#1F8A7A",
   "etiqueta": "EL VERDE",
@@ -72,6 +73,8 @@
     "texto": "Para la playa"
   },
   "emoji": "💚",
+  "mundo": "playa",
+  "lado": "centro",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

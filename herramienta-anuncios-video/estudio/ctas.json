@@ -1,0 +1,25 @@
+{
+  "_que_es": "Llamados a la acción por función del video. No todos venden: los de descubrimiento y entretenimiento buscan seguidores, guardados y comentarios.",
+  "funciones": {
+    "A": {"nombre": "Descubrimiento", "meta": "alcance y seguidores", "duracion": [15, 35]},
+    "B": {"nombre": "Entretenimiento", "meta": "compartidos y comentarios", "duracion": [15, 40]},
+    "C": {"nombre": "Educación", "meta": "guardados", "duracion": [25, 50]},
+    "D": {"nombre": "Consideración", "meta": "visitas a la página", "duracion": [30, 90]},
+    "E": {"nombre": "Conversión", "meta": "mensajes y pedidos", "duracion": [15, 30]},
+    "F": {"nombre": "Fidelización", "meta": "clientes que regresan", "duracion": [15, 40]}
+  },
+  "ctas": {
+    "A": [{"voz": "Síguenos para más perfumes así.", "pantalla": "Síguenos", "accion": "seguir"},
+          {"voz": "¿Lo conocías? Te leo.", "pantalla": "¿Lo conocías? 👇", "accion": "comentar"}],
+    "B": [{"voz": "Compártelo con alguien que usaría este perfume.", "pantalla": "Etiqueta a quien le queda", "accion": "compartir"},
+          {"voz": "¿Cuál elegirías? Dime en comentarios.", "pantalla": "¿Cuál elegirías? 👇", "accion": "comentar"}],
+    "C": [{"voz": "Guarda este video para tu próxima compra.", "pantalla": "Guárdalo 🔖", "accion": "guardar"},
+          {"voz": "Guarda esta recomendación.", "pantalla": "Guárdalo 🔖", "accion": "guardar"}],
+    "D": [{"voz": "Descubre todas sus notas en cocoycuero punto com.", "pantalla": "cocoycuero.com", "accion": "visitar"},
+          {"voz": "Encuentra tu siguiente aroma en cocoycuero punto com.", "pantalla": "cocoycuero.com", "accion": "visitar"}],
+    "E": [{"voz": "Escríbenos para conocer esta fragancia.", "pantalla": "Escríbenos 💬", "accion": "mensaje"},
+          {"voz": "Pídelo en cocoycuero punto com. Te llega en dos a cinco días.", "pantalla": "cocoycuero.com", "accion": "visitar"}],
+    "F": [{"voz": "¿Ya lo tienes? Cuéntanos cómo te va.", "pantalla": "Cuéntanos 💬", "accion": "comentar"},
+          {"voz": "Gracias por oler bien con nosotros.", "pantalla": "Coco y Cuero", "accion": "ninguna"}]
+  }
+}

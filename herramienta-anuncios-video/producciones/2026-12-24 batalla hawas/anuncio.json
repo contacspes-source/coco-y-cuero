@@ -1,0 +1,172 @@
+{
+  "titulo": "Coco y Cuero - Batalla de fragancias - Hawas",
+  "formato": "vertical",
+  "motor": "codigo",
+  "tono": "energia",
+  "tema": "claro",
+  "volumen_musica": 0.16,
+  "marca": "COCO Y CUERO",
+  "color_titulo": "#8A5A1A",
+  "voz_ajustes": {
+    "stability": 0.5,
+    "style": 0.35,
+    "speed": 1.05
+  },
+  "miniatura": {
+    "pregunta": "¿Cuál de estos usarías en una primera cita?",
+    "nombre": "Hawas",
+    "foto": "productos/rasasi-hawas-for-him.png"
+  },
+  "tomas": [
+    {
+      "voz": "¿Cuál de estos usarías en una primera cita?",
+      "escena": "dianoche",
+      "_rol": "gancho",
+      "params": {
+        "dia": [
+          "productos/rasasi-hawas-for-him.png"
+        ],
+        "noche": [
+          "productos/armaf-cdn-sillage.png"
+        ],
+        "mundos": [
+          "playa",
+          "jardin"
+        ],
+        "textos": [
+          "HAWAS",
+          "SILLAGE"
+        ],
+        "colores": [
+          "#7A6AC8",
+          "#8A9098"
+        ]
+      },
+      "efectos": [],
+      "id": 1
+    },
+    {
+      "voz": "En esta esquina: Hawas. Manzana, canela, y su escena es la playa y el calor.",
+      "escena": "heroe",
+      "_rol": "uno",
+      "params": {
+        "foto": "productos/rasasi-hawas-for-him.png",
+        "nombre": "Hawas",
+        "etiqueta": "EL MORADO",
+        "color": "#7A6AC8",
+        "notas": [
+          "manzana",
+          "canela",
+          "ciruela"
+        ],
+        "nombres_notas": [
+          "Manzana",
+          "Canela",
+          "Ciruela"
+        ],
+        "momento": {
+          "icono": "ola",
+          "texto": "Para la playa y el calor"
+        },
+        "mundo": "playa",
+        "lado": "derecha"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.15
+        }
+      ],
+      "id": 2
+    },
+    {
+      "voz": "Y en esta: Sillage. Bergamota, jengibre, y su escena es la oficina.",
+      "escena": "heroe",
+      "_rol": "dos",
+      "params": {
+        "foto": "productos/armaf-cdn-sillage.png",
+        "nombre": "Sillage",
+        "etiqueta": "EL PLATEADO",
+        "color": "#8A9098",
+        "notas": [
+          "bergamota",
+          "jengibre",
+          "iris"
+        ],
+        "nombres_notas": [
+          "Bergamota",
+          "Jengibre",
+          "Iris"
+        ],
+        "momento": {
+          "icono": "maletin",
+          "texto": "Para la oficina"
+        },
+        "mundo": "jardin",
+        "lado": "izquierda"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.15
+        }
+      ],
+      "id": 3
+    },
+    {
+      "voz": "No hay uno mejor: hay uno mejor para ti.",
+      "escena": "dianoche",
+      "_rol": "giro",
+      "params": {
+        "dia": [
+          "productos/rasasi-hawas-for-him.png"
+        ],
+        "noche": [
+          "productos/armaf-cdn-sillage.png"
+        ],
+        "mundos": [
+          "playa",
+          "jardin"
+        ],
+        "textos": [
+          "HAWAS",
+          "SILLAGE"
+        ],
+        "colores": [
+          "#7A6AC8",
+          "#8A9098"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.15
+        }
+      ],
+      "id": 4
+    },
+    {
+      "voz": "Compártelo con alguien que usaría este perfume.",
+      "escena": "cierre",
+      "_rol": "cta",
+      "params": {
+        "tema": "claro",
+        "fotos": [
+          "productos/rasasi-hawas-for-him.png",
+          "productos/armaf-cdn-sillage.png"
+        ],
+        "nombre": "Hawas · Sillage",
+        "detalle": "Etiqueta a quien le queda",
+        "accion": "Encuéntralo en",
+        "contacto": "cocoycuero.com"
+      },
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.15
+        }
+      ],
+      "id": 5
+    }
+  ]
+}

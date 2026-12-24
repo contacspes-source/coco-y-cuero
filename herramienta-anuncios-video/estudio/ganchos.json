@@ -1,0 +1,26 @@
+{
+  "_que_es": "Banco de ganchos: los primeros 2 o 3 segundos. Cuatro tipos psicológicos. planear.py elige uno que no se haya usado en los últimos 30 días (estudio/usados.json) y que encaje con el formato. Mismas llaves que guionistas.json.",
+  "_reglas": ["Máximo 12 palabras.", "Nada de 'Hola, hoy les traigo'.", "Sin promesas absolutas: 'puede', 'suele', 'a muchos les pasa'.", "Debe entenderse sin sonido: se muestra en pantalla."],
+  "curiosidad": [
+    "¿Sabías que {nombre} lleva {nota1}?",
+    "Esto casi nadie lo sabe de {nombre}.",
+    "{nota1} y {nota2} en el mismo frasco. ¿Funciona?",
+    "El ingrediente que hace a {nombre} reconocible."
+  ],
+  "identificacion": [
+    "Si siempre te preguntan '¿qué perfume traes?', mira esto.",
+    "Para ti, que usas el mismo perfume desde la prepa.",
+    "Cuando quieres oler bien pero no sabes cuál comprar.",
+    "Si te gusta lo {acorde1}, este video es tuyo.",
+    "Ese momento en que alguien huele increíble y no te atreves a preguntar."
+  ],
+  "sorpresa": [
+    "Este perfume no es para todos. Y está bien.",
+    "{nombre} no es para {momento_opuesto}. Y está bien.",
+    "Le pusieron {nota1}. A un perfume. Y quedó así."
+  ],
+  "reto": [
+    "¿{nombre} o {nombre2}? Solo puedes elegir uno.",
+    "¿Cuál de estos usarías en una primera cita?"
+  ]
+}

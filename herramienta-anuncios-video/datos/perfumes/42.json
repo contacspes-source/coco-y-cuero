@@ -64,6 +64,7 @@
   ],
   "familia_olfativa": "Dulce y gourmand",
   "familia_coco": "le male",
+  "nombre": "Le Beau Le Parfum",
   "foto": "jpg-le-beau-le-parfum",
   "color": "#0F5E66",
   "etiqueta": "EL INTENSO",
@@ -82,6 +83,8 @@
     "texto": "Para una cita"
   },
   "emoji": "🩵",
+  "mundo": "cita",
+  "lado": "izquierda",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

@@ -1,0 +1,146 @@
+{
+  "_que_es": "Formatos recurrentes del departamento de entretenimiento. Cada toma tiene un 'rol' (qué dice) y una 'escena' (qué se ve). El texto sale del gancho elegido, del guionista o de 'lineas' propias del formato. 'perfumes' dice cuántos perfumes necesita.",
+  "perfume-habla": {
+    "nombre": "Perfumes que hablan",
+    "concepto": "El frasco se presenta en primera persona, con personalidad propia.",
+    "funciones": ["A", "B"], "perfumes": 1, "duracion": [20, 35],
+    "ganchos": ["identificacion", "sorpresa"], "guionistas": ["humor", "cinematografico"],
+    "estilo_visual": "producto premium con personaje", "emocion": "simpatía",
+    "lineas": {"yo": ["Hola. Soy {nombre}, y sí, soy el que te preguntan.", "Soy {nombre}. Me hicieron con {nota1} y {nota2}, y no me arrepiento."],
+               "pide": ["Úsame en {momento}. Te prometo no exagerar… si no me echas diez veces."]},
+    "tomas": [{"rol": "gancho", "escena": "heroe"}, {"rol": "yo", "escena": "heroe", "lado": "izquierda"},
+              {"rol": "pide", "escena": "rocio"}, {"rol": "cta", "escena": "cierre"}],
+    "variantes": ["El perfume se queja de cómo lo usan", "Dos perfumes discuten quién va a la cita"]
+  },
+  "batalla": {
+    "nombre": "Batalla de fragancias",
+    "concepto": "Dos perfumes, un mismo reto. Cada uno gana en algo; el público decide.",
+    "funciones": ["B", "D"], "perfumes": 2, "duracion": [25, 45],
+    "ganchos": ["reto"], "guionistas": ["comparativo", "viral"],
+    "estilo_visual": "pantalla dividida, contraste de mundos", "emocion": "competencia",
+    "lineas": {"uno": ["En esta esquina: {nombre}. {nota1}, {nota2}, y su escena es {momento}."],
+               "dos": ["Y en esta: {nombre2}. {nota1_2}, {nota2_2}, y su escena es {momento2}."]},
+    "tomas": [{"rol": "gancho", "escena": "dianoche"}, {"rol": "uno", "escena": "heroe", "perfume": 0},
+              {"rol": "dos", "escena": "heroe", "perfume": 1, "lado": "izquierda"}, {"rol": "giro", "escena": "dianoche"},
+              {"rol": "cta", "escena": "cierre", "funcion": "B"}],
+    "variantes": ["Día contra noche", "Oficina contra fiesta", "El clásico contra el nuevo"]
+  },
+  "cual-elegirias": {
+    "nombre": "¿Cuál elegirías?",
+    "concepto": "Una situación y tres o más opciones. El video termina en pregunta, no en venta.",
+    "funciones": ["B", "A"], "perfumes": 3, "duracion": [20, 35],
+    "ganchos": ["reto", "identificacion"], "guionistas": ["viral", "asesor"],
+    "estilo_visual": "vitrina con profundidad", "emocion": "juego",
+    "lineas": {"situacion": ["Primera cita, restaurante, viernes en la noche."], "opciones": ["{nombre}, {nombre2} o {nombre3}."]},
+    "tomas": [{"rol": "gancho", "escena": "vitrina"}, {"rol": "situacion", "escena": "mensaje"},
+              {"rol": "opciones", "escena": "vitrina"}, {"rol": "cta", "escena": "cierre", "funcion": "B"}],
+    "variantes": ["Boda de día", "Entrevista de trabajo", "Playa", "Concierto"]
+  },
+  "personalidad": {
+    "nombre": "Perfume según tu personalidad",
+    "concepto": "Un perfil reconocible ('el que siempre llega temprano') y el perfume que le va.",
+    "funciones": ["A", "B"], "perfumes": 1, "duracion": [20, 35],
+    "ganchos": ["identificacion"], "guionistas": ["asesor", "humor"],
+    "estilo_visual": "lifestyle", "emocion": "identificación",
+    "lineas": {"perfil": ["Si eres de los que llegan temprano, planchan la camisa y nunca olvidan un cumpleaños…"],
+               "match": ["…tu perfume es {nombre}. {nota1}, {nota2}, sin escándalo."]},
+    "tomas": [{"rol": "gancho", "escena": "miradas"}, {"rol": "perfil", "escena": "miradas"},
+              {"rol": "match", "escena": "heroe"}, {"rol": "cta", "escena": "cierre", "funcion": "B"}],
+    "variantes": ["El aventurero", "El romántico", "El jefe", "El que nunca se decide"]
+  },
+  "confesion": {
+    "nombre": "Confesiones olfativas",
+    "concepto": "Una confesión breve y honesta sobre un perfume, con humor suave.",
+    "funciones": ["B", "F"], "perfumes": 1, "duracion": [15, 30],
+    "ganchos": ["sorpresa", "identificacion"], "guionistas": ["humor", "cinematografico"],
+    "estilo_visual": "íntimo, mundo cita o noche", "emocion": "complicidad",
+    "lineas": {"confiesa": ["Confieso que me echo {nombre} aunque no vaya a salir.", "Confieso que guardo {nombre} para cuando quiero que me pregunten."]},
+    "tomas": [{"rol": "gancho", "escena": "rocio"}, {"rol": "confiesa", "escena": "heroe"},
+              {"rol": "notas", "escena": "ficha"}, {"rol": "cta", "escena": "cierre", "funcion": "F"}],
+    "variantes": ["Confesiones de clientes (solo si son reales y con permiso)"]
+  },
+  "situaciones": {
+    "nombre": "Perfumes para diferentes situaciones",
+    "concepto": "Una situación cotidiana bien contada y el perfume que encaja.",
+    "funciones": ["A", "D"], "perfumes": 1, "duracion": [20, 40],
+    "ganchos": ["identificacion", "sorpresa"], "guionistas": ["humor", "vendedor"],
+    "estilo_visual": "situación ilustrada (camión, elevador, oficina, cita)", "emocion": "reconocimiento",
+    "tomas": [{"rol": "gancho", "escena": "camion"}, {"rol": "presentacion", "escena": "heroe"},
+              {"rol": "momento", "escena": "miradas"}, {"rol": "cta", "escena": "cierre", "funcion": "D"}],
+    "variantes": ["Elevador a las 8 am", "Lunes de oficina", "Fiesta de diciembre", "Calor de mayo"]
+  },
+  "curiosidad": {
+    "nombre": "Curiosidades de perfumería",
+    "concepto": "Un dato comprobable sobre notas, concentraciones o cómo se usa el perfume.",
+    "funciones": ["C", "A"], "perfumes": 1, "duracion": [20, 40],
+    "ganchos": ["curiosidad"], "guionistas": ["experto", "investigador"],
+    "estilo_visual": "editorial y minimalista", "emocion": "asombro",
+    "lineas": {"dato": ["Un {concentracion} lleva más concentración de esencia que una colonia; por eso dura más en la piel."]},
+    "tomas": [{"rol": "gancho", "escena": "heroe"}, {"rol": "dato", "escena": "ficha"},
+              {"rol": "notas", "escena": "heroe", "lado": "izquierda"}, {"rol": "cta", "escena": "cierre", "funcion": "C"}],
+    "variantes": ["EDT vs EDP vs Parfum", "Por qué huele distinto en cada piel", "Dónde aplicarlo"]
+  },
+  "errores": {
+    "nombre": "Errores al elegir perfume",
+    "concepto": "Un error común, por qué pasa y cómo evitarlo. Útil y guardable.",
+    "funciones": ["C"], "perfumes": 1, "duracion": [25, 45],
+    "ganchos": ["sorpresa", "identificacion"], "guionistas": ["asesor", "experto"],
+    "estilo_visual": "minimalista, claro", "emocion": "alivio",
+    "lineas": {"error": ["Error número uno: elegir perfume oliendo solo el papel."], "solucion": ["Pruébalo en la piel y espera veinte minutos: ahí aparece lo que de verdad huele."]},
+    "tomas": [{"rol": "gancho", "escena": "rocio"}, {"rol": "error", "escena": "miradas"},
+              {"rol": "solucion", "escena": "heroe"}, {"rol": "cta", "escena": "cierre", "funcion": "C"}],
+    "variantes": ["Echarse demasiado", "Frotar las muñecas", "Guardarlo en el baño", "Usar el de noche en pleno sol"]
+  },
+  "comparativa": {
+    "nombre": "Comparativas",
+    "concepto": "Dos o tres perfumes de la misma familia: en qué se parecen y en qué no.",
+    "funciones": ["D", "C"], "perfumes": 2, "duracion": [30, 60],
+    "ganchos": ["curiosidad", "reto"], "guionistas": ["comparativo", "experto"],
+    "estilo_visual": "producto premium, lado a lado", "emocion": "claridad",
+    "tomas": [{"rol": "gancho", "escena": "dianoche"}, {"rol": "presentacion", "escena": "heroe", "perfume": 0},
+              {"rol": "presentacion", "escena": "heroe", "perfume": 1, "lado": "izquierda"},
+              {"rol": "giro", "escena": "dianoche"}, {"rol": "cta", "escena": "cierre", "funcion": "D"}],
+    "variantes": ["Hermanos de una familia", "Original contra flanker", "Verano contra invierno"]
+  },
+  "recomendacion": {
+    "nombre": "Recomendaciones",
+    "concepto": "Un perfume, por qué lo recomendamos y para quién. El formato más directo.",
+    "funciones": ["D", "E"], "perfumes": 1, "duracion": [20, 35],
+    "ganchos": ["identificacion", "curiosidad"], "guionistas": ["vendedor", "asesor"],
+    "estilo_visual": "producto premium", "emocion": "confianza",
+    "tomas": [{"rol": "gancho", "escena": "heroe"}, {"rol": "notas", "escena": "ficha"},
+              {"rol": "momento", "escena": "rocio"}, {"rol": "cta", "escena": "cierre", "funcion": "E"}],
+    "variantes": ["Recomendación de regalo", "Para empezar en perfumería árabe", "Para quien no le gusta lo dulce"]
+  },
+  "historia-marca": {
+    "nombre": "Historias de marcas",
+    "concepto": "La historia comprobada de una casa o de un perfume. Requiere 'historia' con fuente en la ficha.",
+    "funciones": ["C", "D"], "perfumes": 1, "duracion": [30, 60],
+    "ganchos": ["curiosidad"], "guionistas": ["investigador", "cinematografico"],
+    "estilo_visual": "documental, dorado", "emocion": "admiración",
+    "requiere": ["historia"],
+    "tomas": [{"rol": "gancho", "escena": "heroe"}, {"rol": "giro", "escena": "heroe", "lado": "izquierda"},
+              {"rol": "notas", "escena": "ficha"}, {"rol": "cta", "escena": "cierre", "funcion": "D"}],
+    "variantes": ["El fundador", "El año de lanzamiento", "Por qué ese frasco"]
+  },
+  "humor": {
+    "nombre": "Situaciones humorísticas",
+    "concepto": "Una escena exagerada pero reconocible, con remate. Humor de marca, no de memes.",
+    "funciones": ["B", "A"], "perfumes": 1, "duracion": [15, 30],
+    "ganchos": ["sorpresa", "identificacion"], "guionistas": ["humor"],
+    "estilo_visual": "humorístico ilustrado", "emocion": "risa",
+    "lineas": {"remate": ["Dos de la mañana. Mensaje nuevo. '¿Qué perfume traías?'"]},
+    "tomas": [{"rol": "gancho", "escena": "miradas"}, {"rol": "presentacion", "escena": "heroe"},
+              {"rol": "remate", "escena": "mensaje"}, {"rol": "cta", "escena": "cierre", "funcion": "B"}],
+    "variantes": ["El ex que pregunta", "El compañero del elevador", "La suegra que aprueba"]
+  },
+  "familia": {
+    "nombre": "Recorrido por una familia (el de diciembre)",
+    "concepto": "Varios perfumes de una línea, cada uno en su mundo. Se produce con producir.py y una familia con trama.",
+    "funciones": ["D"], "perfumes": 4, "duracion": [60, 90],
+    "ganchos": ["curiosidad", "identificacion"], "guionistas": ["vendedor", "humor"],
+    "estilo_visual": "mundos variados por perfume", "emocion": "descubrimiento",
+    "usa_producir": true, "tomas": [],
+    "variantes": ["Hawas", "Le Male", "Club de Nuit", "Afnan 9"]
+  }
+}

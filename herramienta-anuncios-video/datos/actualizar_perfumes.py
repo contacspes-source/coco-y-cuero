@@ -24,7 +24,7 @@ from pipeline.config import abrir_url  # noqa: E402  (certificados de Windows)
 DESTINO = RAIZ / "datos" / "perfumes"
 CATALOGO = "https://www.cocoycuero.com/api/catalogo"
 A_MANO = ("fuentes", "verificado", "historia", "datos_extra", "perfumista", "anio_lanzamiento")
-VISUAL = ("foto", "color", "etiqueta", "notas", "nombres_notas", "momento", "emoji")
+VISUAL = ("nombre", "foto", "color", "etiqueta", "notas", "nombres_notas", "momento", "emoji", "mundo", "lado")
 
 
 def leer_catalogo():

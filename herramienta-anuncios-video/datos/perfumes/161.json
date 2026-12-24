@@ -59,6 +59,7 @@
   ],
   "familia_olfativa": "Fresco y cítrico",
   "familia_coco": "hawas",
+  "nombre": "Hawas Fire",
   "foto": "rasasi-hawas-fire",
   "color": "#C8202A",
   "etiqueta": "EL ROJO",
@@ -77,6 +78,8 @@
     "texto": "Para cuando sales sin plan"
   },
   "emoji": "❤️",
+  "mundo": "fuego",
+  "lado": "izquierda",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

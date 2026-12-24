@@ -207,22 +207,11 @@ Título: `{textos['youtube_titulo']}`
     (carpeta / "publicar.md").write_text(md, encoding="utf-8")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Produce el anuncio de una familia de perfumes")
-    parser.add_argument("familia", help="archivo de la familia, por ejemplo familias/hawas.json")
-    parser.add_argument("--prueba", action="store_true", help="sin voz real (gratis), para revisar")
-    parser.add_argument("--forzar", action="store_true", help="repite todo aunque ya esté hecho")
-    args = parser.parse_args()
-
-    familia = json.loads((RAIZ / args.familia).read_text(encoding="utf-8"))
-    print(f"== {familia['nombre']} ==\n1/4 Catálogo y fotos")
-    guion = armar_guion(familia, leer_catalogo())
-    carpeta = RAIZ / "anuncios" / f"{datetime.date.today():%Y-%m} familia {familia['clave']}"
-    est = Estado(carpeta)
-    est.mover("guion")
-    archivo = carpeta / "anuncio.json"
-    archivo.write_text(json.dumps(guion, indent=2, ensure_ascii=False), encoding="utf-8")
-    video = carpeta / "anuncio.mp4"
+def render_y_copias(archivo, carpeta, est, prueba=False, forzar=False, guion=None):
+    """Voz + música + render (generar.py) y las copias para chat/subir/portada. Reanudable con estado.json."""
+    guion = guion if guion is not None else json.loads(Path(archivo).read_text(encoding="utf-8"))
+    args = argparse.Namespace(prueba=prueba, forzar=forzar)
+    video = carpeta / f"{Path(archivo).stem}.mp4"
 
     # El render se salta si el guion no cambió desde el último video bueno (reanudar sin repetir).
     h_render = huella(guion, "prueba" if args.prueba else "voz")
@@ -252,9 +241,29 @@ def main():
                             "-b:v", "1550k", "-maxrate", "2500k", "-bufsize", "4000k", "-pix_fmt", "yuv420p", "-c:a", "aac",
                             "-b:a", "160k", "-movflags", "+faststart", str(salidas[1])], check=True)
             # Portada clara: el cuadro final con todos los frascos
-            props_dur = json.loads((carpeta / "_trabajo_anuncio" / "props.json").read_text(encoding="utf-8"))["duracion"]
+            props_dur = json.loads((carpeta / f"_trabajo_{Path(archivo).stem}" / "props.json").read_text(encoding="utf-8"))["duracion"]
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{props_dur - 1.2:.2f}", "-i", str(video),
                             "-frames:v", "1", str(salidas[2])], check=True)
+
+    return json.loads((carpeta / f"_trabajo_{Path(archivo).stem}" / "props.json").read_text(encoding="utf-8"))["duracion"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Produce el anuncio de una familia de perfumes")
+    parser.add_argument("familia", help="archivo de la familia, por ejemplo familias/hawas.json")
+    parser.add_argument("--prueba", action="store_true", help="sin voz real (gratis), para revisar")
+    parser.add_argument("--forzar", action="store_true", help="repite todo aunque ya esté hecho")
+    args = parser.parse_args()
+
+    familia = json.loads((RAIZ / args.familia).read_text(encoding="utf-8"))
+    print(f"== {familia['nombre']} ==\n1/4 Catálogo y fotos")
+    guion = armar_guion(familia, leer_catalogo())
+    carpeta = RAIZ / "anuncios" / f"{datetime.date.today():%Y-%m} familia {familia['clave']}"
+    est = Estado(carpeta)
+    est.mover("guion")
+    archivo = carpeta / "anuncio.json"
+    archivo.write_text(json.dumps(guion, indent=2, ensure_ascii=False), encoding="utf-8")
+    render_y_copias(archivo, carpeta, est, args.prueba, args.forzar, guion)
 
     print("4/4 Paquete para publicar")
     props = json.loads((carpeta / "_trabajo_anuncio" / "props.json").read_text(encoding="utf-8"))

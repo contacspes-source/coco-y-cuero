@@ -54,6 +54,7 @@
   ],
   "familia_olfativa": "Amaderado",
   "familia_coco": "hawas",
+  "nombre": "Hawas Black",
   "foto": "rasasi-hawas-black",
   "color": "#2E2E2E",
   "etiqueta": "EL NEGRO",
@@ -72,6 +73,8 @@
     "texto": "Para la noche"
   },
   "emoji": "🖤",
+  "mundo": "ciudad",
+  "lado": "centro",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

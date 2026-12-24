@@ -1,0 +1,18 @@
+{
+  "etapa": "produccion",
+  "pasos": {
+    "render": {
+      "ok": true,
+      "huella": "e0130b2d21a7d4dc",
+      "inicio": "2026-12-24T00:12:01",
+      "fin": "2026-12-24T00:13:32"
+    },
+    "copias": {
+      "ok": true,
+      "huella": "4d81d2e8fc558bd1",
+      "inicio": "2026-12-24T00:13:32",
+      "fin": "2026-12-24T00:13:48"
+    }
+  },
+  "errores": []
+}

@@ -59,6 +59,7 @@
   ],
   "familia_olfativa": "Fresco y cítrico",
   "familia_coco": "le male",
+  "nombre": "Paradise Garden",
   "foto": "jpg-le-beau-paradise-garden",
   "color": "#5A8A3A",
   "etiqueta": "EL JARDÍN",
@@ -77,6 +78,8 @@
     "texto": "Para un domingo de sol"
   },
   "emoji": "🌿",
+  "mundo": "jardin",
+  "lado": "derecha",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],

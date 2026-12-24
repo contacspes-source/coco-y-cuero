@@ -49,6 +49,7 @@
   ],
   "familia_olfativa": "Ámbar y cuero",
   "familia_coco": "hawas",
+  "nombre": "Hawas Elixir",
   "foto": "rasasi-hawas-elixir",
   "color": "#C9A227",
   "etiqueta": "EL DORADO",
@@ -67,6 +68,8 @@
     "texto": "Para noches frías"
   },
   "emoji": "💛",
+  "mundo": "dorado",
+  "lado": "derecha",
   "fuentes": [
     "catálogo cocoycuero.com"
   ],
