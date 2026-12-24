@@ -118,11 +118,17 @@ def recientes(usados, tipo, dias):
     return {k for k, fecha in usados.get(tipo, {}).items() if fecha >= limite}
 
 
+FUNCION_ACTUAL = {"f": "A"}
+
+
 def puntaje(tipo, clave):
-    """Lo aprendido de publicaciones pasadas (etapa 6). Sin datos, todos valen igual."""
+    """Lo aprendido de publicaciones pasadas (resultados/analitica.py aprender). Sin datos, todos valen igual.
+    Para A, B, C y F importa la AUDIENCIA; para D y E importan los CLIENTES."""
     if not APRENDIZAJE.exists():
         return 0.0
-    return json.loads(APRENDIZAJE.read_text(encoding="utf-8")).get(tipo, {}).get(clave, 0.0)
+    datos = json.loads(APRENDIZAJE.read_text(encoding="utf-8"))
+    eje = "clientes" if FUNCION_ACTUAL["f"] in "DE" else "audiencia"
+    return datos.get(eje, {}).get(tipo, {}).get(clave, 0.0)
 
 
 def elegir_formato(formatos, funcion, n_perfumes, ps, usados, forzado):
@@ -196,6 +202,7 @@ def params_escena(escena, ps, i, lado, ficha, cta):
 
 def planear(ids, funcion, formato_clave=None, guionista_clave=None, plataforma="instagram_reels", semilla=None):
     rng = random.Random(semilla if semilla is not None else datetime.datetime.now().timestamp())
+    FUNCION_ACTUAL["f"] = funcion
     ps = [perfume(i) for i in ids]
     for p in ps:
         asegurar_foto(p)
