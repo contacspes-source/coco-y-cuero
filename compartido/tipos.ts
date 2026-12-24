@@ -581,7 +581,7 @@ export interface BoletoRifa {
   clienteId: number | null;
 }
 
-export type TipoMensaje = "confirmacion" | "recordatorio_pago" | "aviso_sorteo" | "ganador" | "seguimiento";
+export type TipoMensaje = "confirmacion" | "recordatorio_pago" | "aviso_sorteo" | "ganador" | "seguimiento" | "cuenta";
 /** preparado = se abrió WhatsApp; enviado = tú lo confirmaste */
 export type EstadoMensaje = "preparado" | "enviado" | "descartado";
 

@@ -849,7 +849,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   // ---------------------------------------------------------- compradores
   /** Abre el mensaje para esa persona. null = no hay a dónde o qué escribirle. */
   function botonEscribir(r: Rifa, p: Participante): HTMLElement | null {
-    if (!p.telefono || !mensajesPosibles(r, p.boletos, compras).length) return null;
+    if (!p.telefono || !mensajesPosibles(r, p.boletos, compras, p.sinCuenta).length) return null;
     return h("button", { type: "button", clase: "boton-wa", title: "Escribirle por WhatsApp", "aria-label": `Escribirle a ${p.nombre}`, al: { click: () => void escribirA(r, p) } }, iconoWhatsApp());
   }
 
@@ -862,7 +862,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   function seccionEscribirles(r: Rifa, personas: Participante[]): HTMLElement | null {
     const reg = registro;
     if (!reg || r.estado === "cancelada") return null;
-    const tipos = (["recordatorio_pago", "confirmacion", "aviso_sorteo", "seguimiento"] as const)
+    const tipos = (["recordatorio_pago", "confirmacion", "aviso_sorteo", "seguimiento", "cuenta"] as const)
       .map((tipo) => ({ tipo, faltan: faltanPorEscribir(r, tipo, personas, compras, reg) }))
       .filter((x) => x.faltan.length);
     if (!tipos.length) return null;

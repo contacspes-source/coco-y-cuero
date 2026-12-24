@@ -6,13 +6,15 @@
  * si tú lo ligaste. Si solo coincide el WhatsApp o el nombre, se avisa.
  * Abrir WhatsApp deja el mensaje «preparado»; «enviado» lo dices tú.
  */
-import type { BoletoRifa, ClienteAdmin, CompraDeBoleto, DatosRifas, EstadoMensaje, Mensaje, MensajesYPermisos, Permiso, Rifa, TipoMensaje, TipoPermiso } from "../../compartido/tipos";
+import type { BoletoRifa, ClienteAdmin, CompraDeBoleto, DatosRifas, EstadoMensaje, Mensaje, MensajesYPermisos, Permiso, Rifa, TarjetaDeCliente, TipoMensaje, TipoPermiso } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
 import type { RepositorioParticipantes } from "../datos/contratos";
 import { RepositorioParticipantesSupabase } from "../datos/repositorio-participantes";
 import { posiblesDuplicados } from "./clientes";
 import { ErrorDeValidacion } from "./errores";
+import { mensajeDeEnlaceConSellos } from "./lealtad";
 import { fmtFechaSorteo, fmtNumero, mensajeComprador, mensajeGanador, NOMBRE_TIPO_AUTOMATICA, participacion } from "./rifas";
+import { mensajeEnlaceCuenta, puedeEnlazarCuenta } from "./ventas";
 
 type Compras = ReadonlyMap<number, CompraDeBoleto> | null;
 
@@ -23,6 +25,8 @@ export interface Participante {
   clienteId: number | null;
   nombre: string;
   telefono: string | null;
+  /** es cliente y todavía no crea su cuenta en la página */
+  sinCuenta: boolean;
   boletos: BoletoRifa[];
 }
 
@@ -44,7 +48,7 @@ export function participantes(datos: DatosRifas, compras: Compras, clientes: rea
     if (!p) {
       const clienteId = clave.startsWith("c") ? Number(clave.slice(1)) : null;
       const c = clienteId === null ? undefined : porId.get(clienteId);
-      p = { clave, clienteId, nombre: c?.nombre.trim() ?? b.nombre.trim(), telefono: c?.telefono ?? b.telefono, boletos: [] };
+      p = { clave, clienteId, nombre: c?.nombre.trim() ?? b.nombre.trim(), telefono: c?.telefono ?? b.telefono, sinCuenta: puedeEnlazarCuenta(c), boletos: [] };
       mapa.set(clave, p);
     }
     p.boletos.push(b);
@@ -147,6 +151,7 @@ const PERMISO_DE: Record<TipoMensaje, TipoPermiso | null> = {
   aviso_sorteo: "avisos",
   ganador: null,
   seguimiento: "promociones",
+  cuenta: "promociones",
 };
 
 /** Por qué no se le puede mandar ese mensaje. null = sí se puede. La base revisa lo mismo. */
@@ -166,6 +171,7 @@ export const NOMBRE_MENSAJE: Record<TipoMensaje, string> = {
   aviso_sorteo: "Avisar del sorteo",
   ganador: "Avisar que ganó",
   seguimiento: "Agradecer e invitar",
+  cuenta: "Invitar a crear su cuenta",
 };
 export const NOMBRE_ESTADO_MENSAJE: Record<EstadoMensaje, string> = { preparado: "Sin confirmar", enviado: "Enviado", descartado: "No se envió" };
 
@@ -173,18 +179,36 @@ export const NOMBRE_ESTADO_MENSAJE: Record<EstadoMensaje, string> = { preparado:
 const vigentes = (boletos: BoletoRifa[], compras: Compras) => boletos.filter((b) => participacion(b, compraDe(b, compras)) !== "cancelada");
 
 /** Qué mensajes tienen sentido hoy para quien tiene esos boletos de la rifa; el primero es el sugerido. */
-export function mensajesPosibles(r: Rifa, suyos: BoletoRifa[], compras: Compras): TipoMensaje[] {
+export function mensajesPosibles(r: Rifa, suyos: BoletoRifa[], compras: Compras, sinCuenta = false): TipoMensaje[] {
   const boletos = vigentes(suyos, compras);
   if (!boletos.length || r.estado === "cancelada") return [];
-  if (r.estado === "sorteada") return boletos.some((b) => b.numero === r.ganador) ? ["ganador", "seguimiento"] : ["seguimiento"];
+  const cuenta: TipoMensaje[] = sinCuenta ? ["cuenta"] : [];
+  if (r.estado === "sorteada") return [...(boletos.some((b) => b.numero === r.ganador) ? (["ganador", "seguimiento"] as const) : (["seguimiento"] as const)), ...cuenta];
   const debe = r.automatica === null && boletos.some((b) => !b.pagado);
-  return debe ? ["recordatorio_pago", "confirmacion", "aviso_sorteo"] : ["confirmacion", "aviso_sorteo"];
+  return [...(debe ? (["recordatorio_pago"] as const) : []), "confirmacion", "aviso_sorteo", ...cuenta];
 }
 
 const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
+/**
+ * Donde va el enlace personal en la invitación a crear su cuenta. El
+ * enlace de verdad se crea al abrir WhatsApp (uno nuevo anula el
+ * anterior) y no queda en el historial.
+ */
+export const LUGAR_DEL_ENLACE = "[enlace personal]";
+
+/** Con tarjeta dice cuántos sellos ya tiene guardados. */
+export function textoDeCuenta(nombre: string, tarjeta: TarjetaDeCliente | null): string {
+  const texto = tarjeta ? mensajeDeEnlaceConSellos(nombre, tarjeta.alAbrir, LUGAR_DEL_ENLACE) : mensajeEnlaceCuenta(nombre, LUGAR_DEL_ENLACE);
+  return `${texto} Si prefieres no recibir promociones, dímelo y ya no te escribo.`;
+}
+
+/** Sus envíos de ese mensaje. La invitación a la cuenta es una sola, sin importar por cuál rifa salió. */
+export const previosDe = (mensajes: readonly Mensaje[], rifaId: number, tipo: TipoMensaje): Mensaje[] =>
+  mensajes.filter((m) => m.tipo === tipo && (tipo === "cuenta" || m.rifaId === rifaId));
+
 /** El texto sugerido. Se puede cambiar antes de abrir WhatsApp. */
-export function textoMensaje(tipo: TipoMensaje, r: Rifa, nombre: string, suyos: BoletoRifa[], compras: Compras): string {
+export function textoMensaje(tipo: Exclude<TipoMensaje, "cuenta">, r: Rifa, nombre: string, suyos: BoletoRifa[], compras: Compras): string {
   const boletos = vigentes(suyos, compras).sort((a, b) => a.numero - b.numero);
   const lista = (x: BoletoRifa[]) => x.map((b) => fmtNumero(b.numero, r.boletos)).join(", ");
   const fecha = fmtFechaSorteo(r.fechaSorteo);
@@ -239,9 +263,9 @@ export function faltanPorEscribir(r: Rifa, tipo: TipoMensaje, lista: readonly Pa
     // al ganador se le escribe aparte: aquí va el resto
     if (tipo === "seguimiento" && suyos.some((b) => b.numero === r.ganador)) return false;
     return (
-      mensajesPosibles(r, suyos, compras).includes(tipo) &&
+      mensajesPosibles(r, suyos, compras, p.sinCuenta).includes(tipo) &&
       impedimento(p, tipo, x.permisos) === null &&
-      !x.mensajes.some((m) => m.rifaId === r.id && m.tipo === tipo && m.estado === "enviado" && esSuyo(p, m))
+      !previosDe(x.mensajes, r.id, tipo).some((m) => m.estado === "enviado" && esSuyo(p, m))
     );
   });
 }

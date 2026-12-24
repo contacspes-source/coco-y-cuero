@@ -149,7 +149,7 @@ create table public.mensaje (
   -- null = participante que todavía no está ligado a un cliente
   cliente_id   bigint references public.cliente (id) on delete cascade,
   rifa_id      bigint references public.rifa (id) on delete set null,
-  tipo         text not null check (tipo in ('confirmacion', 'recordatorio_pago', 'aviso_sorteo', 'ganador', 'seguimiento')),
+  tipo         text not null check (tipo in ('confirmacion', 'recordatorio_pago', 'aviso_sorteo', 'ganador', 'seguimiento', 'cuenta')),
   telefono     text not null check (telefono ~ '^[0-9]{10}$'),
   texto        text not null check (char_length(btrim(texto)) between 1 and 2000),
   estado       text not null default 'preparado' check (estado in ('preparado', 'enviado', 'descartado')),
@@ -188,10 +188,12 @@ begin
   if not found then
     raise exception 'Esa rifa ya no existe' using errcode = 'P0001', hint = 'rifa';
   end if;
-  if coalesce(p_tipo, '') not in ('confirmacion', 'recordatorio_pago', 'aviso_sorteo', 'ganador', 'seguimiento') then
+  if coalesce(p_tipo, '') not in ('confirmacion', 'recordatorio_pago', 'aviso_sorteo', 'ganador', 'seguimiento', 'cuenta') then
     raise exception 'Tipo de mensaje desconocido' using errcode = 'P0001', hint = 'tipo';
   end if;
-  if r.estado <> (case when p_tipo in ('ganador', 'seguimiento') then 'sorteada' else 'abierta' end) then
+  -- la invitación a crear su cuenta va con cualquier rifa que no se haya cancelado
+  if (p_tipo = 'cuenta' and r.estado = 'cancelada')
+     or (p_tipo <> 'cuenta' and r.estado <> (case when p_tipo in ('ganador', 'seguimiento') then 'sorteada' else 'abierta' end)) then
     raise exception 'Ese mensaje no va con esta rifa: ya cambió. Recarga la página.' using errcode = 'P0001', hint = 'tipo';
   end if;
   if char_length(btrim(coalesce(p_texto, ''))) not between 1 and 2000 then
@@ -207,12 +209,15 @@ begin
   if v_numeros is null then
     raise exception 'Ese WhatsApp no tiene boletos en esta rifa' using errcode = 'P0001', hint = 'telefono';
   end if;
+  if p_tipo = 'cuenta' and v_clientes is null then
+    raise exception 'Primero liga sus boletos a un cliente' using errcode = 'P0001', hint = 'cliente';
+  end if;
   if p_tipo = 'ganador' and not r.ganador = any (v_numeros) then
     raise exception 'Ese participante no ganó esta rifa' using errcode = 'P0001', hint = 'tipo';
   end if;
 
   -- quien pidió no recibir mensajes no recibe; al ganador siempre se le avisa
-  v_permiso := case p_tipo when 'ganador' then null when 'seguimiento' then 'promociones' else 'avisos' end;
+  v_permiso := case p_tipo when 'ganador' then null when 'seguimiento' then 'promociones' when 'cuenta' then 'promociones' else 'avisos' end;
   if v_permiso is not null and exists (
     select 1 from unnest(v_clientes) c(id)
      where not coalesce((select x.acepta from public.cliente_permiso x where x.cliente_id = c.id and x.tipo = v_permiso order by x.id desc limit 1), true)
@@ -221,7 +226,8 @@ begin
   end if;
 
   insert into public.mensaje (cliente_id, rifa_id, tipo, telefono, texto)
-  values (v_clientes[1], r.id, p_tipo, p_telefono, btrim(p_texto))
+  -- el código del enlace abre la cuenta: nunca se guarda en el historial
+  values (v_clientes[1], r.id, p_tipo, p_telefono, regexp_replace(btrim(p_texto), '(#enlazar=)[0-9a-f]+', '\1…', 'gi'))
   on conflict (rifa_id, tipo, telefono) where estado = 'preparado'
   do update set texto = excluded.texto, cliente_id = excluded.cliente_id, preparado_en = now(), hecho_por = excluded.hecho_por
   returning id into v_id;

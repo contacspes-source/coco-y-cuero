@@ -218,7 +218,7 @@ export function vistaParticipantes(clave: string | null, alSesionVencida: () => 
         "div",
         { clase: "participante-rifa-cabecera" },
         h("div", null, h("a", { clase: "enlace", href: `#/rifas/${r.id}` }, r.nombre), h("p", { clase: "renglon-detalle" }, r.estado === "abierta" ? "Abierta" : r.estado === "cancelada" ? "Cancelada" : `Sorteada${r.sorteadaEn ? ` el ${dia(r.sorteadaEn)}` : ""}`)),
-        p.telefono && mensajesPosibles(r, suyos, compras).length
+        p.telefono && mensajesPosibles(r, suyos, compras, p.sinCuenta).length
           ? h(
               "button",
               {

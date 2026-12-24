@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import type { BoletoRifa, ClienteAdmin, CompraDeBoleto, DatosRifas, Mensaje, Permiso, Rifa } from "../compartido/tipos";
+import type { BoletoRifa, ClienteAdmin, CompraDeBoleto, DatosRifas, Mensaje, Permiso, Rifa, TarjetaDeCliente } from "../compartido/tipos";
 import type { RepositorioParticipantes } from "../panel/datos/contratos";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
   claveDe, coincideParticipante, estaEnFiltro, faltanPorEscribir, impedimento, mensajesDe, mensajesPosibles, parecidos, participantes,
-  permisoVigente, resumenDeParticipante, ServicioParticipantes, textoMensaje, ultimoEnviado, volvieronTrasMensaje,
+  LUGAR_DEL_ENLACE, permisoVigente, resumenDeParticipante, ServicioParticipantes, textoDeCuenta, textoMensaje, ultimoEnviado, volvieronTrasMensaje,
 } from "../panel/negocio/participantes";
 
 const rifa = (p: Partial<Rifa> = {}): Rifa => ({
@@ -46,7 +46,7 @@ describe("quién es quién", () => {
   });
 
   test("busca por nombre sin acentos o por WhatsApp", () => {
-    const p = { clave: "x", clienteId: null, nombre: "Ána Ruiz", telefono: "3312345678", boletos: [] };
+    const p = { clave: "x", clienteId: null, nombre: "Ána Ruiz", telefono: "3312345678", sinCuenta: false, boletos: [] };
     expect(["ruiz ana", "1234", "+52 33 1234 5678", " "].map((t) => coincideParticipante(p, t))).toEqual([true, true, true, true]);
     expect(["beto", "999"].map((t) => coincideParticipante(p, t))).toEqual([false, false]);
     expect(coincideParticipante({ ...p, telefono: null }, "33")).toBe(false);
@@ -153,6 +153,30 @@ test("el servicio valida, y liga rifa por rifa solo los apartados a mano", async
   await expect(s.preparar(1, "confirmacion", "3312345678", "  ")).rejects.toBeInstanceOf(ErrorDeValidacion);
   await expect(s.anotarPermiso(12, "avisos", true, " ")).rejects.toBeInstanceOf(ErrorDeValidacion);
   expect(await s.preparar(1, "confirmacion", "3312345678", " Hola ")).toBe(7);
-  await s.ligar({ clave: "x", clienteId: null, nombre: "Ana", telefono: null, boletos: [boleto(1), boleto(2), boleto(3, { pedidoId: 5 }), boleto(1, { rifaId: 2 })] }, 12);
+  await s.ligar({ clave: "x", clienteId: null, nombre: "Ana", telefono: null, sinCuenta: false, boletos: [boleto(1), boleto(2), boleto(3, { pedidoId: 5 }), boleto(1, { rifaId: 2 })] }, 12);
   expect(llamadas).toEqual([["preparar", 1, "confirmacion", "3312345678", "Hola"], ["ligar", 1, [1, 2], 12], ["ligar", 2, [1], 12]]);
+});
+
+describe("invitar a crear su cuenta", () => {
+  const con = (id: number, p: Partial<ClienteAdmin> = {}) => ({ ...cliente(id, `Cliente ${id}`, `33000000${id}`), activo: true, conCuenta: false, ...p }) as ClienteAdmin;
+
+  test("solo a clientes sin cuenta, y una vez aunque tengan boletos en varias rifas", () => {
+    const clientes = [con(12), con(13, { conCuenta: true }), con(14, { activo: false }), con(15), con(16)];
+    const boletos = [...[12, 13, 14, 15, 16].map((id, i) => boleto(i + 1, { clienteId: id })), boleto(9)];
+    const lista = participantes({ rifas: [rifa()], boletos }, null, clientes);
+    const x = { mensajes: [mensaje(1, { clienteId: 15, tipo: "cuenta", rifaId: 7 })], permisos: [permiso(1, false, { clienteId: 16, tipo: "promociones" })] };
+    expect(faltanPorEscribir(rifa(), "cuenta", lista, null, x).map((p) => p.clienteId)).toEqual([12]);
+    expect(mensajesPosibles(rifa({ estado: "sorteada", ganador: 1 }), [boleto(1)], null, true)).toEqual(["ganador", "seguimiento", "cuenta"]);
+    expect(mensajesPosibles(rifa({ estado: "cancelada" }), [boleto(1)], null, true)).toEqual([]);
+  });
+
+  test("el texto lleva el lugar del enlace, nunca un código", () => {
+    const alAbrir = { sellos: 3, meta: 8, lista: [], valor: null, caducanEn: null, conCuenta: false, regalos: [] };
+    const conSellos = textoDeCuenta("Ana Ruiz", { alAbrir } as unknown as TarjetaDeCliente);
+    expect(conSellos).toContain("3 de 8 sellos");
+    for (const x of [conSellos, textoDeCuenta("Ana Ruiz", null)]) {
+      expect(x.split(LUGAR_DEL_ENLACE)).toHaveLength(2);
+      expect(x).toContain("Si prefieres no recibir promociones");
+    }
+  });
 });

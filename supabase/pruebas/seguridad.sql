@@ -3049,6 +3049,14 @@ begin
   insert into _p values (483,'enviado solo cuando se confirma, se puede deshacer y no se descarta','no no enviado true descartado',
     r || ' ' || (select estado || ' ' || (enviado_en is not null)::text from public.mensaje where id = m) || ' ' || (select estado from public.mensaje where id = m2));
 
+  -- invitar a crear su cuenta: solo a un cliente, y sin guardar el código
+  set local role authenticated;
+  m2 := public.preparar_mensaje(rv, 'cuenta', '3390000001', 'Entra: https://x/#enlazar=0123456789abcdef0123456789abcdef y listo');
+  begin perform public.preparar_mensaje(rv, 'cuenta', '3390000009', 'X'); r := 'PREPARO'; exception when raise_exception then r := 'sin cliente'; end;
+  reset role;
+  insert into _p values (489,'la invitación a su cuenta no guarda el código del enlace','Entra: https://x/#enlazar=… y listo sin cliente', (select texto from public.mensaje where id = m2) || ' ' || r);
+  delete from public.mensaje where id = m2;
+
   -- a quién y cuándo
   set local role authenticated;
   begin perform public.preparar_mensaje(rv, 'confirmacion', '3399999999', 'X'); r := 'PREPARO'; exception when raise_exception then r := 'ajeno'; end;

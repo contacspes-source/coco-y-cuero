@@ -21,6 +21,7 @@ import {
   primerNombre,
   sePuedeCancelar,
   separarDireccion,
+  tocaPresentarSellos,
   validarDireccion,
   validarRegistro,
   type DatosDeRegistro,
@@ -415,4 +416,12 @@ describe("ServicioCuenta", () => {
     await s.registrar(registro({ canal: "Otro", canalDetalle: "  una   amiga " }), "/", "tok");
     expect((llamadas.at(-1)![1] as DatosDeRegistro).canalDetalle).toBe("una amiga");
   });
+});
+
+test("la presentación de los sellos sale solo con la cuenta recién creada", () => {
+  const ahora = new Date("2026-12-24T12:00:00Z");
+  const con = (tipo: "cuenta" | "compra", fecha: string) => ({ lista: [{ tipo, fecha, nombre: null }] });
+  expect(tocaPresentarSellos(con("cuenta", "2026-12-23T12:00:00Z"), ahora)).toBe(true);
+  expect(tocaPresentarSellos(con("cuenta", "2026-12-10T12:00:00Z"), ahora)).toBe(false);
+  expect(tocaPresentarSellos(con("compra", "2026-12-23T12:00:00Z"), ahora)).toBe(false);
 });

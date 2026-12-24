@@ -473,3 +473,11 @@ export class ServicioCuenta {
     return this.repo.cancelar(pedidoId);
   }
 }
+
+/** Días en que una cuenta sigue siendo nueva para presentarle la tarjeta (p. ej. si confirmó su correo en otro aparato). */
+const DIAS_DE_CUENTA_NUEVA = 7;
+
+/** ¿Acaba de crear su cuenta? Se sabe por la fecha de su sello de bienvenida. */
+export function tocaPresentarSellos(t: Pick<MiTarjeta, "lista">, ahora: Date): boolean {
+  return t.lista.some((s) => s.tipo === "cuenta" && ahora.getTime() - Date.parse(s.fecha) < DIAS_DE_CUENTA_NUEVA * 86_400_000);
+}

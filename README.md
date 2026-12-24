@@ -160,7 +160,9 @@ Requiere aplicar una vez `supabase/migrations/20261224050000_048_seguimiento_del
 
 - La ficha junta los boletos de una persona en todas sus rifas, lo que pagó y debe, sus premios, los mensajes que le mandaste y cuáles quiere recibir. También se abre desde Compradores o desde la ficha del cliente.
 - Un boleto que viene de una venta es de ese cliente. Uno apartado a mano se liga cuando tú lo confirmas: si coincide el WhatsApp o el nombre, el panel solo avisa. Nadie se une solo.
-- Hay cinco mensajes: confirmar números, recordar el pago, avisar del sorteo, avisar que ganó y agradecer. «Escribirles uno por uno» recorre a quienes les falta. El panel abre WhatsApp con el texto escrito; **no envía nada**. Queda como «sin confirmar» hasta que tú marcas «Ya lo envié».
+- Hay seis mensajes: confirmar números, recordar el pago, avisar del sorteo, avisar que ganó, agradecer e invitar a crear su cuenta. La invitación lleva un enlace personal que se crea al abrir WhatsApp; en el historial no se guarda el código.
+- Quien crea su cuenta ve en la página una presentación de tres pasos de la tarjeta de sellos (una vez por aparato).
+- «Escribirles uno por uno» recorre a quienes les falta. El panel abre WhatsApp con el texto escrito; **no envía nada**. Queda como «sin confirmar» hasta que tú marcas «Ya lo envié».
 - Si alguien pide no recibir avisos o promociones, la base ya no deja prepararle esos mensajes. Al ganador siempre se le avisa.
 
 Requiere aplicar una vez `supabase/migrations/20261224060000_049_participantes_y_mensajes.sql` en el SQL Editor, después de la 048. Sin ella WhatsApp se abre, pero no queda historial. Reglas en `panel/negocio/participantes.ts`.
