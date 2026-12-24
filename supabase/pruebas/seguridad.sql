@@ -3115,6 +3115,124 @@ begin
   insert into _p values (488,'un cliente o un anónimo no ven ni preparan mensajes','0 0 no no no no anon no no', r);
 end $$;
 
+-- ------------------------------------------------------------- 050 seguimiento a clientes
+do $$
+declare r text; ca bigint; cb bigint; cc bigint; cd bigint; pres bigint; pe bigint; m bigint; m2 bigint; i integer; u uuid := gen_random_uuid();
+        c_admin text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+        c_beto  text := '{"sub":"bbbbbbbb-0000-0000-0000-000000000002","role":"authenticated"}';
+begin
+  reset role;
+  perform set_config('request.jwt.claims', c_admin, true);
+  select id into pres from public.presentacion order by id limit 1;
+  update privado.lealtad set arranque = now() - interval '200 days', compras_desde = now() - interval '200 days';
+  insert into public.cliente (nombre, telefono) values ('Seg Sin Cuenta', '3391000001') returning id into ca;
+  insert into public.cliente (nombre, telefono) values ('Seg Regalo', '3391000002') returning id into cb;
+  insert into public.cliente (nombre, telefono) values ('Seg Botella', '3391000003') returning id into cc;
+  insert into public.cliente (nombre) values ('Seg Sin Telefono') returning id into cd;
+  -- un decant pagado hace 6 días: sin cuenta manda la invitación, no el «¿qué tal?»
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, creado_en) values (ca, pres, 'entregado', 50, 50, 5, now() - interval '6 days');
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, creado_en) values (cd, pres, 'entregado', 50, 50, 5, now() - interval '6 days');
+  update public.pedido_evento e set creado_en = p.creado_en from public.pedido p where p.id = e.pedido_id and p.cliente_id in (ca, cd);
+  update public.pedido_pago e set creado_en = p.creado_en from public.pedido p where p.id = e.pedido_id and p.cliente_id in (ca, cd);
+
+  set local role authenticated;
+  select string_agg(tipo || ' ' || clave || ' ' || (datos->>'sellos'), ',') into r from public.seguimiento_pendiente() where cliente_id = ca;
+  r := r || ' ' || (select count(*) from public.seguimiento_pendiente() where cliente_id = cd);
+  reset role;
+  insert into _p values (500,'con sellos y sin cuenta toca invitarlo, una sola vez en la lista; sin WhatsApp no sale','cuenta cuenta:1 2 0', r);
+
+  -- preparar no es enviar, no duplica y no guarda el código
+  set local role authenticated;
+  m := public.preparar_seguimiento(ca, 'cuenta:1', 'Entra https://x/#enlazar=0123456789abcdef0123456789abcdef');
+  m2 := public.preparar_seguimiento(ca, 'cuenta:1', 'Entra https://x/#enlazar=0123456789abcdef0123456789abcdef hoy');
+  r := (m = m2)::text || ' ' || (select texto || ' ' || estado from public.mensaje where id = m) || ' ' || (select count(*) from public.seguimiento_pendiente() where cliente_id = ca);
+  begin perform public.preparar_seguimiento(ca, 'regalo:1', 'X'); r := r || ' PREPARO'; exception when raise_exception then r := r || ' no'; end;
+  reset role;
+  insert into _p values (501,'preparar no duplica, no guarda el código y sigue en la lista; lo que no le toca se rechaza','true Entra https://x/#enlazar=… hoy preparado 1 no', r);
+
+  set local role authenticated;
+  perform public.marcar_mensaje(m, 'enviado');
+  select count(*)::text into r from public.seguimiento_pendiente() where cliente_id = ca;
+  reset role;
+  update public.mensaje set enviado_en = now() - interval '6 days' where id = m;
+  r := r || ' ' || (select count(*) from privado.seguimiento(ca));
+  update public.mensaje set enviado_en = now() - interval '8 days' where id = m;
+  r := r || ' ' || (select clave from privado.seguimiento(ca));
+  insert into _p values (502,'enviado sale de la lista y a los 7 días toca un recordatorio','0 0 cuenta:2', r);
+  insert into public.mensaje (cliente_id, tipo, clave, telefono, texto, estado, enviado_en) values (ca, 'cuenta', 'cuenta:2', '3391000001', 'X', 'enviado', now() - interval '8 days');
+  -- agotadas las dos invitaciones, queda lo de su compra
+  insert into _p values (503,'después de dos invitaciones no se insiste con la cuenta','compra', (select string_agg(tipo, ',') from privado.seguimiento(ca)));
+
+  -- omitir no lo vuelve a sacar
+  set local role authenticated;
+  select clave into r from public.seguimiento_pendiente() where cliente_id = ca;
+  m := public.preparar_seguimiento(ca, r, 'Omitido');
+  perform public.marcar_mensaje(m, 'descartado');
+  reset role;
+  insert into _p values (504,'lo que omites no vuelve a salir','0', (select count(*)::text from privado.seguimiento(ca)));
+
+  -- con cuenta y ocho compras: regalo, aunque ayer se le escribió
+  insert into auth.users (id, email, email_confirmed_at) values (u, 'seg050@x.mx', now() - interval '100 days');
+  delete from public.cliente where auth_user_id = u;
+  update public.cliente set auth_user_id = u where id = cb;
+  for i in 1..7 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, anticipo, decant_ml, creado_en) values (cb, pres, 'entregado', 50, 50, 5, now() - interval '3 days');
+  end loop;
+  insert into public.mensaje (cliente_id, tipo, telefono, texto, estado, enviado_en) values (cb, 'confirmacion', '3391000002', 'X', 'enviado', now() - interval '1 day');
+  select tipo || ' ' || clave || ' ' || (datos->>'valor') into r from privado.seguimiento(cb);
+  insert into _p values (505,'un regalo ganado se avisa aunque ayer se le escribió de otra cosa','regalo regalo:1 50', r);
+
+  -- el regalo está por vencer: es otro aviso
+  update public.pedido_evento e set creado_en = now() - interval '55 days' from public.pedido p where p.id = e.pedido_id and p.cliente_id = cb;
+  update public.pedido_pago e set creado_en = now() - interval '55 days' from public.pedido p where p.id = e.pedido_id and p.cliente_id = cb;
+  update public.pedido set creado_en = now() - interval '55 days' where cliente_id = cb;
+  insert into _p values (506,'a 10 días o menos de vencer el aviso cambia','vence vence:1', (select tipo || ' ' || clave from privado.seguimiento(cb)));
+
+  -- le faltan dos
+  select max(id) into pe from public.pedido where cliente_id = cb;
+  delete from public.pedido where id = pe;
+  delete from public.mensaje where cliente_id = cb;
+  insert into _p values (507,'con cuenta y 7 de 8 se le dice que le falta poco','poco poco:1 7', (select tipo || ' ' || clave || ' ' || (datos->>'sellos') from privado.seguimiento(cb)));
+
+  -- solo botella: no hay sellos, pero sí seguimiento de su compra y luego de que no ha vuelto
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, creado_en) values (cc, pres, 'entregado', 900, now() - interval '5 days') returning id into pe;
+  update public.pedido_evento set creado_en = now() - interval '5 days' where pedido_id = pe;
+  select tipo || ' ' || (clave = 'compra:' || pe) into r from privado.seguimiento(cc);
+  update public.pedido set creado_en = now() - interval '20 days' where id = pe;
+  update public.pedido_evento set creado_en = now() - interval '20 days' where pedido_id = pe;
+  r := r || ' ' || (select count(*) from privado.seguimiento(cc));
+  update public.pedido set creado_en = now() - interval '60 days' where id = pe;
+  update public.pedido_evento set creado_en = now() - interval '60 days' where pedido_id = pe;
+  r := r || ' ' || (select tipo from privado.seguimiento(cc));
+  insert into _p values (508,'después de comprar: a los 5 días, nada a los 20 y a los 60 «volver»','compra true 0 volver', r);
+
+  -- quien pidió no recibir promociones no sale, y tampoco se le prepara
+  set local role authenticated;
+  perform public.anotar_permiso(cc, 'promociones', false, 'Me lo dijo por WhatsApp');
+  select count(*)::text into r from public.seguimiento_pendiente() where cliente_id = cc;
+  begin perform public.preparar_seguimiento(cc, 'volver:' || pe, 'X'); r := r || ' PREPARO'; exception when raise_exception then r := r || ' no'; end;
+  reset role;
+  insert into _p values (509,'quien pidió no recibir promociones no sale en la lista','0 no', r);
+
+  -- unir dos clientes con el mismo aviso preparado no truena
+  insert into public.mensaje (cliente_id, tipo, clave, telefono, texto) values (ca, 'cuenta', 'cuenta:1', '3391000001', 'X'), (cc, 'cuenta', 'cuenta:1', '3391000003', 'X');
+  set local role authenticated;
+  perform public.unir_clientes(ca, cc);
+  reset role;
+  insert into _p values (510,'unir dos clientes con el mismo aviso preparado funciona','2', (select count(*)::text from public.mensaje where cliente_id = cc and clave = 'cuenta:1' and estado = 'preparado'));
+
+  perform set_config('request.jwt.claims', c_beto, true);
+  set local role authenticated;
+  begin perform public.seguimiento_pendiente(); r := 'VIO'; exception when insufficient_privilege then r := 'no'; end;
+  begin perform public.preparar_seguimiento(cb, 'poco:1', 'X'); r := r || ' PUDO'; exception when insufficient_privilege then r := r || ' no'; end;
+  begin perform privado.seguimiento(); r := r || ' VIO'; exception when insufficient_privilege then r := r || ' no'; end;
+  reset role;
+  set local role anon;
+  begin perform public.seguimiento_pendiente(); r := r || ' VIO'; exception when insufficient_privilege then r := r || ' no'; end;
+  reset role;
+  insert into _p values (511,'un cliente o un anónimo no ven ni preparan seguimiento','no no no no', r);
+end $$;
+
 select n, prueba, esperado, obtenido,
        case when obtenido = esperado then 'OK' else 'FALLA' end as estado
 from _p order by n;

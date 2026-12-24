@@ -25,6 +25,7 @@ import { esDeSesion, mensajeDe } from "../../negocio/errores";
 import { conPerfume, fmtCambio, tituloMovimiento } from "../../negocio/inventario-movimientos";
 import { FILTRO_INICIAL, NOMBRE_DE_PAGO, estadoDePago } from "../../negocio/pedidos-consulta";
 import { etiquetaRango, fechaISO, nombreMes, variacion, type Rango } from "../../negocio/reportes";
+import { MOTIVOS } from "../../negocio/seguimiento";
 import { ESTADOS } from "../../negocio/ventas";
 import { estado, servicios } from "../estado";
 import { graficaDeBarras } from "../grafica";
@@ -294,6 +295,23 @@ export function vistaInicio(alSesionVencida: () => void): HTMLElement {
     },
   );
 
+  // ---------------------------------------------------- a quién escribirle hoy
+  // es un recordatorio: si falla o falta la migración 050, Inicio se ve igual que antes
+  const cajaSeguimiento = h("section", { clase: "bloque", hidden: true });
+  async function cargarSeguimiento() {
+    const lista = await servicios.seguimiento.cargarPendientes().catch(() => null);
+    if (!lista?.length) return;
+    vaciar(
+      cajaSeguimiento,
+      h("header", { clase: "bloque-cabecera" }, h("h2", null, "Escribirles hoy"), h("a", { clase: "enlace", href: "#/clientes/seguimiento" }, "Abrir")),
+      h("ul", { clase: "lista-simple" }, MOTIVOS.flatMap((m) => {
+        const n = lista.filter((s) => s.tipo === m.tipo).length;
+        return n ? [h("li", null, h("a", { href: "#/clientes/seguimiento" }, h("span", { clase: "lista-simple-titulo" }, m.titulo)), h("span", { clase: "lista-simple-monto" }, String(n)))] : [];
+      })),
+    );
+    cajaSeguimiento.hidden = false;
+  }
+
   const panel = (titulo: string, enlace: { href: string; texto: string } | null, ...hijos: (HTMLElement | null)[]) =>
     h("section", { clase: "bloque" }, h("header", { clase: "bloque-cabecera" }, h("h2", null, titulo), enlace ? h("a", { clase: "enlace", href: enlace.href }, enlace.texto) : null), ...hijos);
 
@@ -319,6 +337,7 @@ export function vistaInicio(alSesionVencida: () => void): HTMLElement {
       h(
         "aside",
         { clase: "inicio-lateral" },
+        cajaSeguimiento,
         panel("Últimos pedidos", { href: "#/pedidos", texto: "Ver todos" }, cajaPedidos),
         panel("Inventario bajo", { href: "#/inventario", texto: "Inventario" }, cajaBajo),
         panel("Movimientos de inventario", { href: "#/inventario/historial", texto: "Historial" }, cajaMovimientos),
@@ -334,5 +353,6 @@ export function vistaInicio(alSesionVencida: () => void): HTMLElement {
   void cargarPendientes();
   void cargarPedidos();
   void cargarMovimientos();
+  void cargarSeguimiento();
   return vista;
 }

@@ -213,7 +213,7 @@ export function vistaClientes(): HTMLElement {
       "header",
       { clase: "vista-cabecera" },
       h("div", null, h("p", { clase: "rotulo" }, "Clientes"), h("h1", null, "Clientes")),
-      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-fantasma", href: "#/clientes/sellos" }, "Tarjetas de sellos"), h("a", { clase: "boton boton-primario", href: "#/clientes/nuevo" }, "+ Nuevo cliente")),
+      h("div", { clase: "vista-acciones" }, h("a", { clase: "boton boton-fantasma", href: "#/clientes/seguimiento" }, "Seguimiento"), h("a", { clase: "boton boton-fantasma", href: "#/clientes/sellos" }, "Tarjetas de sellos"), h("a", { clase: "boton boton-primario", href: "#/clientes/nuevo" }, "+ Nuevo cliente")),
     ),
     h(
       "div",

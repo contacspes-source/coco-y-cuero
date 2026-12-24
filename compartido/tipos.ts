@@ -581,15 +581,41 @@ export interface BoletoRifa {
   clienteId: number | null;
 }
 
-export type TipoMensaje = "confirmacion" | "recordatorio_pago" | "aviso_sorteo" | "ganador" | "seguimiento" | "cuenta";
+/** Los que salen desde una rifa (049). */
+export type TipoMensajeRifa = "confirmacion" | "recordatorio_pago" | "aviso_sorteo" | "ganador" | "seguimiento" | "cuenta";
+/** Los de Clientes → Seguimiento (050). La invitación a la cuenta sale desde los dos lados. */
+export type TipoSeguimiento = "vence" | "regalo" | "caducan" | "poco" | "cuenta" | "compra" | "volver";
+export type TipoMensaje = TipoMensajeRifa | TipoSeguimiento;
 /** preparado = se abrió WhatsApp; enviado = tú lo confirmaste */
 export type EstadoMensaje = "preparado" | "enviado" | "descartado";
+
+/** A quién conviene escribirle hoy. Cada motivo trae solo sus datos. */
+export interface SeguimientoPendiente {
+  clienteId: number;
+  tipo: TipoSeguimiento;
+  clave: string;
+  datos: {
+    valor?: number;
+    venceEn?: string;
+    sellos?: number;
+    meta?: number;
+    caducanEn?: string;
+    regalos?: number;
+    /** invitaciones a la cuenta que ya se le enviaron */
+    veces?: number;
+    perfume?: string;
+    decantMl?: number;
+    entregadoEn?: string;
+  };
+}
 
 export interface Mensaje {
   id: number;
   clienteId: number | null;
   rifaId: number | null;
   tipo: TipoMensaje;
+  /** Solo en seguimiento: a qué se refiere ("regalo:1", "compra:88"). null = de una rifa. */
+  clave: string | null;
   telefono: string;
   texto: string;
   estado: EstadoMensaje;
