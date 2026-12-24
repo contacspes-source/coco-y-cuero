@@ -79,7 +79,7 @@ export function mensajeDeEnlaceConSellos(nombre: string, alAbrir: TarjetaSellos,
   const regalo = regalosDisponibles(alAbrir)[0];
   const lleva = regalo
     ? `¡ya te ganaste un decant gratis de hasta $${regalo.valor} en Coco & Cuero! Para usarlo, abre tu cuenta aquí`
-    : `al abrir tu cuenta en Coco & Cuero tienes ${alAbrir.sellos} de ${sellos(alAbrir.meta)} para un decant gratis. Guárdalos aquí`;
+    : `gracias por comprar en Coco & Cuero. Ya tenemos tarjeta: con ${sellos(alAbrir.meta)} te llevas un decant gratis, y al abrir tu cuenta tienes ${alAbrir.sellos} de ${sellos(alAbrir.meta)}. Guárdalos aquí`;
   return `Hola ${primerNombre(nombre)}, ${lleva}: ${enlace}\nSolo pones una contraseña y después entras con tu WhatsApp. (El enlace sirve una vez y vence en 7 días.)`;
 }
 

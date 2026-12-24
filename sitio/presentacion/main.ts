@@ -52,7 +52,7 @@ import { DESCUENTO_BIENVENIDA, FORMAS_DE_ENTREGA, FORMAS_DE_PAGO } from "../nego
 import { CONFIG, linkSpes, linkWhatsApp } from "./config";
 import { iniciarAromas } from "./aromas";
 import { icono } from "./iconos";
-import { abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./cuenta";
+import { PIDE_ENLACE, abrirApartar, abrirRegistro, estadoBienvenida, iniciarCuenta } from "./cuenta";
 import { vistaDetalle } from "./detalle";
 import { iniciarFiltros, type GrupoFiltro } from "./filtros";
 import { iniciarMenu } from "./menu";
@@ -741,6 +741,8 @@ const afuera = (a: HTMLAnchorElement | null, href: string) => {
 for (const id of ["wa-cabecera", "wa-menu", "wa-pedido", "wa-originales", "wa-pie", "wa-vacio"]) {
   afuera(document.getElementById(id) as HTMLAnchorElement | null, linkWhatsApp(saludo));
 }
+// quien ya compró no se registra: pide su enlace y encuentra ahí sus sellos
+afuera($<HTMLAnchorElement>("wa-sellos"), linkWhatsApp(PIDE_ENLACE));
 for (const id of ["ig-pie", "ig-menu"]) afuera(document.getElementById(id) as HTMLAnchorElement | null, CONFIG.instagram);
 for (const id of ["fb-pie", "fb-menu"]) afuera(document.getElementById(id) as HTMLAnchorElement | null, CONFIG.facebook);
 $("anio").textContent = String(new Date().getFullYear());
@@ -777,6 +779,7 @@ iniciarMenu({ abrir: $<HTMLButtonElement>("menu-abrir"), menu: $<HTMLDialogEleme
 // los botones del menú hacen lo mismo que los del encabezado
 menuEntrar.addEventListener("click", () => setTimeout(() => cuentaBoton.click(), 220));
 menuCrear.addEventListener("click", () => setTimeout(() => cuentaCrear?.click(), 220));
+$<HTMLButtonElement>("sellos-ver").addEventListener("click", () => cuentaBoton.click());
 function sincronizarMenu() {
   const conSesion = cuentaBoton.classList.contains("con-sesion");
   menuEntrar.textContent = conSesion ? "Mi cuenta" : "Entrar";

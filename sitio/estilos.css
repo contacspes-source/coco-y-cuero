@@ -747,6 +747,18 @@ img.al-piso{translate:0 var(--baja,0%);transform-origin:50% 100%}
 .pedido-dato dd{margin:0;font-size:14.5px;color:var(--tinta-suave)}
 .pedido-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;margin-top:56px}
 
+/* Tarjeta de sellos: invitación en la portada (la de verdad está en Mi cuenta) */
+.seccion-sellos{border-top:1px solid var(--linea)}
+.sellos-caja{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:88px;align-items:center}
+.sellos-caja h2{font-size:clamp(36px,3.7vw,54px);font-weight:400;letter-spacing:-.01em}
+.sellos-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:36px}
+.sellos-muestra{gap:26px;padding:36px}
+.sellos-formas{margin:0;padding:0;list-style:none;font-size:15.5px}
+.sellos-formas li{padding:12px 0;border-top:1px solid rgba(248,241,232,.18)}
+.sellos-formas strong{margin-right:4px;font-weight:500;color:var(--caramelo)}
+.sellos-muestra a{color:inherit;text-underline-offset:3px}
+.sellos-muestra :focus-visible{outline-color:var(--caramelo)}
+
 .seccion-originales{background:var(--piedra)}
 .originales-caja{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:88px;align-items:start}
 .originales-texto h2{font-size:clamp(34px,3.3vw,48px);font-weight:400;letter-spacing:-.01em}
@@ -1262,7 +1274,9 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
 }
 
 @media (max-width:1279px){
-  .cabecera-nav{gap:28px}
+  .cabecera-nav{gap:24px}
+  /* con cuatro enlaces no cabe la marca; Originales sigue en la página y en el pie */
+  .cabecera-nav a[href="#originales"]{display:none}
   .cabecera-acciones{gap:20px}
   .originales-caja{gap:56px}
   .catalogo-cuerpo{grid-template-columns:216px minmax(0,1fr);gap:40px}
@@ -1333,6 +1347,7 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .seccion{padding:88px 0}
   .pasos{grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 32px}
   .originales-caja{grid-template-columns:minmax(0,1fr);gap:48px}
+  .sellos-caja{grid-template-columns:minmax(0,1fr);gap:40px}
 }
 
 /* tableta: los filtros entran por la derecha */
@@ -1446,6 +1461,10 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .pedido-cta{margin-top:40px}
   .pedido-cta .boton,.originales-texto .boton{width:100%}
   .originales-texto .boton{margin-top:28px}
+  .sellos-caja h2{font-size:36px}
+  .sellos-acciones{margin-top:28px}
+  .sellos-acciones .boton{width:100%}
+  .sellos-muestra{padding:24px 20px}
   .originales-lista{grid-template-columns:minmax(0,1fr)}
   .originales-lista li{padding:16px 0}
   .originales-politica{margin-top:28px;font-size:22px}
