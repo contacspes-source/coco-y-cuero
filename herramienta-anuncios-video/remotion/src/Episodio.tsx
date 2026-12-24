@@ -21,6 +21,7 @@ export type Toma = {
 export type PropsEpisodio = {
   anio: string;
   era: number;
+  camara?: boolean;
   marca: string;
   tema?: string; // "claro" u "oscuro"
   audio?: string | null; // archivo dentro de public/
@@ -62,10 +63,12 @@ const TextoGrande = ({texto}: {texto: string}) => {
 
 // Cada toma entra con un fundido cruzado suave: empieza CRUCE cuadros antes, encima de la anterior.
 const CRUCE = 10;
-const Entrada = ({children, primera}: {children: React.ReactNode; primera: boolean}) => {
+const Entrada = ({children, primera, cuadros, camara}: {children: React.ReactNode; primera: boolean; cuadros: number; camara: boolean}) => {
   const frame = useCurrentFrame();
   const opacidad = primera ? 1 : interpolate(frame, [0, CRUCE], [0, 1], {extrapolateRight: 'clamp', easing: Easing.inOut(Easing.quad)});
-  return <AbsoluteFill style={{opacity: opacidad}}>{children}</AbsoluteFill>;
+  // Cámara: acercamiento muy lento (3.5 % en toda la toma). Da vida y profundidad sin marear.
+  const acerca = 1 + 0.035 * interpolate(frame, [0, cuadros], [0, 1], {extrapolateRight: 'clamp', easing: Easing.inOut(Easing.sin)});
+  return <AbsoluteFill style={{opacity: opacidad, transform: `scale(${camara ? acerca : 1})`, transformOrigin: '50% 45%'}}>{children}</AbsoluteFill>;
 };
 
 export const Episodio = (props: PropsEpisodio) => {
@@ -84,7 +87,7 @@ export const Episodio = (props: PropsEpisodio) => {
           const cuadros = Math.max(1, Math.round(toma.duracion * fps)) + adelanto;
           return (
             <Sequence key={i} from={desde} durationInFrames={cuadros} name={`${i + 1}. ${toma.escena}`}>
-              <Entrada primera={i === 0}>
+              <Entrada primera={i === 0} cuadros={cuadros} camara={props.camara !== false}>
                 <Escena duracion={cuadros} era={props.era} params={toma.params ?? {}} />
               </Entrada>
               {toma.texto && toma.texto !== props.anio ? <TextoGrande texto={toma.texto} /> : null}

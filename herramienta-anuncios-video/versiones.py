@@ -29,9 +29,9 @@ SITIO, SITIO_CORTO = "https://www.cocoycuero.com", "cocoycuero.com"
 # Dónde dibuja Remotion cada elemento (alto en px sobre 1920). Sale de leer escenas/*.tsx y Subtitulos.tsx.
 ELEMENTOS = [
     ("subtítulos (tema claro)", None, 250, 420),
-    ("pastilla de 'momento' (escena heroe)", "heroe", 1555, 1630),
+    ("pastilla de 'momento' (escena heroe)", "heroe", 1350, 1435),
     ("marca de agua COCO Y CUERO", None, 1770, 1810),
-    ("enlace cocoycuero.com (cierre)", "cierre", 1420, 1500),
+    ("enlace cocoycuero.com (cierre)", "cierre", 1350, 1430),
 ]
 
 

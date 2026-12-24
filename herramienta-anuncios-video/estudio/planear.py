@@ -182,7 +182,7 @@ def params_escena(escena, ps, i, lado, ficha, cta):
     if escena == "dianoche":
         q = ps[1] if len(ps) > 1 else p
         m2 = q.get("mundo") or MUNDO_POR_FAMILIA.get(q.get("familia_olfativa"), "ciudad")
-        return {"dia": [foto], "noche": [f"productos/{q['foto']}.png"], "mundos": [mundo, m2],
+        return {"vs": True, "dia": [foto], "noche": [f"productos/{q['foto']}.png"], "mundos": [mundo, m2],
                 "textos": [base["nombre"].upper(), (q.get("nombre") or q.get("nombre_catalogo")).upper()],
                 "colores": [base["color"], q.get("color", "#4A3A8A")]}
     if escena == "vitrina":

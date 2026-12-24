@@ -35,7 +35,7 @@ export const Cierre = ({params}: {duracion: number; era: number; params: Record<
             filter: 'drop-shadow(0 24px 40px rgba(0,0,0,0.7)) drop-shadow(0 0 60px rgba(255,200,130,0.2))'}} />
         </AbsoluteFill>
       ) : null}
-      <div style={{position: 'absolute', left: 0, right: 0, top: 1060, textAlign: 'center', padding: '0 70px'}}>
+      <div style={{position: 'absolute', left: 0, right: 0, top: 990, textAlign: 'center', padding: '0 70px'}}>
         <div style={{fontFamily: 'Cinzel', fontWeight: 700, fontSize: 96, color: claro ? '#8A5A1A' : DORADO, lineHeight: 1.05, ...linea(6)}}>
           {params.nombre as string}
         </div>

@@ -382,7 +382,7 @@ export const Heroe = ({duracion, params}: PropsEscena) => {
     <div style={{display: 'inline-flex', alignItems: 'center', gap: 14, padding: '12px 30px 12px 14px', borderRadius: 50, background: '#FFFFFF',
       boxShadow: '0 10px 26px rgba(0,0,0,0.25)', opacity: s(14 + notas.length * paso + 4)}}>
       <svg width={60} height={60} viewBox="-60 -60 120 120"><Momento icono={momento.icono} /></svg>
-      <span style={{fontFamily: 'Figtree', fontWeight: 700, fontSize: 38, color: CAFE}}>{momento.texto}</span>
+      <span style={{fontFamily: 'Figtree', fontWeight: 700, fontSize: centro ? 38 : 32, color: CAFE, maxWidth: centro ? 760 : 330, lineHeight: 1.15}}>{momento.texto}</span>
     </div>
   ) : null;
 
@@ -395,8 +395,8 @@ export const Heroe = ({duracion, params}: PropsEscena) => {
             {titulo}
             <div style={{marginTop: 16}}><Pastilla texto={String(params.etiqueta ?? '')} color={color} p={s(6)} /></div>
           </div>
-          <FrascoReal foto={params.foto as string} x={ANCHO / 2} base={1330} ancho={760} alto={560} p={s(0)} mundo={mundo} />
-          <div style={{position: 'absolute', left: 0, right: 0, top: 1450, display: 'flex', justifyContent: 'center', gap: 16}}>
+          <FrascoReal foto={params.foto as string} x={ANCHO / 2} base={1150} ancho={700} alto={470} p={s(0)} mundo={mundo} />
+          <div style={{position: 'absolute', left: 0, right: 0, top: 1175, display: 'flex', justifyContent: 'center', gap: 16}}>
             {notas.map((n, i) => (
               <div key={n} style={{opacity: s(14 + i * paso), transform: `translateY(${(1 - s(14 + i * paso)) * 20}px)`, textAlign: 'center', width: 220}}>
                 <svg width={120} height={120} viewBox="-64 -64 128 128"><circle r={60} fill="#FFFFFF" /><circle r={60} fill="none" stroke={color} strokeWidth={4} /><Nota nombre={n} /></svg>
@@ -404,7 +404,8 @@ export const Heroe = ({duracion, params}: PropsEscena) => {
               </div>
             ))}
           </div>
-          <div style={{position: 'absolute', left: 0, right: 0, top: 1690, textAlign: 'center'}}>{momentoEl}</div>
+          {/* Zona segura: todo lo importante termina antes de y=1440 (botones de Reels, TikTok y Facebook) */}
+          <div style={{position: 'absolute', left: 0, right: 0, top: 1350, textAlign: 'center'}}>{momentoEl}</div>
         </>
       ) : (
         <>
@@ -414,8 +415,11 @@ export const Heroe = ({duracion, params}: PropsEscena) => {
             <div style={{marginTop: 16}}><Pastilla texto={String(params.etiqueta ?? '')} color={color} p={s(6)} /></div>
           </div>
           <FrascoReal foto={params.foto as string} x={izq ? 310 : ANCHO - 310} base={1460} ancho={580} alto={560} p={s(0)} mundo={mundo} />
-          <div style={{position: 'absolute', top: 700, left: izq ? undefined : 50, right: izq ? 50 : undefined, width: 440}}>{chips}</div>
-          <div style={{position: 'absolute', left: 0, right: 0, top: 1560, textAlign: 'center'}}>{momentoEl}</div>
+          <div style={{position: 'absolute', top: 700, left: izq ? undefined : 50, right: izq ? 50 : undefined, width: 440}}>
+            {chips}
+            {/* El "momento" va debajo de las notas, del lado libre: fuera de la zona que tapan los botones de la app */}
+            <div style={{marginTop: 34, display: 'flex', justifyContent: izq ? 'flex-start' : 'flex-end'}}>{momentoEl}</div>
+          </div>
         </>
       )}
     </AbsoluteFill>
@@ -717,6 +721,12 @@ export const DiaNoche = ({duracion, params}: PropsEscena) => {
         <div style={{position: 'absolute', right: 60, top: 1080}}><Pastilla texto={textos[1]} color={colores[1]} p={1} /></div>
         {grupo(noche, 1640, mundos[1], 18)}
       </AbsoluteFill>
+      {params.vs ? (
+        <div style={{position: 'absolute', left: ANCHO / 2 - 80, top: corte - 80, width: 160, height: 160, borderRadius: 80, background: '#FFFFFF',
+          boxShadow: '0 14px 40px rgba(0,0,0,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          transform: `scale(${spring({frame: frame - 14, fps, config: {damping: 12, stiffness: 120}})})`,
+          fontFamily: 'Cinzel', fontWeight: 700, fontSize: 64, color: CAFE}}>VS</div>
+      ) : null}
     </AbsoluteFill>
   );
 };
