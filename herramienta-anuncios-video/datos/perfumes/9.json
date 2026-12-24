@@ -71,7 +71,24 @@
   "mundo": "playa",
   "lado": "derecha",
   "fuentes": [
-    "catálogo cocoycuero.com"
+    "catálogo cocoycuero.com",
+    "https://rasasistore.com/products/fs331002",
+    "https://parfoom.com/perfumes/rasasi/hawas-for-him"
   ],
-  "verificado": false
+  "verificado": true,
+  "notas_completas": [
+    "manzana",
+    "bergamota",
+    "limón",
+    "canela",
+    "ciruela",
+    "cardamomo",
+    "azahar",
+    "notas acuáticas",
+    "ámbar gris",
+    "almizcle",
+    "pachulí",
+    "madera flotante"
+  ],
+  "verificado_nota": "Pirámide cotejada en la página de la marca o en al menos dos tiendas o bases de datos (24 dic 2026). Las fuentes difieren en detalles menores."
 }

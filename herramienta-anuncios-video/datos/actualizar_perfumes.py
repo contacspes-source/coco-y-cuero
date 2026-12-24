@@ -23,7 +23,7 @@ from pipeline.config import abrir_url  # noqa: E402  (certificados de Windows)
 
 DESTINO = RAIZ / "datos" / "perfumes"
 CATALOGO = "https://www.cocoycuero.com/api/catalogo"
-A_MANO = ("fuentes", "verificado", "historia", "datos_extra", "perfumista", "anio_lanzamiento")
+A_MANO = ("fuentes", "verificado", "verificado_nota", "notas_completas", "historia", "datos_extra", "perfumista", "anio_lanzamiento")
 VISUAL = ("nombre", "foto", "color", "etiqueta", "notas", "nombres_notas", "momento", "emoji", "mundo", "lado")
 
 

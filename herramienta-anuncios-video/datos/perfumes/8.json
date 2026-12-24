@@ -69,7 +69,24 @@
   },
   "emoji": "🖤",
   "fuentes": [
-    "catálogo cocoycuero.com"
+    "catálogo cocoycuero.com",
+    "https://www.parfumo.com/Perfumes/Armaf/club-de-nuit-intense-man-eau-de-parfum",
+    "https://www.notino.co.uk/armaf/club-de-nuit-man-intense-perfume-for-men/"
   ],
-  "verificado": false
+  "verificado": true,
+  "notas_completas": [
+    "limón",
+    "piña",
+    "grosella negra",
+    "bergamota",
+    "manzana",
+    "abedul",
+    "jazmín",
+    "rosa",
+    "almizcle",
+    "ámbar gris",
+    "pachulí",
+    "vainilla"
+  ],
+  "verificado_nota": "Pirámide cotejada en la página de la marca o en al menos dos tiendas o bases de datos (24 dic 2026). Las fuentes difieren en detalles menores."
 }

@@ -1,0 +1,10 @@
+{
+  "etapa": "revision",
+  "pasos": {},
+  "errores": [],
+  "qc": {
+    "aprobado": true,
+    "criticos": 0,
+    "avisos": 5
+  }
+}

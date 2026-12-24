@@ -1,0 +1,54 @@
+{
+  "carpeta": "anuncios\\2026-12 familia le male",
+  "aprobado_qc": true,
+  "prueba": false,
+  "criticos": 0,
+  "avisos": 0,
+  "items": [
+    {
+      "nivel": "ok",
+      "area": "imagen",
+      "texto": "Nitidez promedio del video: 2222."
+    },
+    {
+      "nivel": "ok",
+      "area": "audio",
+      "texto": "Volumen -14.8 LUFS."
+    },
+    {
+      "nivel": "ok",
+      "area": "audio",
+      "texto": "Pico real -1.5 dBTP."
+    },
+    {
+      "nivel": "ok",
+      "area": "sincronía",
+      "texto": "218 palabras y 12 tomas alineadas."
+    },
+    {
+      "nivel": "ok",
+      "area": "duración",
+      "texto": "89.4 s (sin rango de formato; anuncio de familia)."
+    },
+    {
+      "nivel": "ok",
+      "area": "producto",
+      "texto": "5 fotos revisadas; se dibujan con proporción fija (sin deformar)."
+    },
+    {
+      "nivel": "ok",
+      "area": "información olfativa",
+      "texto": "Notas mencionadas con respaldo en las fichas: benjui, bergamota, cardamomo, coco, haba tonka, higo, lavanda, menta, sandalo, tonka, vainilla."
+    },
+    {
+      "nivel": "ok",
+      "area": "CTA",
+      "texto": "Cierre: \"Jean Paul Gaultier\" · cocoycuero.com"
+    },
+    {
+      "nivel": "ok",
+      "area": "audio",
+      "texto": "Voz presente (-20.5 dB de promedio)."
+    }
+  ]
+}
