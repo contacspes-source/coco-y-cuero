@@ -5,7 +5,8 @@ import { esDeSesion, mensajeDe } from "../../negocio/errores";
 import { NOMBRE_MENSAJE } from "../../negocio/participantes";
 import { MOTIVOS, motivoDe, resultadosDe, sinConfirmar, textoDeSeguimiento } from "../../negocio/seguimiento";
 import { estado, recargarClientes, servicios } from "../estado";
-import { mandarPorWhatsApp } from "../mensaje-whatsapp";
+import type { ChatPorAbrir } from "../abrir-whatsapp";
+import { mandarPorWhatsApp, type OpcionesDeEnvio, type ResultadoDeMensaje } from "../mensaje-whatsapp";
 import { enlaceVolver } from "../navegacion";
 import { avisar, cargando, conBotonOcupado, estadoDeError, h, iconoWhatsApp, vaciar } from "../ui";
 
@@ -32,11 +33,11 @@ export function vistaSeguimiento(alSesionVencida: () => void): HTMLElement {
 
   const clienteDe = (s: SeguimientoPendiente) => estado.clientes.find((c) => c.id === s.clienteId);
 
-  const escribir = (s: SeguimientoPendiente, c: ClienteAdmin, avance?: string) =>
+  const escribir = (s: SeguimientoPendiente, c: ClienteAdmin, enLista: Pick<OpcionesDeEnvio, "avance" | "haySiguiente" | "chat"> = {}) =>
     mandarPorWhatsApp({
       persona: { nombre: c.nombre, telefono: c.telefono, clienteId: c.id },
       detalle: motivoDe(s),
-      avance,
+      ...enLista,
       mensajes: [
         {
           nombre: NOMBRE_MENSAJE[s.tipo],
@@ -54,11 +55,11 @@ export function vistaSeguimiento(alSesionVencida: () => void): HTMLElement {
 
   async function unoPorUno(lista: SeguimientoPendiente[]) {
     let cambio = false;
+    let chat: ChatPorAbrir | null = null;
     for (const [i, s] of lista.entries()) {
-      const c = clienteDe(s);
-      if (!c) continue;
-      const x = await escribir(s, c, `${i + 1} de ${lista.length}`);
+      const x: ResultadoDeMensaje = await escribir(s, clienteDe(s)!, { avance: `${i + 1} de ${lista.length}`, haySiguiente: i + 1 < lista.length, chat });
       cambio ||= x.cambio;
+      chat = x.chat;
       if (!x.seguir) break;
     }
     if (cambio) await cargar();

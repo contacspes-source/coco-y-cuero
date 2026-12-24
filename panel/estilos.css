@@ -1358,6 +1358,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .dialogo-mensaje .rifa-aviso { margin: 0 0 14px; }
 .dialogo-mensaje textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--linea-fuerte); border-radius: 14px; background: #fff; color: var(--tinta); }
 .dialogo-mensaje .dialogo-acciones { flex-wrap: wrap; margin-top: 18px; }
+.mensaje-modo { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 14.5px; color: var(--tinta-suave); }
+.mensaje-modo select { width: auto; min-height: 40px; padding: 0 34px 0 14px; border-radius: 20px; }
 
 .participante { color: inherit; text-decoration: none; }
 .participante:hover { border-color: var(--caramelo); }

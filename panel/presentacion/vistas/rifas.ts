@@ -43,7 +43,9 @@ import { asegurarClientes, estado, recargar, servicios } from "../estado";
 import { avisar, campo, cargando, confirmar, conBotonOcupado, fmtPesos, h, iconoWhatsApp, marcarErrores, pedirMotivo, vaciar } from "../ui";
 import { enlaceVolver } from "../navegacion";
 import { miniatura } from "./catalogo";
+import type { ChatPorAbrir } from "../abrir-whatsapp";
 import { escribirle } from "../mensaje-rifa";
+import type { ResultadoDeMensaje } from "../mensaje-whatsapp";
 import { rutaDeParticipante } from "./participantes";
 import { comoEntran, fotoPremio, pantallaControl } from "./rifas-control";
 
@@ -868,9 +870,11 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
     if (!tipos.length) return null;
     const empezar = async (tipo: TipoMensajeRifa, faltan: Participante[]) => {
       let cambio = false;
+      let chat: ChatPorAbrir | null = null;
       for (const [i, p] of faltan.entries()) {
-        const x = await escribirle({ rifa: r, participante: p, boletos: p.boletos, compras, registro: reg, tipo, avance: `${i + 1} de ${faltan.length}` });
+        const x: ResultadoDeMensaje = await escribirle({ rifa: r, participante: p, boletos: p.boletos, compras, registro: reg, tipo, avance: `${i + 1} de ${faltan.length}`, haySiguiente: i + 1 < faltan.length, chat });
         cambio ||= x.cambio;
+        chat = x.chat;
         if (!x.seguir) break;
       }
       if (cambio) await refrescar().catch(fallo);

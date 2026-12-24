@@ -6,7 +6,9 @@
 import { enlaceParaCuenta } from "../../compartido/enlace-cuenta";
 import { mensajeDe } from "../negocio/errores";
 import { LUGAR_DEL_ENLACE } from "../negocio/participantes";
-import { enlaceWhatsApp, origenParaQr } from "../negocio/ventas";
+import { origenParaQr } from "../negocio/ventas";
+import { aModoWhatsApp, MODOS_WHATSAPP } from "../negocio/whatsapp";
+import { guardarModoWhatsApp, modoWhatsApp, pedirChat, type ChatPorAbrir } from "./abrir-whatsapp";
 import { servicios } from "./estado";
 import { conBotonOcupado, h, iconoWhatsApp, vaciar } from "./ui";
 
@@ -30,17 +32,33 @@ export interface OpcionesDeEnvio {
   mensajes: MensajeListo[];
   /** al escribirles uno por uno: "3 de 12" */
   avance?: string;
+  /** hay otra persona después: al confirmar se abre su chat en el mismo toque */
+  haySiguiente?: boolean;
+  /** viene del anterior: se abre sin volver a preguntar */
+  chat?: ChatPorAbrir | null;
 }
 
-/** `cambio`: algo se guardó y hay que recargar. `seguir`: false = cerró el diálogo. */
-export function mandarPorWhatsApp(o: OpcionesDeEnvio): Promise<{ cambio: boolean; seguir: boolean }> {
+const BLOQUEADA = "El navegador bloqueó la ventana de WhatsApp. Permite ventanas emergentes y vuelve a intentarlo.";
+
+export interface ResultadoDeMensaje {
+  /** algo se guardó y hay que recargar */
+  cambio: boolean;
+  /** false = cerró el diálogo */
+  seguir: boolean;
+  /** ya pidió abrir el chat del siguiente */
+  chat: ChatPorAbrir | null;
+}
+
+export function mandarPorWhatsApp(o: OpcionesDeEnvio): Promise<ResultadoDeMensaje> {
   const { persona: p, mensajes } = o;
   return new Promise((resolver) => {
     let cambio = false;
     let seguir = false;
+    let chatSiguiente: ChatPorAbrir | null = null;
     const dialogo = h("dialog", { clase: "dialogo dialogo-mensaje", "aria-label": `Mensaje para ${p.nombre}` });
-    const terminar = (continua: boolean) => {
+    const terminar = (continua: boolean, chat: ChatPorAbrir | null = null) => {
       seguir = continua;
+      chatSiguiente = chat;
       dialogo.close();
     };
     const boton = (texto: string, clase: string, click: (b: HTMLButtonElement) => void) => {
@@ -56,42 +74,34 @@ export function mandarPorWhatsApp(o: OpcionesDeEnvio): Promise<{ cambio: boolean
 
     let m = mensajes.find((x) => x.impedimento === null) ?? mensajes[0]!;
 
-    function pintarTexto() {
+    function pintarTexto(escrito: string | null = null, problema = "") {
       const actual = m;
       const no = actual.impedimento;
       const texto = h("textarea", { rows: 7, maxlength: 2000, "aria-label": "Mensaje" });
-      const abrir = h("a", { clase: "boton boton-primario boton-con-icono", target: "_blank", rel: "noopener" }, iconoWhatsApp(), "Abrir WhatsApp");
-      const falla = h("p", { clase: "rifa-aviso alerta", hidden: true, role: "alert" });
+      const falla = h("p", { clase: "rifa-aviso alerta", hidden: !problema, role: "alert" }, problema);
+      const abrir = h("button", { type: "button", clase: "boton boton-primario boton-con-icono" }, iconoWhatsApp(), "Abrir WhatsApp");
       const alDia = () => {
-        const listo = actual.conEnlace ? texto.value.includes(LUGAR_DEL_ENLACE) : texto.value.trim();
-        const url = listo ? enlaceWhatsApp(p.telefono, texto.value.trim()) : null;
-        if (url) abrir.setAttribute("href", url);
-        else abrir.removeAttribute("href");
-        abrir.setAttribute("aria-disabled", String(url === null));
+        abrir.disabled = texto.disabled || !(actual.conEnlace ? texto.value.includes(LUGAR_DEL_ENLACE) : texto.value.trim());
       };
       texto.addEventListener("input", alDia);
-      if (!no) {
-        const sugerido = actual.texto();
-        if (typeof sugerido === "string") texto.value = sugerido;
-        else {
-          texto.disabled = true;
-          void sugerido.then((t) => {
-            texto.value = t;
-            texto.disabled = false;
-            alDia();
-          });
-        }
+      if (escrito !== null) texto.value = escrito;
+      else {
+        texto.disabled = true;
+        void Promise.resolve(actual.texto()).then((t) => {
+          if (actual !== m) return;
+          texto.value = t;
+          texto.disabled = false;
+          alDia();
+        });
       }
       alDia();
-      // el enlace abre WhatsApp; aparte se guarda como preparado
-      abrir.addEventListener("click", (e) => {
-        if (!abrir.hasAttribute("href")) return;
-        if (actual.conEnlace) {
-          e.preventDefault();
-          void abrirConEnlace(actual, texto.value, falla);
-          return;
+      abrir.addEventListener("click", () => {
+        const chat = pedirChat();
+        if (chat) void abrirChat(chat, texto.value);
+        else {
+          falla.textContent = BLOQUEADA;
+          falla.hidden = false;
         }
-        pintarConfirmar(actual.preparar(texto.value));
       });
       vaciar(
         dialogo,
@@ -111,6 +121,7 @@ export function mandarPorWhatsApp(o: OpcionesDeEnvio): Promise<{ cambio: boolean
         no ? null : texto,
         no || !actual.conEnlace ? null : h("p", { clase: "dialogo-sub" }, `Su enlace se crea al abrir WhatsApp y toma el lugar de ${LUGAR_DEL_ENLACE}. Sirve una vez, vence en 7 días y anula el que tuviera antes.`),
         falla,
+        no ? null : selectorDeModo(),
         h(
           "div",
           { clase: "dialogo-acciones" },
@@ -121,71 +132,95 @@ export function mandarPorWhatsApp(o: OpcionesDeEnvio): Promise<{ cambio: boolean
       );
     }
 
-    /** La invitación lleva un enlace de un solo uso: se crea hasta que de verdad se va a mandar. */
-    async function abrirConEnlace(actual: MensajeListo, texto: string, falla: HTMLElement) {
-      // la ventana se abre con el toque; si esperara al enlace, el navegador la bloquearía
-      const ventana = window.open("", "_blank");
-      if (!ventana) {
-        falla.textContent = "El navegador bloqueó la ventana de WhatsApp. Permite ventanas emergentes y vuelve a intentarlo.";
-        falla.hidden = false;
-        return;
-      }
-      ventana.opener = null;
-      try {
-        const { codigo } = await servicios.ventas.crearEnlaceCuenta(p.clienteId!);
-        ventana.location.href = enlaceWhatsApp(p.telefono, texto.trim().replaceAll(LUGAR_DEL_ENLACE, enlaceParaCuenta(origenParaQr(location.hostname, location.origin), codigo)))!;
-      } catch (e) {
-        ventana.close();
-        falla.textContent = `No se pudo crear su enlace: ${mensajeDe(e)}`;
-        falla.hidden = false;
-        return;
-      }
-      pintarConfirmar(actual.preparar(texto));
+    /** Con qué se abre en este aparato; queda guardado. */
+    function selectorDeModo(): HTMLElement {
+      const select = h("select", null, MODOS_WHATSAPP.map((x) => h("option", { value: x.clave }, x.nombre)));
+      select.value = modoWhatsApp();
+      select.addEventListener("change", () => guardarModoWhatsApp(aModoWhatsApp(select.value)));
+      return h("label", { clase: "mensaje-modo" }, "Abrir con", select);
     }
 
-    /** Segundo paso: solo tú sabes si lo mandaste. */
-    function pintarConfirmar(guardado: Promise<number>) {
+    /** Lleva el chat a su mensaje y lo guarda como preparado. La invitación lleva un enlace de un solo uso, que se crea hasta aquí. */
+    async function abrirChat(chat: ChatPorAbrir, escrito: string | null) {
+      const actual = m;
+      const texto = (escrito ?? (await actual.texto())).trim();
+      let final = texto;
+      if (actual.conEnlace) {
+        try {
+          const { codigo } = await servicios.ventas.crearEnlaceCuenta(p.clienteId!);
+          final = texto.replaceAll(LUGAR_DEL_ENLACE, enlaceParaCuenta(origenParaQr(location.hostname, location.origin), codigo));
+        } catch (e) {
+          chat.cancelar();
+          pintarTexto(texto, `No se pudo crear su enlace: ${mensajeDe(e)}`);
+          return;
+        }
+      }
+      chat.ir(p.telefono!, final);
+      pintarConfirmar(actual.preparar(texto), texto);
+    }
+
+    /** Segundo paso: solo tú sabes si lo mandaste. En la lista, el mismo botón abre el siguiente. */
+    function pintarConfirmar(guardado: Promise<number>, texto: string) {
       const nota = h("p", { clase: "rifa-aviso alerta", hidden: true, role: "alert" });
       const problema = (e: unknown) => {
         nota.textContent = `No quedó en el historial: ${mensajeDe(e)}`;
         nota.hidden = false;
       };
       guardado.then(() => (cambio = true), problema);
+      const luego = o.haySiguiente ? " y abrir el siguiente" : "";
+      const enviado = boton(`Ya lo envié${luego}`, "boton-primario", (b) => {
+        // se pide en el toque; si el navegador la bloquea, el siguiente se abre con su propio botón
+        const chat = o.haySiguiente ? pedirChat() : null;
+        void conBotonOcupado(b, "Guardando…", async () => {
+          let id: number;
+          try {
+            id = await guardado;
+          } catch {
+            return terminar(true, chat); // el aviso ya se vio: no hay nada que marcar
+          }
+          try {
+            await servicios.participantes.marcar(id, "enviado");
+            terminar(true, chat);
+          } catch (e) {
+            chat?.cancelar();
+            problema(e);
+          }
+        });
+      });
       vaciar(
         dialogo,
         ...cabecera(),
         h("p", { clase: "dialogo-tipo" }, "¿Se lo enviaste?"),
         h("p", { clase: "dialogo-sub" }, "Se abrió WhatsApp con el mensaje escrito. Márcalo solo si ya le diste enviar."),
         nota,
+        h("p", { clase: "dialogo-sub" }, h("button", { type: "button", clase: "enlace", al: { click: () => pintarTexto(texto) } }, "¿No se abrió? Ver el mensaje")),
         h(
           "div",
           { clase: "dialogo-acciones" },
-          boton("Todavía no", "boton-fantasma", (b) => void conBotonOcupado(b, "Guardando…", () => guardado.then(() => undefined, () => undefined)).then(() => terminar(true))),
-          boton("Ya lo envié", "boton-primario", (b) =>
-            void conBotonOcupado(b, "Guardando…", async () => {
-              let id: number;
-              try {
-                id = await guardado;
-              } catch {
-                return terminar(true); // el aviso ya se vio: no hay nada que marcar
-              }
-              try {
-                await servicios.participantes.marcar(id, "enviado");
-                terminar(true);
-              } catch (e) {
-                problema(e);
-              }
-            }),
-          ),
+          o.avance ? boton("Terminar", "boton-fantasma", (b) => void conBotonOcupado(b, "Guardando…", () => guardado.then(() => undefined, () => undefined)).then(() => terminar(false))) : null,
+          boton(o.haySiguiente ? "No lo envié, siguiente" : "Todavía no", "boton-fantasma", (b) => {
+            const chat = o.haySiguiente ? pedirChat() : null;
+            void conBotonOcupado(b, "Guardando…", () => guardado.then(() => undefined, () => undefined)).then(() => terminar(true, chat));
+          }),
+          enviado,
         ),
       );
+      enviado.focus();
     }
 
     dialogo.addEventListener("close", () => {
-      resolver({ cambio, seguir });
+      resolver({ cambio, seguir, chat: chatSiguiente });
       dialogo.remove();
     });
-    pintarTexto();
+    if (o.chat) {
+      if (m.impedimento === null) {
+        vaciar(dialogo, ...cabecera(), h("p", { clase: "dialogo-sub" }, "Abriendo WhatsApp…"));
+        void abrirChat(o.chat, null);
+      } else {
+        o.chat.cancelar();
+        pintarTexto();
+      }
+    } else pintarTexto();
     document.body.append(dialogo);
     dialogo.showModal();
   });
