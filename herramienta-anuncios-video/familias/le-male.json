@@ -1,0 +1,294 @@
+{
+  "clave": "le male",
+  "nombre": "Familia Le Male",
+  "busqueda": "gaultier",
+  "titulo_cierre": "Le Male y Le Beau",
+  "detalle": "Jean Paul Gaultier",
+  "gancho": "¿Sabías que este frasco con forma de torso tiene más de treinta años? Y su familia no deja de crecer.",
+  "intro": "Le Male nació en 1995. Desde entonces le salieron hermanos: unos para la noche y otros para la playa.",
+  "perfumes": [
+    {
+      "id": 39,
+      "foto": "jpg-le-male",
+      "nombre": "Le Male",
+      "etiqueta": "EL DE RAYAS",
+      "color": "#2E7FA0",
+      "notas": [
+        "menta",
+        "lavanda",
+        "vainilla"
+      ],
+      "nombres_notas": [
+        "Menta",
+        "Lavanda",
+        "Vainilla"
+      ],
+      "momento": {
+        "icono": "maletin",
+        "texto": "Para diario"
+      },
+      "voz": "Le Male, el de rayas. Menta, lavanda y cardamomo, con vainilla. Huele a recién rasurado, a barbería de las de antes.",
+      "emoji": "💙",
+      "resumen": "menta, lavanda y vainilla. El clásico.",
+      "mundo": "barberia",
+      "lado": "izquierda"
+    },
+    {
+      "id": 40,
+      "foto": "jpg-le-male-elixir",
+      "nombre": "Le Male Elixir",
+      "etiqueta": "EL DORADO",
+      "color": "#B8862A",
+      "notas": [
+        "lavanda",
+        "tonka",
+        "benjui"
+      ],
+      "nombres_notas": [
+        "Lavanda",
+        "Haba tonka",
+        "Benjuí"
+      ],
+      "momento": {
+        "icono": "luna",
+        "texto": "Para la noche"
+      },
+      "voz": "Le Male Elixir, el dorado. Lavanda, haba tonka y benjuí. Dulce y profundo. En internet le dicen el baja tangas.",
+      "emoji": "💛",
+      "resumen": "lavanda, haba tonka y benjuí. El famoso baja tangas, para la noche.",
+      "mundo": "ciudad",
+      "lado": "derecha"
+    },
+    {
+      "id": 41,
+      "foto": "jpg-le-beau",
+      "nombre": "Le Beau",
+      "etiqueta": "EL VERDE",
+      "color": "#1F8A7A",
+      "notas": [
+        "bergamota",
+        "coco",
+        "tonka"
+      ],
+      "nombres_notas": [
+        "Bergamota",
+        "Coco",
+        "Haba tonka"
+      ],
+      "momento": {
+        "icono": "ola",
+        "texto": "Para la playa"
+      },
+      "voz": "Le Beau, el verde. Bergamota, coco y haba tonka. Es como unas vacaciones en una isla, pero en frasco. Para el calor y la playa.",
+      "emoji": "💚",
+      "resumen": "bergamota, coco y haba tonka. Para la playa.",
+      "mundo": "playa",
+      "lado": "centro"
+    },
+    {
+      "id": 42,
+      "foto": "jpg-le-beau-le-parfum",
+      "nombre": "Le Beau Le Parfum",
+      "etiqueta": "EL INTENSO",
+      "color": "#0F5E66",
+      "notas": [
+        "coco",
+        "tonka",
+        "sandalo"
+      ],
+      "nombres_notas": [
+        "Madera de coco",
+        "Haba tonka",
+        "Sándalo"
+      ],
+      "momento": {
+        "icono": "corazon",
+        "texto": "Para una cita"
+      },
+      "voz": "Le Beau Le Parfum, el intenso. Madera de coco, haba tonka y sándalo. Es Le Beau, pero de noche: más cálido y más cercano. Para una cita.",
+      "emoji": "🩵",
+      "resumen": "madera de coco, tonka y sándalo. Para una cita.",
+      "mundo": "cita",
+      "lado": "izquierda"
+    },
+    {
+      "id": 44,
+      "foto": "jpg-le-beau-paradise-garden",
+      "nombre": "Paradise Garden",
+      "etiqueta": "EL JARDÍN",
+      "color": "#5A8A3A",
+      "notas": [
+        "agua_coco",
+        "higo",
+        "sandalo"
+      ],
+      "nombres_notas": [
+        "Agua de coco",
+        "Higo verde",
+        "Sándalo"
+      ],
+      "momento": {
+        "icono": "sol",
+        "texto": "Para un domingo de sol"
+      },
+      "voz": "Paradise Garden, el del jardín, de 2024. Agua de coco, higo verde y sándalo. Verde, fresco y diferente. Para un domingo de sol.",
+      "emoji": "🌿",
+      "resumen": "agua de coco, higo verde y sándalo. Para un domingo de sol.",
+      "mundo": "jardin",
+      "lado": "derecha"
+    }
+  ],
+  "tip": "Dato: los Le Male van más con lavanda y vainilla. Los Le Beau, con coco y madera.",
+  "destacar": 0,
+  "pregunta": "¿Team Le Male o team Le Beau? Te leo en los comentarios.",
+  "hashtags": [
+    "#LeMale",
+    "#LeBeau",
+    "#JeanPaulGaultier"
+  ],
+  "fuentes": "Le Male (1995): wikipedia, lookfantastic.com, notino. Le Male Elixir: jeanpaulgaultier.com. Le Beau (2019): fragindex. Le Beau Le Parfum: jeanpaulgaultier.com. Paradise Garden (2024): theperfumeshop.com, sephora.com.",
+  "trama": [
+    {
+      "voz": "¿Sabías que este frasco con forma de torso tiene más de treinta años? Y su familia no deja de crecer.",
+      "escena": "rocio",
+      "params": {
+        "mundo": "barberia",
+        "color": "#2E7FA0"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.6
+        }
+      ]
+    },
+    {
+      "voz": "Le Male nació en 1995. Desde entonces le salieron hermanos: unos para la noche y otros para la playa.",
+      "escena": "vitrina",
+      "params": {
+        "fotos": "todas",
+        "mundo": "estudio",
+        "iconos": "todos"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "voz": "Le Male, el de rayas. Menta, lavanda y cardamomo, con vainilla. Huele a recién rasurado, a barbería de las de antes.",
+      "perfume": 0
+    },
+    {
+      "voz": "Le Male Elixir, el dorado. Lavanda, haba tonka y benjuí. Dulce y profundo. En internet le dicen el baja tangas.",
+      "perfume": 1
+    },
+    {
+      "voz": "Dicen que es el que hace que tu ex te vuelva a escribir a las dos de la mañana.",
+      "escena": "mensaje",
+      "params": {
+        "mundo": "ciudad",
+        "foto": 1,
+        "de": "Ex 💔",
+        "texto": "¿Qué perfume traías? 👀",
+        "hora": "2:07",
+        "color": "#B8862A"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.5
+        }
+      ]
+    },
+    {
+      "voz": "Eso sí: al mediodía en pleno calor, mejor no. Te pueden odiar en el elevador.",
+      "escena": "camion",
+      "params": {
+        "lugar": "elevador",
+        "color": "#C9A23A",
+        "calor": 36
+      }
+    },
+    {
+      "voz": "Le Beau, el verde. Bergamota, coco y haba tonka. Es como unas vacaciones en una isla, pero en frasco. Para el calor y la playa.",
+      "perfume": 2
+    },
+    {
+      "voz": "Le Beau Le Parfum, el intenso. Madera de coco, haba tonka y sándalo. Es Le Beau, pero de noche: más cálido y más cercano. Para una cita.",
+      "perfume": 3
+    },
+    {
+      "voz": "Paradise Garden, el del jardín, de 2024. Agua de coco, higo verde y sándalo. Verde, fresco y diferente. Para un domingo de sol.",
+      "perfume": 4
+    },
+    {
+      "voz": "Dato: los Le Male van más con lavanda y vainilla. Los Le Beau, con coco y madera.",
+      "escena": "dianoche",
+      "params": {
+        "dia": [
+          0,
+          1
+        ],
+        "noche": [
+          2,
+          3,
+          4
+        ],
+        "mundos": [
+          "barberia",
+          "playa"
+        ],
+        "textos": [
+          "LE MALE · LAVANDA",
+          "LE BEAU · COCO"
+        ],
+        "colores": [
+          "#2E7FA0",
+          "#1F8A7A"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "voz": "¿Team Le Male o team Le Beau? Te leo en los comentarios.",
+      "escena": "vitrina",
+      "params": {
+        "fotos": "todas",
+        "mundo": "cita",
+        "destacar": 1
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "silencio": 4,
+      "escena": "cierre",
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.2
+        }
+      ],
+      "params": {
+        "tema": "claro",
+        "fotos": "todas",
+        "nombre": "Le Male y Le Beau",
+        "detalle": "Jean Paul Gaultier",
+        "accion": "Encuéntralos en",
+        "contacto": "cocoycuero.com"
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "_nota": "Copiado de la Guía de estilo visual del canal. Si cambias la guía, cambia también este archivo.",
+  "sello": "flat vector illustration, warm amber and gold, luxury perfume ad, soft light beam, no text",
+  "negativo": "photorealistic, photograph, 3d render, hyper detailed, detailed faces, modern objects, text, letters, logo, watermark, anime, oversaturated, gore",
+  "eras": {
+    "1": {
+      "nombre": "Roma y primeros cristianos",
+      "anios": [0, 476],
+      "modificador": "ancient Rome, 1st century AD, togas, stone streets at night, torchlight, dusty air, accents of terracotta and imperial purple"
+    },
+    "2": {
+      "nombre": "Alta Edad Media",
+      "anios": [477, 1299],
+      "modificador": "early medieval Europe, stone castles, misty forest, candlelight, accents of moss green and blood red"
+    },
+    "3": {
+      "nombre": "Peste y Renacimiento",
+      "anios": [1300, 1599],
+      "modificador": "14th-16th century, empty medieval village, smoke, lanterns, accents of ochre and ultramarine blue"
+    },
+    "4": {
+      "nombre": "Imperios y revoluciones",
+      "anios": [1600, 1799],
+      "modificador": "17th-18th century, tall ships and candlelit halls, gunpowder smoke, accents of deep red and prussian blue"
+    },
+    "5": {
+      "nombre": "Era industrial",
+      "anios": [1800, 1899],
+      "modificador": "19th century, factories and gas-lit streets, coal smoke, accents of sepia and iron grey"
+    }
+  },
+  "colores": {
+    "fondo": "#0B0F17",
+    "palabra_activa": "#FFFFFF",
+    "texto": "#9AA0A8",
+    "dorado": "#C9A227"
+  },
+  "fuentes": {
+    "subtitulos": "Figtree",
+    "titulos": "Cinzel"
+  },
+  "marca_de_agua": "COCO Y CUERO"
+}

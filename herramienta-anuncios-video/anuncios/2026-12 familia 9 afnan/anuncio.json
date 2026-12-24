@@ -1,0 +1,328 @@
+{
+  "titulo": "Coco y Cuero - La familia 9 de Afnan",
+  "_fuentes": "9pm (2020): fragrancenet.com, scento.com. 9pm Elixir (Parfum Intense): ulta.com, scento.com. 9pm Pour Femme: parfumo.com, perfume.com. 9am Dive: uk.afnan.com/products/9-am-dive, notino.co.uk. 9am Pour Femme: justmylook.com, parfumdreams. Formato inspirado en un reel de Fraganty (sin copiar guion ni diseño).",
+  "anio": "",
+  "era": 0,
+  "formato": "vertical",
+  "motor": "codigo",
+  "tono": "alegre",
+  "tema": "claro",
+  "volumen_musica": 0.16,
+  "marca": "COCO Y CUERO",
+  "color_titulo": "#8A5A1A",
+  "voz_ajustes": {
+    "stability": 0.35,
+    "style": 0.5,
+    "speed": 1.08
+  },
+  "miniatura": {
+    "pregunta": "¿Cuál es el tuyo?",
+    "nombre": "Familia 9",
+    "foto": "productos/afnan-9pm.png"
+  },
+  "tomas": [
+    {
+      "voz": "¿Sabías que el 9pm de Afnan tiene cuatro hermanos?",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/afnan-9am-pour-femme.png",
+          "productos/afnan-9am-dive.png",
+          "productos/afnan-9pm.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9pm-elixir.png"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ],
+      "id": 1
+    },
+    {
+      "voz": "Todos llevan el mismo nueve en el frasco. Pero cada uno tiene su hora. Hoy te digo cuál es el tuyo.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/afnan-9am-pour-femme.png",
+          "productos/afnan-9am-dive.png",
+          "productos/afnan-9pm.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9pm-elixir.png"
+        ],
+        "iconos": [
+          "sol",
+          "maletin",
+          "ola",
+          "luna",
+          "corazon",
+          "copo"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 2
+    },
+    {
+      "voz": "La idea es sencilla. Los 9am son para la mañana: frescos y ligeros. Los 9pm son para la noche: más dulces y cálidos.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/afnan-9am-pour-femme.png",
+          "productos/afnan-9am-dive.png",
+          "productos/afnan-9pm.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9pm-elixir.png"
+        ],
+        "titulo": "AM · PM"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 3
+    },
+    {
+      "voz": "Empezamos con el original. 9pm, el negro. Salió en 2020. Manzana, canela y lavanda, con un fondo de vainilla y ámbar. Es para salir de noche.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "nombre": "9pm",
+        "etiqueta": "EL NEGRO",
+        "color": "#3A3A3A",
+        "notas": [
+          "manzana",
+          "canela",
+          "lavanda"
+        ],
+        "nombres_notas": [
+          "Manzana",
+          "Canela",
+          "Lavanda"
+        ],
+        "momento": {
+          "icono": "luna",
+          "texto": "Para salir de noche"
+        },
+        "desde": "derecha"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 4
+    },
+    {
+      "voz": "9pm Elixir, el café. Es el más intenso de la familia. Cardamomo y nuez moscada, cuero en el corazón, y vainilla con pachulí al final. Para una noche fría.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/afnan-9pm-elixir.png",
+        "nombre": "9pm Elixir",
+        "etiqueta": "EL CAFÉ",
+        "color": "#8A5230",
+        "notas": [
+          "cardamomo",
+          "nuez",
+          "cuero"
+        ],
+        "nombres_notas": [
+          "Cardamomo",
+          "Nuez moscada",
+          "Cuero"
+        ],
+        "momento": {
+          "icono": "copo",
+          "texto": "Para una noche fría"
+        },
+        "desde": "izquierda"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 5
+    },
+    {
+      "voz": "9pm Pour Femme, el morado. Abre con manzana y frambuesa. En el corazón, rosa, peonía y jazmín. Frutal y femenino. Para una cita.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/afnan-9pm-pour-femme.png",
+        "nombre": "9pm Pour Femme",
+        "etiqueta": "EL MORADO",
+        "color": "#7A4AB0",
+        "notas": [
+          "frambuesa",
+          "rosa",
+          "jazmin"
+        ],
+        "nombres_notas": [
+          "Frambuesa",
+          "Rosa",
+          "Jazmín"
+        ],
+        "momento": {
+          "icono": "corazon",
+          "texto": "Para una cita"
+        },
+        "desde": "derecha"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 6
+    },
+    {
+      "voz": "Ahora los de mañana. 9am Dive, el azul. Limón, menta y grosella negra, con incienso y cedro. Fresco y acuático. Para los días de calor.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/afnan-9am-dive.png",
+        "nombre": "9am Dive",
+        "etiqueta": "EL AZUL",
+        "color": "#2A9AD6",
+        "notas": [
+          "limon",
+          "menta",
+          "grosella"
+        ],
+        "nombres_notas": [
+          "Limón",
+          "Menta",
+          "Grosella"
+        ],
+        "momento": {
+          "icono": "ola",
+          "texto": "Para los días de calor"
+        },
+        "desde": "izquierda"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 7
+    },
+    {
+      "voz": "Y 9am Pour Femme, el rosa. Mandarina, bergamota y toronja, con frambuesa y un fondo de almizcle. Ligero y alegre. Perfecto para la oficina.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/afnan-9am-pour-femme.png",
+        "nombre": "9am Pour Femme",
+        "etiqueta": "EL ROSA",
+        "color": "#E8607A",
+        "notas": [
+          "mandarina",
+          "toronja",
+          "almizcle"
+        ],
+        "nombres_notas": [
+          "Mandarina",
+          "Toronja",
+          "Almizcle"
+        ],
+        "momento": {
+          "icono": "maletin",
+          "texto": "Para la oficina"
+        },
+        "desde": "derecha"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 8
+    },
+    {
+      "voz": "Un tip: póntelo en el cuello y en las muñecas, y no lo frotes. Así las notas salen en orden.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/afnan-9am-pour-femme.png",
+          "productos/afnan-9am-dive.png",
+          "productos/afnan-9pm.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9pm-elixir.png"
+        ],
+        "destacar": 2
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 9
+    },
+    {
+      "voz": "Cinco perfumes, una sola familia. ¿Cuál es el tuyo? Dímelo en los comentarios.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/afnan-9am-pour-femme.png",
+          "productos/afnan-9am-dive.png",
+          "productos/afnan-9pm.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9pm-elixir.png"
+        ],
+        "iconos": [
+          "sol",
+          "maletin",
+          "ola",
+          "luna",
+          "corazon",
+          "copo"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ],
+      "id": 10
+    },
+    {
+      "silencio": 4,
+      "escena": "cierre",
+      "params": {
+        "tema": "claro",
+        "nombre": "Familia 9 de Afnan",
+        "detalle": "5 versiones · 100 ml",
+        "accion": "Encuéntralos en",
+        "contacto": "cocoycuero.com",
+        "fotos": [
+          "productos/afnan-9am-pour-femme.png",
+          "productos/afnan-9am-dive.png",
+          "productos/afnan-9pm.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9pm-elixir.png"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.2
+        }
+      ],
+      "id": 11
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "clave": "club de nuit",
+  "nombre": "Familia Club de Nuit",
+  "busqueda": "club%20de%20nuit",
+  "titulo_cierre": "Club de Nuit",
+  "detalle": "Armaf",
+  "gancho": "Seguro ya viste este frasco negro. Pero tiene hermanos que casi nadie conoce.",
+  "intro": "Club de Nuit, de Armaf. Cuatro frascos, cuatro personalidades. ¿Con cuál te identificas?",
+  "perfumes": [
+    {
+      "id": 8,
+      "foto": "armaf-cdn-intense-man",
+      "nombre": "Intense Man",
+      "etiqueta": "EL NEGRO",
+      "color": "#2E2E2E",
+      "notas": [
+        "limon",
+        "pina",
+        "abedul"
+      ],
+      "nombres_notas": [
+        "Limón",
+        "Piña",
+        "Abedul"
+      ],
+      "momento": {
+        "icono": "luna",
+        "texto": "Para la noche"
+      },
+      "voz": "Intense Man, el negro. Limón, piña y grosella, con abedul ahumado y almizcle. Es como un traje negro: siempre se ve bien. Puede que dejes miradas cuando pases.",
+      "emoji": "🖤",
+      "resumen": "limón, piña y abedul ahumado. Para la noche."
+    },
+    {
+      "id": 72,
+      "foto": "armaf-cdn-sillage",
+      "nombre": "Sillage",
+      "etiqueta": "EL PLATEADO",
+      "color": "#8A9098",
+      "notas": [
+        "bergamota",
+        "jengibre",
+        "iris"
+      ],
+      "nombres_notas": [
+        "Bergamota",
+        "Jengibre",
+        "Iris"
+      ],
+      "momento": {
+        "icono": "maletin",
+        "texto": "Para la oficina"
+      },
+      "voz": "Sillage, el plateado. Bergamota, limón y jengibre, con rosa, iris y almizcle. Huele a camisa blanca recién planchada. Para la oficina y el día.",
+      "emoji": "🤍",
+      "resumen": "bergamota, jengibre e iris. Para la oficina."
+    },
+    {
+      "id": 116,
+      "foto": "armaf-cdn-iconic",
+      "nombre": "Iconic",
+      "etiqueta": "EL AZUL",
+      "color": "#2A4AC8",
+      "notas": [
+        "toronja",
+        "menta",
+        "pimienta"
+      ],
+      "nombres_notas": [
+        "Toronja",
+        "Menta",
+        "Pimienta rosa"
+      ],
+      "momento": {
+        "icono": "sol",
+        "texto": "Para el día a día"
+      },
+      "voz": "Iconic, el azul. Toronja, menta y pimienta rosa, con jengibre, ámbar y sándalo. Fresco y elegante, como un viernes en la tarde. Para el día a día.",
+      "emoji": "💙",
+      "resumen": "toronja, menta y pimienta rosa. Para diario."
+    },
+    {
+      "id": 364,
+      "foto": "armaf-cdn-milestone",
+      "nombre": "Milestone",
+      "etiqueta": "EL DORADO",
+      "color": "#C9A86A",
+      "notas": [
+        "marino",
+        "frambuesa",
+        "violeta"
+      ],
+      "nombres_notas": [
+        "Notas marinas",
+        "Frutos rojos",
+        "Violeta"
+      ],
+      "momento": {
+        "icono": "ola",
+        "texto": "Para el calor"
+      },
+      "voz": "Milestone, el dorado. Notas marinas, frutos rojos y bergamota, con violeta y sándalo. Es como la brisa del mar en la cara. Ideal para el calor.",
+      "emoji": "💛",
+      "resumen": "notas marinas, frutos rojos y violeta. Para el calor."
+    }
+  ],
+  "tip": "Un tip: dos o tres disparos bastan. Cuello y muñecas, y sin frotar.",
+  "destacar": 0,
+  "pregunta": "¿Eres más traje negro o camisa blanca? Dímelo en los comentarios.",
+  "hashtags": [
+    "#ClubDeNuit",
+    "#Armaf",
+    "#perfumesarabes"
+  ],
+  "fuentes": "Intense Man: parfumo.com, gulfnews.com. Sillage (2020): fragrancenet.com, notino.co.uk. Iconic: parfumo.com. Milestone: parfumo.com, perfumania.com, ozhairandbeauty.com."
+}

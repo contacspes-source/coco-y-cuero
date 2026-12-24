@@ -1,0 +1,260 @@
+{
+  "titulo": "Coco y Cuero - Familia Club de Nuit",
+  "_fuentes": "Intense Man: parfumo.com, gulfnews.com. Sillage (2020): fragrancenet.com, notino.co.uk. Iconic: parfumo.com. Milestone: parfumo.com, perfumania.com, ozhairandbeauty.com.",
+  "anio": "",
+  "era": 0,
+  "formato": "vertical",
+  "motor": "codigo",
+  "tono": "alegre",
+  "tema": "claro",
+  "volumen_musica": 0.16,
+  "marca": "COCO Y CUERO",
+  "color_titulo": "#8A5A1A",
+  "voz_ajustes": {
+    "stability": 0.35,
+    "style": 0.5,
+    "speed": 1.08
+  },
+  "miniatura": {
+    "pregunta": "¿Cuál es el tuyo?",
+    "nombre": "Familia Club de Nuit",
+    "foto": "productos/armaf-cdn-intense-man.png"
+  },
+  "tomas": [
+    {
+      "voz": "Seguro ya viste este frasco negro. Pero tiene hermanos que casi nadie conoce.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/armaf-cdn-intense-man.png",
+          "productos/armaf-cdn-sillage.png",
+          "productos/armaf-cdn-iconic.png",
+          "productos/armaf-cdn-milestone.png"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ],
+      "id": 1
+    },
+    {
+      "voz": "Club de Nuit, de Armaf. Cuatro frascos, cuatro personalidades. ¿Con cuál te identificas?",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/armaf-cdn-intense-man.png",
+          "productos/armaf-cdn-sillage.png",
+          "productos/armaf-cdn-iconic.png",
+          "productos/armaf-cdn-milestone.png"
+        ],
+        "iconos": [
+          "luna",
+          "maletin",
+          "sol",
+          "ola"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 2
+    },
+    {
+      "voz": "Intense Man, el negro. Limón, piña y grosella, con abedul ahumado y almizcle. Es como un traje negro: siempre se ve bien. Puede que dejes miradas cuando pases.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/armaf-cdn-intense-man.png",
+        "nombre": "Intense Man",
+        "etiqueta": "EL NEGRO",
+        "color": "#2E2E2E",
+        "notas": [
+          "limon",
+          "pina",
+          "abedul"
+        ],
+        "nombres_notas": [
+          "Limón",
+          "Piña",
+          "Abedul"
+        ],
+        "momento": {
+          "icono": "luna",
+          "texto": "Para la noche"
+        },
+        "desde": "derecha"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 3
+    },
+    {
+      "voz": "Sillage, el plateado. Bergamota, limón y jengibre, con rosa, iris y almizcle. Huele a camisa blanca recién planchada. Para la oficina y el día.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/armaf-cdn-sillage.png",
+        "nombre": "Sillage",
+        "etiqueta": "EL PLATEADO",
+        "color": "#8A9098",
+        "notas": [
+          "bergamota",
+          "jengibre",
+          "iris"
+        ],
+        "nombres_notas": [
+          "Bergamota",
+          "Jengibre",
+          "Iris"
+        ],
+        "momento": {
+          "icono": "maletin",
+          "texto": "Para la oficina"
+        },
+        "desde": "izquierda"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 4
+    },
+    {
+      "voz": "Iconic, el azul. Toronja, menta y pimienta rosa, con jengibre, ámbar y sándalo. Fresco y elegante, como un viernes en la tarde. Para el día a día.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/armaf-cdn-iconic.png",
+        "nombre": "Iconic",
+        "etiqueta": "EL AZUL",
+        "color": "#2A4AC8",
+        "notas": [
+          "toronja",
+          "menta",
+          "pimienta"
+        ],
+        "nombres_notas": [
+          "Toronja",
+          "Menta",
+          "Pimienta rosa"
+        ],
+        "momento": {
+          "icono": "sol",
+          "texto": "Para el día a día"
+        },
+        "desde": "derecha"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 5
+    },
+    {
+      "voz": "Milestone, el dorado. Notas marinas, frutos rojos y bergamota, con violeta y sándalo. Es como la brisa del mar en la cara. Ideal para el calor.",
+      "escena": "ficha",
+      "params": {
+        "foto": "productos/armaf-cdn-milestone.png",
+        "nombre": "Milestone",
+        "etiqueta": "EL DORADO",
+        "color": "#C9A86A",
+        "notas": [
+          "marino",
+          "frambuesa",
+          "violeta"
+        ],
+        "nombres_notas": [
+          "Notas marinas",
+          "Frutos rojos",
+          "Violeta"
+        ],
+        "momento": {
+          "icono": "ola",
+          "texto": "Para el calor"
+        },
+        "desde": "izquierda"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 6
+    },
+    {
+      "voz": "Un tip: dos o tres disparos bastan. Cuello y muñecas, y sin frotar.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/armaf-cdn-intense-man.png",
+          "productos/armaf-cdn-sillage.png",
+          "productos/armaf-cdn-iconic.png",
+          "productos/armaf-cdn-milestone.png"
+        ],
+        "destacar": 0
+      },
+      "id": 7
+    },
+    {
+      "voz": "¿Eres más traje negro o camisa blanca? Dímelo en los comentarios.",
+      "escena": "fila",
+      "params": {
+        "fotos": [
+          "productos/armaf-cdn-intense-man.png",
+          "productos/armaf-cdn-sillage.png",
+          "productos/armaf-cdn-iconic.png",
+          "productos/armaf-cdn-milestone.png"
+        ],
+        "iconos": [
+          "luna",
+          "maletin",
+          "sol",
+          "ola"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ],
+      "id": 8
+    },
+    {
+      "silencio": 4,
+      "escena": "cierre",
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.2
+        }
+      ],
+      "params": {
+        "tema": "claro",
+        "fotos": [
+          "productos/armaf-cdn-intense-man.png",
+          "productos/armaf-cdn-sillage.png",
+          "productos/armaf-cdn-iconic.png",
+          "productos/armaf-cdn-milestone.png"
+        ],
+        "nombre": "Club de Nuit",
+        "detalle": "Armaf",
+        "accion": "Encuéntralos en",
+        "contacto": "cocoycuero.com"
+      },
+      "id": 9
+    }
+  ]
+}

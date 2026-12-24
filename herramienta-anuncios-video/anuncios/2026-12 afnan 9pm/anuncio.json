@@ -1,0 +1,287 @@
+{
+  "titulo": "Coco y Cuero - Afnan 9pm",
+  "_fuentes": "Afnan Perfumes: fundada en 2007 por Imran Fazlani en Emiratos Árabes Unidos (afnan.com/pages/about-us; khaleejtimes.com 'Exclusivity crafted by Afnan'). 9pm: lanzado en 2020; notas según fragrancenet.com y scento.com. Familia 9: productos del catálogo de Coco y Cuero.",
+  "anio": "9 PM",
+  "era": 0,
+  "formato": "vertical",
+  "motor": "codigo",
+  "tono": "elegante",
+  "marca": "COCO Y CUERO",
+  "color_titulo": "#E8C27A",
+  "miniatura": {
+    "pregunta": "El perfume de las nueve",
+    "nombre": "Afnan 9pm",
+    "foto": "productos/afnan-9pm.png"
+  },
+  "tomas": [
+    {
+      "id": 1,
+      "voz": "Nueve de la noche. La hora en que la ciudad se enciende.",
+      "escena": "noche",
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "voz": "Hay perfumes que nacen para una hora exacta. Este es uno de ellos.",
+      "escena": "noche",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "hora": "atardecer"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "voz": "Su historia empieza en los Emiratos Árabes, en 2007, cuando Imran Fazlani fundó la casa Afnan.",
+      "texto": "Afnan · 2007",
+      "escena": "noche",
+      "params": {
+        "hora": "atardecer"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "voz": "En esa región, el perfume es parte de la vida diaria. Se usa en casa, en las visitas y en las fiestas.",
+      "escena": "notas",
+      "params": {
+        "notas": [
+          "ambar",
+          "azahar"
+        ],
+        "acento": "#B8681C"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "voz": "En 2020, Afnan lanzó 9pm. Un nombre sencillo, que dice exactamente para cuándo es.",
+      "texto": "9pm · 2020",
+      "escena": "producto",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "encuadre": "medio",
+        "movimiento": "sube"
+      },
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "voz": "Es un Eau de Parfum: tiene más esencia que una colonia, por eso se queda más tiempo en la piel.",
+      "texto": "Eau de Parfum",
+      "escena": "producto",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "encuadre": "cerca",
+        "movimiento": "giro"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "voz": "Al rociarlo, lo primero que llega es la salida. Manzana, canela y bergamota.",
+      "texto": "Salida",
+      "escena": "notas",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "notas": [
+          "manzana",
+          "canela",
+          "bergamota"
+        ],
+        "acento": "#C8503A"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "voz": "Luego aparece la lavanda. Fresca, limpia, con un toque aromático.",
+      "escena": "notas",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "notas": [
+          "lavanda"
+        ],
+        "acento": "#8E6BBF"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "voz": "Después de unos minutos se abre el corazón: flor de azahar y lirio de los valles.",
+      "texto": "Corazón",
+      "escena": "notas",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "notas": [
+          "azahar",
+          "muguet"
+        ],
+        "acento": "#D8B88A"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "voz": "Y con las horas queda el fondo. Vainilla y haba tonka, dulces y cremosas.",
+      "texto": "Fondo",
+      "escena": "notas",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "notas": [
+          "vainilla",
+          "tonka"
+        ],
+        "acento": "#D98A2B"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "voz": "Ámbar y pachulí le dan calor y profundidad.",
+      "escena": "notas",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "notas": [
+          "ambar",
+          "pachuli"
+        ],
+        "acento": "#B8681C"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "voz": "Por eso se siente hecho para la noche: empieza fresco y termina cálido.",
+      "escena": "noche",
+      "params": {
+        "foto": "productos/afnan-9pm.png"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "voz": "Con los años, 9pm creció en familia: llegaron 9pm Elixir, 9pm Pour Femme y 9am Dive.",
+      "texto": "La familia 9",
+      "escena": "familia",
+      "params": {
+        "fotos": [
+          "productos/afnan-9pm-elixir.png",
+          "productos/afnan-9pm-pour-femme.png",
+          "productos/afnan-9am-dive.png"
+        ],
+        "principal": "productos/afnan-9pm.png"
+      },
+      "efectos": [
+        {
+          "sonido": "whoosh",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "voz": "Pero todo empezó con este frasco.",
+      "escena": "producto",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "encuadre": "lejos",
+        "movimiento": "entra"
+      },
+      "efectos": [
+        {
+          "sonido": "impacto",
+          "momento": 0.1
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "voz": "Afnan 9pm. Para cuando empieza la noche.",
+      "escena": "producto",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "encuadre": "cerca",
+        "movimiento": "giro"
+      }
+    },
+    {
+      "id": 16,
+      "silencio": 4,
+      "escena": "cierre",
+      "params": {
+        "foto": "productos/afnan-9pm.png",
+        "nombre": "Afnan 9pm",
+        "detalle": "100 ml · Eau de Parfum",
+        "accion": "Pídelo por WhatsApp",
+        "contacto": "565 445 4067"
+      },
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.2
+        }
+      ]
+    }
+  ]
+}

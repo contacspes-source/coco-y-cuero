@@ -1,0 +1,8 @@
+.env
+remotion/node_modules/
+remotion/out/
+anuncios/**/*.mp4
+anuncios/**/*.wav
+anuncios/**/_trabajo_*/
+__pycache__/
+*.pyc

@@ -1,0 +1,319 @@
+{
+  "titulo": "Coco y Cuero - Familia Hawas",
+  "_fuentes": "Hawas/Ice/Black: decanthouse.com, emiratesoud.co.uk, zaoud.it. Hawas Fire: fragrancenet.com, vivir.com. Hawas Elixir: fragrancex.com (las fuentes varían).",
+  "anio": "",
+  "era": 0,
+  "formato": "vertical",
+  "motor": "codigo",
+  "tono": "alegre",
+  "tema": "claro",
+  "volumen_musica": 0.16,
+  "marca": "COCO Y CUERO",
+  "color_titulo": "#8A5A1A",
+  "voz_ajustes": {
+    "stability": 0.35,
+    "style": 0.5,
+    "speed": 1.08
+  },
+  "miniatura": {
+    "pregunta": "¿Cuál es el tuyo?",
+    "nombre": "Familia Hawas",
+    "foto": "productos/rasasi-hawas-for-him.png"
+  },
+  "tomas": [
+    {
+      "voz": "¿Sabías que hay un Hawas hecho para el calor… y otro que en pleno calor puede hacer que te odien?",
+      "escena": "rocio",
+      "params": {
+        "mundo": "playa",
+        "color": "#8A6AD8"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.6
+        }
+      ],
+      "id": 1
+    },
+    {
+      "voz": "Son cinco, y todos traen la misma piel de serpiente en la caja. Te digo cuál te toca.",
+      "escena": "vitrina",
+      "params": {
+        "fotos": [
+          "productos/rasasi-hawas-for-him.png",
+          "productos/rasasi-hawas-ice.png",
+          "productos/rasasi-hawas-black.png",
+          "productos/rasasi-hawas-elixir.png",
+          "productos/rasasi-hawas-fire.png"
+        ],
+        "mundo": "estudio",
+        "iconos": [
+          "ola",
+          "copo",
+          "luna",
+          "copo",
+          "fuego"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 2
+    },
+    {
+      "voz": "Hawas, el morado. Manzana, canela y notas acuáticas, con ciruela y cardamomo. Es como abrir un refresco bien frío en la playa.",
+      "params": {
+        "foto": "productos/rasasi-hawas-for-him.png",
+        "nombre": "Hawas",
+        "etiqueta": "EL MORADO",
+        "color": "#7A6AC8",
+        "notas": [
+          "manzana",
+          "canela",
+          "ciruela"
+        ],
+        "nombres_notas": [
+          "Manzana",
+          "Canela",
+          "Ciruela"
+        ],
+        "momento": {
+          "icono": "ola",
+          "texto": "Para la playa y el calor"
+        },
+        "mundo": "playa",
+        "lado": "derecha"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 3
+    },
+    {
+      "voz": "Puede que te pregunten qué traes puesto.",
+      "escena": "miradas",
+      "params": {
+        "color": "#8A6AD8"
+      },
+      "id": 4
+    },
+    {
+      "voz": "Hawas Ice, el del hielo. Manzana, bergamota y anís estrellado, con un golpe helado. Si Hawas es el mar, Ice es el mar con hielos. Para el calor más fuerte.",
+      "params": {
+        "foto": "productos/rasasi-hawas-ice.png",
+        "nombre": "Hawas Ice",
+        "etiqueta": "EL HIELO",
+        "color": "#4A8AD8",
+        "notas": [
+          "manzana",
+          "bergamota",
+          "anis"
+        ],
+        "nombres_notas": [
+          "Manzana",
+          "Bergamota",
+          "Anís"
+        ],
+        "momento": {
+          "icono": "copo",
+          "texto": "Para el calor más fuerte"
+        },
+        "mundo": "hielo",
+        "lado": "izquierda"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 5
+    },
+    {
+      "voz": "Hawas Black, el negro. Piña, bergamota y toronja, con pachulí, cedro y jazmín. Es el Hawas que se pone saco. Para salir de noche.",
+      "params": {
+        "foto": "productos/rasasi-hawas-black.png",
+        "nombre": "Hawas Black",
+        "etiqueta": "EL NEGRO",
+        "color": "#2E2E2E",
+        "notas": [
+          "pina",
+          "toronja",
+          "pachuli"
+        ],
+        "nombres_notas": [
+          "Piña",
+          "Toronja",
+          "Pachulí"
+        ],
+        "momento": {
+          "icono": "luna",
+          "texto": "Para la noche"
+        },
+        "mundo": "ciudad",
+        "lado": "centro"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 6
+    },
+    {
+      "voz": "Hawas Elixir, el dorado. Pera y canela, con pachulí, ámbar y vainilla. Es el más dulce de todos.",
+      "params": {
+        "foto": "productos/rasasi-hawas-elixir.png",
+        "nombre": "Hawas Elixir",
+        "etiqueta": "EL DORADO",
+        "color": "#C9A227",
+        "notas": [
+          "pera",
+          "canela",
+          "vainilla"
+        ],
+        "nombres_notas": [
+          "Pera",
+          "Canela",
+          "Vainilla"
+        ],
+        "momento": {
+          "icono": "copo",
+          "texto": "Para noches frías"
+        },
+        "mundo": "dorado",
+        "lado": "derecha"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 7
+    },
+    {
+      "voz": "Y aquí va el aviso: póntelo al mediodía en pleno calor y quizá te odien en el camión. Guárdalo para las noches frías.",
+      "escena": "camion",
+      "params": {
+        "color": "#E8C24A",
+        "calor": 38
+      },
+      "id": 8
+    },
+    {
+      "voz": "Hawas Fire, el rojo. Salvia, notas marinas y jazmín, con ámbar. Fresco por fuera y cálido por dentro. Para cuando sales sin saber cómo va a acabar la noche.",
+      "params": {
+        "foto": "productos/rasasi-hawas-fire.png",
+        "nombre": "Hawas Fire",
+        "etiqueta": "EL ROJO",
+        "color": "#C8202A",
+        "notas": [
+          "salvia",
+          "marino",
+          "jazmin"
+        ],
+        "nombres_notas": [
+          "Salvia",
+          "Notas marinas",
+          "Jazmín"
+        ],
+        "momento": {
+          "icono": "fuego",
+          "texto": "Para cuando sales sin plan"
+        },
+        "mundo": "fuego",
+        "lado": "izquierda"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 9
+    },
+    {
+      "voz": "Regla fácil: los claros, para el día y el calor. Los oscuros, para la noche y el frío.",
+      "escena": "dianoche",
+      "params": {
+        "dia": [
+          "productos/rasasi-hawas-for-him.png",
+          "productos/rasasi-hawas-ice.png"
+        ],
+        "noche": [
+          "productos/rasasi-hawas-black.png",
+          "productos/rasasi-hawas-elixir.png",
+          "productos/rasasi-hawas-fire.png"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 10
+    },
+    {
+      "voz": "¿Cuál te pondrías tú? Te leo en los comentarios.",
+      "escena": "vitrina",
+      "params": {
+        "fotos": [
+          "productos/rasasi-hawas-for-him.png",
+          "productos/rasasi-hawas-ice.png",
+          "productos/rasasi-hawas-black.png",
+          "productos/rasasi-hawas-elixir.png",
+          "productos/rasasi-hawas-fire.png"
+        ],
+        "mundo": "calle",
+        "destacar": 2
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 11
+    },
+    {
+      "silencio": 4,
+      "escena": "cierre",
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.2
+        }
+      ],
+      "params": {
+        "tema": "claro",
+        "fotos": [
+          "productos/rasasi-hawas-for-him.png",
+          "productos/rasasi-hawas-ice.png",
+          "productos/rasasi-hawas-black.png",
+          "productos/rasasi-hawas-elixir.png",
+          "productos/rasasi-hawas-fire.png"
+        ],
+        "nombre": "Familia Hawas",
+        "detalle": "Rasasi · 100 ml",
+        "accion": "Encuéntralos en",
+        "contacto": "cocoycuero.com"
+      },
+      "id": 12
+    }
+  ]
+}

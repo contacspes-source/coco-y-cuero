@@ -1,0 +1,343 @@
+{
+  "titulo": "Coco y Cuero - Familia Le Male",
+  "_fuentes": "Le Male (1995): wikipedia, lookfantastic.com, notino. Le Male Elixir: jeanpaulgaultier.com. Le Beau (2019): fragindex. Le Beau Le Parfum: jeanpaulgaultier.com. Paradise Garden (2024): theperfumeshop.com, sephora.com.",
+  "anio": "",
+  "era": 0,
+  "formato": "vertical",
+  "motor": "codigo",
+  "tono": "alegre",
+  "tema": "claro",
+  "volumen_musica": 0.16,
+  "marca": "COCO Y CUERO",
+  "color_titulo": "#8A5A1A",
+  "voz_ajustes": {
+    "stability": 0.35,
+    "style": 0.5,
+    "speed": 1.08
+  },
+  "miniatura": {
+    "pregunta": "¿Cuál es el tuyo?",
+    "nombre": "Familia Le Male",
+    "foto": "productos/jpg-le-male.png"
+  },
+  "tomas": [
+    {
+      "voz": "¿Sabías que este frasco con forma de torso tiene más de treinta años? Y su familia no deja de crecer.",
+      "escena": "rocio",
+      "params": {
+        "mundo": "barberia",
+        "color": "#2E7FA0"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.6
+        }
+      ],
+      "id": 1
+    },
+    {
+      "voz": "Le Male nació en 1995. Desde entonces le salieron hermanos: unos para la noche y otros para la playa.",
+      "escena": "vitrina",
+      "params": {
+        "fotos": [
+          "productos/jpg-le-male.png",
+          "productos/jpg-le-male-elixir.png",
+          "productos/jpg-le-beau.png",
+          "productos/jpg-le-beau-le-parfum.png",
+          "productos/jpg-le-beau-paradise-garden.png"
+        ],
+        "mundo": "estudio",
+        "iconos": [
+          "maletin",
+          "luna",
+          "ola",
+          "corazon",
+          "sol"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 2
+    },
+    {
+      "voz": "Le Male, el de rayas. Menta, lavanda y cardamomo, con vainilla. Huele a recién rasurado, a barbería de las de antes.",
+      "params": {
+        "foto": "productos/jpg-le-male.png",
+        "nombre": "Le Male",
+        "etiqueta": "EL DE RAYAS",
+        "color": "#2E7FA0",
+        "notas": [
+          "menta",
+          "lavanda",
+          "vainilla"
+        ],
+        "nombres_notas": [
+          "Menta",
+          "Lavanda",
+          "Vainilla"
+        ],
+        "momento": {
+          "icono": "maletin",
+          "texto": "Para diario"
+        },
+        "mundo": "barberia",
+        "lado": "izquierda"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 3
+    },
+    {
+      "voz": "Le Male Elixir, el dorado. Lavanda, haba tonka y benjuí. Dulce y profundo. En internet le dicen el baja tangas.",
+      "params": {
+        "foto": "productos/jpg-le-male-elixir.png",
+        "nombre": "Le Male Elixir",
+        "etiqueta": "EL DORADO",
+        "color": "#B8862A",
+        "notas": [
+          "lavanda",
+          "tonka",
+          "benjui"
+        ],
+        "nombres_notas": [
+          "Lavanda",
+          "Haba tonka",
+          "Benjuí"
+        ],
+        "momento": {
+          "icono": "luna",
+          "texto": "Para la noche"
+        },
+        "mundo": "ciudad",
+        "lado": "derecha"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 4
+    },
+    {
+      "voz": "Dicen que es el que hace que tu ex te vuelva a escribir a las dos de la mañana.",
+      "escena": "mensaje",
+      "params": {
+        "mundo": "ciudad",
+        "foto": "productos/jpg-le-male-elixir.png",
+        "de": "Ex 💔",
+        "texto": "¿Qué perfume traías? 👀",
+        "hora": "2:07",
+        "color": "#B8862A"
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.5
+        }
+      ],
+      "id": 5
+    },
+    {
+      "voz": "Eso sí: al mediodía en pleno calor, mejor no. Te pueden odiar en el elevador.",
+      "escena": "camion",
+      "params": {
+        "lugar": "elevador",
+        "color": "#C9A23A",
+        "calor": 36
+      },
+      "id": 6
+    },
+    {
+      "voz": "Le Beau, el verde. Bergamota, coco y haba tonka. Es como unas vacaciones en una isla, pero en frasco. Para el calor y la playa.",
+      "params": {
+        "foto": "productos/jpg-le-beau.png",
+        "nombre": "Le Beau",
+        "etiqueta": "EL VERDE",
+        "color": "#1F8A7A",
+        "notas": [
+          "bergamota",
+          "coco",
+          "tonka"
+        ],
+        "nombres_notas": [
+          "Bergamota",
+          "Coco",
+          "Haba tonka"
+        ],
+        "momento": {
+          "icono": "ola",
+          "texto": "Para la playa"
+        },
+        "mundo": "playa",
+        "lado": "centro"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 7
+    },
+    {
+      "voz": "Le Beau Le Parfum, el intenso. Madera de coco, haba tonka y sándalo. Es Le Beau, pero de noche: más cálido y más cercano. Para una cita.",
+      "params": {
+        "foto": "productos/jpg-le-beau-le-parfum.png",
+        "nombre": "Le Beau Le Parfum",
+        "etiqueta": "EL INTENSO",
+        "color": "#0F5E66",
+        "notas": [
+          "coco",
+          "tonka",
+          "sandalo"
+        ],
+        "nombres_notas": [
+          "Madera de coco",
+          "Haba tonka",
+          "Sándalo"
+        ],
+        "momento": {
+          "icono": "corazon",
+          "texto": "Para una cita"
+        },
+        "mundo": "cita",
+        "lado": "izquierda"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 8
+    },
+    {
+      "voz": "Paradise Garden, el del jardín, de 2024. Agua de coco, higo verde y sándalo. Verde, fresco y diferente. Para un domingo de sol.",
+      "params": {
+        "foto": "productos/jpg-le-beau-paradise-garden.png",
+        "nombre": "Paradise Garden",
+        "etiqueta": "EL JARDÍN",
+        "color": "#5A8A3A",
+        "notas": [
+          "agua_coco",
+          "higo",
+          "sandalo"
+        ],
+        "nombres_notas": [
+          "Agua de coco",
+          "Higo verde",
+          "Sándalo"
+        ],
+        "momento": {
+          "icono": "sol",
+          "texto": "Para un domingo de sol"
+        },
+        "mundo": "jardin",
+        "lado": "derecha"
+      },
+      "escena": "heroe",
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 9
+    },
+    {
+      "voz": "Dato: los Le Male van más con lavanda y vainilla. Los Le Beau, con coco y madera.",
+      "escena": "dianoche",
+      "params": {
+        "dia": [
+          "productos/jpg-le-male.png",
+          "productos/jpg-le-male-elixir.png"
+        ],
+        "noche": [
+          "productos/jpg-le-beau.png",
+          "productos/jpg-le-beau-le-parfum.png",
+          "productos/jpg-le-beau-paradise-garden.png"
+        ],
+        "mundos": [
+          "barberia",
+          "playa"
+        ],
+        "textos": [
+          "LE MALE · LAVANDA",
+          "LE BEAU · COCO"
+        ],
+        "colores": [
+          "#2E7FA0",
+          "#1F8A7A"
+        ]
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 10
+    },
+    {
+      "voz": "¿Team Le Male o team Le Beau? Te leo en los comentarios.",
+      "escena": "vitrina",
+      "params": {
+        "fotos": [
+          "productos/jpg-le-male.png",
+          "productos/jpg-le-male-elixir.png",
+          "productos/jpg-le-beau.png",
+          "productos/jpg-le-beau-le-parfum.png",
+          "productos/jpg-le-beau-paradise-garden.png"
+        ],
+        "mundo": "cita",
+        "destacar": 1
+      },
+      "efectos": [
+        {
+          "sonido": "toque",
+          "momento": 0.1
+        }
+      ],
+      "id": 11
+    },
+    {
+      "silencio": 4,
+      "escena": "cierre",
+      "efectos": [
+        {
+          "sonido": "campana",
+          "momento": 0.2
+        }
+      ],
+      "params": {
+        "tema": "claro",
+        "fotos": [
+          "productos/jpg-le-male.png",
+          "productos/jpg-le-male-elixir.png",
+          "productos/jpg-le-beau.png",
+          "productos/jpg-le-beau-le-parfum.png",
+          "productos/jpg-le-beau-paradise-garden.png"
+        ],
+        "nombre": "Le Male y Le Beau",
+        "detalle": "Jean Paul Gaultier",
+        "accion": "Encuéntralos en",
+        "contacto": "cocoycuero.com"
+      },
+      "id": 12
+    }
+  ]
+}
