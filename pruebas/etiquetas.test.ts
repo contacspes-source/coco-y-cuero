@@ -305,7 +305,18 @@ describe("etiqueta de botella sellada", () => {
   });
 });
 
-test("solo nombre: nada más el nombre, aunque tengas prendidos los demás campos", () => {
-  const todo = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true, sitio: true, logo: true, logoMarca: true };
-  expect(armarEtiqueta({ nombre: " Bad Boy  Cobalt ", marca: "Carolina Herrera", tipo: "EDP", ml: 100, precio: 2000, soloNombre: true }, todo)).toEqual({ nombre: "Bad Boy Cobalt", detalle: "" });
+describe("solo nombre: el diseño de Coco & Cuero sin ml, fecha ni precio", () => {
+  const datos = { nombre: " Bad Boy  Cobalt ", marca: "Carolina Herrera", tipo: "EDP", ml: 100, precio: 2000, logoMarca: "/ch.webp", soloNombre: true };
+  const esperado = { nombre: "Bad Boy Cobalt", detalle: "", arriba: "CAROLINA HERRERA", logoMarca: "/ch.webp", abajo: "Coco & Cuero · cocoycuero.com", logo: true };
+
+  test("sale igual con todos los campos prendidos o con los de siempre", () => {
+    const todo = { marca: true, concentracion: true, ml: true, fecha: true, precio: true, tienda: true, sitio: true, logo: true, logoMarca: true };
+    expect(armarEtiqueta(datos, todo)).toEqual(esperado);
+    expect(armarEtiqueta(datos, CAMPOS_POR_OMISION)).toEqual(esperado);
+  });
+
+  test("si elegiste la marca en letras, no usa su logo", () => {
+    const { logoMarca: _, ...enLetras } = esperado;
+    expect(armarEtiqueta(datos, { ...CAMPOS_POR_OMISION, marca: true })).toEqual(enLetras);
+  });
 });
