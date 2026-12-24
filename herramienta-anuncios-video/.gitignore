@@ -11,3 +11,4 @@ __pycache__/
 *.pyc
 producciones/**/versiones/**/*.png
 anuncios/**/versiones/**/*.png
+estudio/trabajos/

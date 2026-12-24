@@ -5,6 +5,13 @@ Empezó como copia de la herramienta "Año a Año" (C:\Videos dC). El dueño, Jo
 español, con frases simples.
 
 ## Cómo se usa hoy
+- **Estudio (todo en uno):** `py estudio/servidor.py` abre la interfaz en http://127.0.0.1:8765.
+- Planear un video: `py estudio/planear.py --perfume <id> [<id2>] --objetivo A-F [--formato X] [--producir [--prueba]]`
+  (ficha creativa + guion en `producciones/`; formatos, guionistas, ganchos y CTA en `estudio/*.json`).
+- Control de calidad: `py qc.py <carpeta>` o `--todos` (un crítico bloquea la aprobación).
+- Versiones por plataforma: `py versiones.py <carpeta>` (Reels, Stories, FB Reels, TikTok, zonas seguras).
+- Resultados y aprendizaje: `py resultados/analitica.py registrar|aprender` (audiencia y clientes por separado).
+- Documentación por etapa en `docs/` (auditoría, arquitectura, etapa1 a etapa7).
 - Un anuncio de familia: `py producir.py familias/<clave>.json [--prueba] [--forzar]`.
   Deja todo en `anuncios/<AAAA-MM> familia <clave>/`, incluidos `estado.json` (qué pasos están hechos) y
   `registro.log` (errores). Si algo falla, vuelve a correr el mismo comando: se salta lo que ya salió bien.

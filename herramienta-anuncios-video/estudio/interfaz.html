@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coco & Cuero · Estudio creativo</title>
+<style>
+@font-face{font-family:Cinzel;src:url(/archivo?ruta=fuentes/Cinzel-700.ttf);font-weight:700}
+@font-face{font-family:Cinzel;src:url(/archivo?ruta=fuentes/Cinzel-400.ttf);font-weight:400}
+@font-face{font-family:Figtree;src:url(/archivo?ruta=fuentes/Figtree-500.ttf);font-weight:500}
+@font-face{font-family:Figtree;src:url(/archivo?ruta=fuentes/Figtree-700.ttf);font-weight:700}
+:root{
+  --humo:#EFEBF3;      /* fondo: humo lila, como la niebla de un atomizador */
+  --papel:#FBFAFC;     /* tarjetas */
+  --tinta:#231B2E;     /* texto y barra lateral */
+  --ambar:#D69A2D;     /* el líquido del frasco: avance */
+  --cuero:#6E4426;     /* marca */
+  --salvia:#5E8A6A;    /* aprobado */
+  --vino:#9E3434;      /* crítico */
+  --linea:#DCD5E3;
+  --suave:#6D6378;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--humo);color:var(--tinta);font:500 15px/1.5 Figtree,system-ui,sans-serif;display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+a{color:inherit}
+nav{background:var(--tinta);color:#E9E3EF;padding:28px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px}
+.marca{font-family:Cinzel;font-weight:700;font-size:20px;letter-spacing:.06em;color:#fff;line-height:1.1;margin:0 8px 4px}
+.marca small{display:block;font:500 11px Figtree;letter-spacing:.22em;color:var(--ambar);margin-top:6px;text-transform:uppercase}
+nav hr{border:0;border-top:1px solid #3A3047;margin:18px 6px}
+nav button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;font-size:14px;color:#CFC6DA}
+nav button:hover{background:#30263D;color:#fff}
+nav button[aria-current=true]{background:#3A2F48;color:#fff;box-shadow:inset 3px 0 0 var(--ambar)}
+nav button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ambar);outline-offset:2px}
+main{padding:34px 40px 80px;max-width:1280px}
+h1{font-family:Cinzel;font-weight:700;font-size:30px;margin:0 0 4px;letter-spacing:.02em}
+.sub{color:var(--suave);margin:0 0 26px}
+h2{font-family:Cinzel;font-size:17px;margin:30px 0 12px;letter-spacing:.04em}
+.tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:14px;padding:18px 20px}
+.rejilla{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.boton{all:unset;cursor:pointer;background:var(--tinta);color:#fff;padding:9px 16px;border-radius:999px;font-weight:700;font-size:13px;display:inline-block}
+.boton.claro{background:transparent;color:var(--tinta);box-shadow:inset 0 0 0 1.5px var(--tinta)}
+.boton.ambar{background:var(--ambar);color:var(--tinta)}
+.boton[disabled]{opacity:.4;cursor:not-allowed}
+.chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:#E6E0EC;margin:2px 4px 2px 0}
+.ok{color:var(--salvia)} .mal{color:var(--vino)} .av{color:#A36D12}
+label{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:14px 0 6px}
+select,input{font:inherit;padding:8px 10px;border:1px solid var(--linea);border-radius:8px;background:#fff;width:100%}
+pre{font:12px/1.5 var(--mono);white-space:pre-wrap;background:#F3F0F6;padding:12px;border-radius:8px;margin:8px 0 0;max-height:260px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--linea);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
+
+/* Firma: cada producción es un frasco que se llena de ámbar conforme avanza por las 8 etapas */
+.frascos{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(178px,1fr))}
+.frasco{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.vidrio{position:relative;width:118px;height:168px;border-radius:26px 26px 30px 30px;background:linear-gradient(100deg,#fff 0%,#F4F0F8 40%,#E9E3EF 100%);
+  border:1.5px solid #CFC5DA;overflow:hidden;box-shadow:0 14px 26px -16px rgba(35,27,46,.5)}
+.vidrio::before{content:"";position:absolute;left:44px;top:-1px;width:30px;height:16px;background:var(--tinta);border-radius:0 0 6px 6px;z-index:3}
+.liquido{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#F0C26A,var(--ambar) 40%,#B87A1C);transition:height .9s cubic-bezier(.3,.7,.2,1)}
+.liquido::after{content:"";position:absolute;left:-10%;right:-10%;top:-5px;height:10px;border-radius:50%;background:#F6D28C;opacity:.9}
+.marcas{position:absolute;inset:16px 0 0 0;z-index:2;display:flex;flex-direction:column-reverse}
+.marcas i{flex:1;border-top:1px dashed rgba(35,27,46,.13)}
+.reflejo{position:absolute;left:14px;top:22px;width:10px;height:110px;border-radius:8px;background:rgba(255,255,255,.65);z-index:2}
+.frasco.bloqueado .vidrio{border-color:var(--vino)}
+.frasco.bloqueado .liquido{background:linear-gradient(180deg,#D98A8A,var(--vino))}
+.frasco b{font-size:14px;line-height:1.25;max-width:170px}
+.frasco span{font-size:12px;color:var(--suave)}
+.frasco:hover .vidrio{transform:translateY(-3px);transition:transform .2s}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--suave);margin:4px 0 18px}
+.leyenda em{font-style:normal;font-family:var(--mono);color:var(--tinta)}
+.detalle{display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start}
+video{width:100%;border-radius:12px;background:#000}
+.etapas{display:flex;gap:4px;margin:10px 0 4px}
+.etapas i{flex:1;height:6px;border-radius:3px;background:#DED7E6}
+.etapas i.si{background:var(--ambar)}
+.toast{position:fixed;right:24px;bottom:24px;background:var(--tinta);color:#fff;padding:12px 18px;border-radius:12px;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.vacio{padding:30px;text-align:center;color:var(--suave)}
+@media (max-width:820px){body{grid-template-columns:1fr}nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap}nav hr,.marca small{display:none}main{padding:22px 18px}.detalle{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Módulos del estudio">
+  <div class="marca">Coco & Cuero<small>Estudio creativo</small></div>
+  <hr>
+  <button data-m="tablero">Tablero</button>
+  <button data-m="direccion">Dirección creativa</button>
+  <button data-m="guiones">Guiones</button>
+  <button data-m="produccion">Producción</button>
+  <button data-m="escenas">Biblioteca de escenas</button>
+  <button data-m="musica">Biblioteca de música</button>
+  <button data-m="anuncios">Anuncios</button>
+  <button data-m="calidad">Control de calidad</button>
+  <button data-m="publicaciones">Publicaciones</button>
+  <button data-m="analitica">Analítica</button>
+  <button data-m="configuracion">Configuración</button>
+</nav>
+<main id="app"><p class="vacio">Cargando el estudio…</p></main>
+<script>
+const ETAPAS=["Idea","Guion","Dirección creativa","Producción","Revisión","Aprobación","Publicación","Análisis"];
+const CLAVES=["idea","guion","direccion","produccion","revision","aprobacion","publicacion","analisis"];
+const OBJ={A:"Descubrimiento",B:"Entretenimiento",C:"Educación",D:"Consideración",E:"Conversión",F:"Fidelización"};
+let P=[],B=null,actual=null;
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const arch=r=>"/archivo?ruta="+encodeURIComponent(r);
+const api=u=>fetch(u).then(r=>r.json());
+function aviso(t){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),5000)}
+async function accion(datos){
+  const r=await fetch("/api/accion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(datos)}).then(r=>r.json());
+  if(!r.ok){aviso(r.error||"No se pudo.");return r}
+  aviso(r.mensaje||"En marcha. Míralo en Producción.");return r
+}
+function frasco(p){
+  const nivel=Math.round((p.indice+1)/8*100);
+  const bloq=p.qc&&!p.qc.aprobado_qc&&!p.qc.prueba;
+  return `<button class="frasco ${bloq?"bloqueado":""}" data-id="${esc(p.id)}" aria-label="${esc(p.nombre)}: etapa ${ETAPAS[p.indice]}">
+    <div class="vidrio"><div class="liquido" style="height:${nivel}%"></div><div class="marcas">${"<i></i>".repeat(8)}</div><div class="reflejo"></div></div>
+    <b>${esc(p.ficha?p.ficha.perfume.map(x=>x.nombre).join(" · "):p.nombre.replace(/^\d{4}-\d\d(-\d\d)? /,""))}</b>
+    <span>${esc(p.ficha?p.ficha.formato:"familia")} · ${ETAPAS[p.indice]}${bloq?" · <span class='mal'>bloqueado por QC</span>":""}</span></button>`
+}
+const vistas={
+  tablero(){
+    const n=k=>P.filter(p=>p.etapa===k).length;
+    return `<h1>Tablero</h1><p class="sub">Cada frasco es una producción. Se llena de ámbar conforme avanza.</p>
+    <div class="leyenda">${ETAPAS.map((e,i)=>`<span>${e} <em>${n(CLAVES[i])}</em></span>`).join("")}</div>
+    ${P.length?`<div class="frascos">${P.map(frasco).join("")}</div>`:`<div class="tarjeta vacio">Todavía no hay producciones. Empieza en <a href="#direccion">Dirección creativa</a>.</div>`}`
+  },
+  direccion(){
+    const f=B.formatos,g=B.guionistas;
+    return `<h1>Dirección creativa</h1><p class="sub">Elige el perfume y para qué es el video. El estudio propone formato, guionista y gancho, y solo usa datos de la ficha del perfume.</p>
+    <div class="tarjeta" style="max-width:720px">
+      <label for="per">Perfumes (uno, o dos o tres para batallas y comparativas)</label>
+      <select id="per" multiple size="7">${B.perfumes.map(p=>`<option value="${p.id}">${esc(p.marca)} · ${esc(p.nombre)} ${p.verificado?"✓":""}</option>`).join("")}</select>
+      <label for="obj">Objetivo</label>
+      <select id="obj">${Object.entries(OBJ).map(([k,v])=>`<option value="${k}">${k} · ${v} — ${esc(B.ctas.funciones[k].meta)}</option>`).join("")}</select>
+      <label for="fmt">Formato</label>
+      <select id="fmt"><option value="">Que decida el estudio</option>${Object.entries(f).filter(([k,v])=>!k.startsWith("_")&&!v.usa_producir).map(([k,v])=>`<option value="${k}">${esc(v.nombre)} (${v.duracion[0]}-${v.duracion[1]} s)</option>`).join("")}</select>
+      <label for="gui">Guionista</label>
+      <select id="gui"><option value="">Que decida el estudio</option>${Object.entries(g).filter(([k])=>!k.startsWith("_")).map(([k,v])=>`<option value="${k}">${esc(v.nombre)}</option>`).join("")}</select>
+      <p style="margin-top:18px"><button class="boton ambar" id="planear">Planear video</button></p>
+      <p class="sub" style="margin:8px 0 0">Planear no gasta voz. ✓ = notas verificadas con fuente.</p>
+    </div>
+    <h2>Formatos disponibles</h2><div class="rejilla">${Object.entries(f).filter(([k])=>!k.startsWith("_")).map(([k,v])=>`<div class="tarjeta"><b>${esc(v.nombre)}</b><p style="margin:6px 0">${esc(v.concepto)}</p>${v.funciones.map(x=>`<span class="chip">${x} · ${OBJ[x]}</span>`).join("")}<p class="sub" style="margin:6px 0 0">${v.duracion[0]}-${v.duracion[1]} s · ${esc(v.emocion)}</p></div>`).join("")}</div>`
+  },
+  guiones(){
+    return `<h1>Guiones</h1><p class="sub">Lo que dice la voz en cada toma y qué escena se ve.</p>
+    ${P.map(p=>`<div class="tarjeta" style="margin-bottom:14px"><b>${esc(p.titulo)}</b> ${p.ficha?`<span class="chip">${esc(p.ficha.voz.perfil)}</span><span class="chip">gancho: ${esc(p.ficha.gancho.tipo)}</span>`:""}
+      <table><tr><th>#</th><th>Escena</th><th>Voz</th></tr>${p.tomas.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.escena)}</td><td>${esc(t.voz)||"<span class='sub'>(sin voz)</span>"}</td></tr>`).join("")}</table></div>`).join("")}`
+  },
+  async produccion(){
+    const T=await api("/api/trabajos");
+    return `<h1>Producción</h1><p class="sub">Lo que está corriendo en tu computadora. Esta página se actualiza sola.</p>
+    ${T.length?T.map(t=>`<div class="tarjeta" style="margin-bottom:12px"><b>${esc(t.accion)}</b> <span class="${t.estado==="falló"?"mal":t.estado==="listo"?"ok":"av"}">${esc(t.estado)}</span> <span class="sub">${esc(t.carpeta)}</span><pre>${esc(t.ultimas.join("\n"))}</pre></div>`).join(""):`<div class="tarjeta vacio">No hay trabajos todavía.</div>`}`
+  },
+  escenas(){
+    return `<h1>Biblioteca de escenas</h1><p class="sub">Las escenas que sabe dibujar Remotion. Todas usan la foto real del frasco.</p>
+    <div class="rejilla">${B.escenas.filter(e=>e!=="vacia").map(e=>`<div class="tarjeta"><b>${esc(e)}</b><p class="sub" style="margin:4px 0 0">${esc({heroe:"El perfume en su mundo, con notas y momento.",rocio:"Una persona se rocía el perfume.",camion:"Situación de calor: camión o elevador.",miradas:"Alguien pasa y voltean a verlo.",vitrina:"Varios frascos con profundidad.",dianoche:"Pantalla dividida; con VS para batallas.",mensaje:"El celular vibra: '¿qué perfume traías?'",cierre:"Cierre con CTA y cocoycuero.com.",ficha:"Ficha clara de un perfume.",fila:"Varios frascos en fila."}[e]||"Escena heredada.")}</p></div>`).join("")}</div>
+    <h2>Perfumes con ficha</h2><div class="rejilla">${B.perfumes.map(p=>`<div class="tarjeta">${p.foto?`<img src="${arch(p.foto)}" alt="" style="height:110px;display:block;margin:0 auto 8px;object-fit:contain">`:""}<b>${esc(p.nombre)}</b> <span class="sub">${esc(p.marca)} · ${esc(p.concentracion)}</span><br>${p.verificado?"<span class='ok'>notas verificadas</span>":"<span class='av'>sin verificar</span>"}<div>${p.notas.slice(0,6).map(n=>`<span class="chip">${esc(n)}</span>`).join("")}</div></div>`).join("")}</div>`
+  },
+  musica(){
+    return `<h1>Biblioteca de música</h1><p class="sub">Música compuesta por código: es tuya y no tiene derechos de nadie. El sonido "whoosh" está fuera.</p>
+    <div class="rejilla">${B.musica.map(m=>`<div class="tarjeta"><b>${esc(m.nombre.replace("propia_",""))}</b> <span class="chip">${esc(m.tono)}</span><audio controls preload="none" src="${arch(m.ruta)}" style="width:100%;margin-top:8px"></audio></div>`).join("")}</div>
+    <h2>Efectos</h2><div class="rejilla">${B.efectos.map(m=>`<div class="tarjeta"><b>${esc(m.nombre)}</b><audio controls preload="none" src="${arch(m.ruta)}" style="width:100%;margin-top:8px"></audio></div>`).join("")}</div>`
+  },
+  anuncios(){
+    if(actual){const p=P.find(x=>x.id===actual);if(p)return detalle(p)}
+    return `<h1>Anuncios</h1><p class="sub">Toca un frasco para ver el video, la ficha y las acciones.</p><div class="frascos">${P.map(frasco).join("")}</div>`
+  },
+  calidad(){
+    return `<h1>Control de calidad</h1><p class="sub">Un error crítico bloquea la aprobación. Un video de prueba (sin voz) nunca se aprueba.</p>
+    <table><tr><th>Producción</th><th>Resultado</th><th>Críticos</th><th>Avisos</th><th></th></tr>${P.map(p=>`<tr><td>${esc(p.nombre)}</td><td>${p.qc?(p.qc.aprobado_qc?"<span class='ok'>Aprobado por QC</span>":p.qc.prueba&&!p.qc.criticos?"<span class='av'>Prueba</span>":"<span class='mal'>No aprobado</span>"):"<span class='sub'>sin revisar</span>"}</td><td>${p.qc?.criticos??""}</td><td>${p.qc?.avisos??""}</td><td><button class="boton claro" data-acc="qc" data-c="${esc(p.id)}">Revisar</button></td></tr>
+      ${p.qc&&p.qc.criticos?`<tr><td colspan="5">${p.qc.items.filter(i=>i.nivel==="critico").map(i=>`<div class="mal">⛔ ${esc(i.area)}: ${esc(i.texto)}</div>`).join("")}</td></tr>`:""}`).join("")}</table>`
+  },
+  publicaciones(){
+    const listos=P.filter(p=>p.versiones);
+    return `<h1>Publicaciones</h1><p class="sub">Textos listos por plataforma. Publicar sigue siendo tu decisión: aquí solo copias y marcas lo que ya subiste.</p>
+    ${listos.length?listos.map(p=>`<div class="tarjeta" style="margin-bottom:16px"><b>${esc(p.nombre)}</b> ${p.aprobado?`<span class="ok">aprobado ${esc(p.aprobado)}</span>`:"<span class='av'>falta tu aprobación</span>"}
+      ${Object.entries(p.versiones.plataformas).map(([k,v])=>`<h2>${esc(k.replace("_"," "))}</h2>${v.avisos.map(a=>`<div class="av">⚠️ ${esc(a)}</div>`).join("")}
+        ${v.texto?`<pre>${esc(v.texto)}</pre><p><button class="boton claro" data-copiar="${esc(v.texto)}">Copiar texto</button> <button class="boton claro" data-acc="publicado" data-c="${esc(p.id)}" data-plat="${k}">Ya lo publiqué</button></p>`:`<p>${v.partes.length} historias · enlace: ${esc(v.enlace)}</p>`}`).join("")}</div>`).join(""):`<div class="tarjeta vacio">Ninguna producción tiene versiones todavía. Ábrela en <a href="#anuncios">Anuncios</a> y toca "Hacer versiones".</div>`}`
+  },
+  async analitica(){
+    const A=await api("/api/analitica");
+    return `<h1>Analítica</h1><p class="sub">Audiencia y clientes por separado: muchas vistas no son ventas.</p>
+    <div class="tarjeta" style="max-width:760px"><b>Registrar resultados de una publicación</b>
+      <label for="ra">Producción</label><select id="ra">${P.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join("")}</select>
+      <label for="rp">Plataforma</label><select id="rp"><option>instagram_reels</option><option>facebook_reels</option><option>tiktok</option><option>instagram_stories</option></select>
+      <div class="rejilla" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px">${["reproducciones","retencion","finalizacion","tiempo","compartidos","guardados","comentarios","visitas_perfil","seguidores","clics","conversaciones","pedidos"].map(m=>`<div><label for="m_${m}">${m.replace("_"," ")}${["retencion","finalizacion"].includes(m)?" %":m==="tiempo"?" (s)":""}</label><input id="m_${m}" inputmode="decimal"></div>`).join("")}</div>
+      <p style="margin-top:16px"><button class="boton" id="registrar">Guardar resultados</button> <button class="boton claro" data-acc="aprender">Actualizar aprendizaje</button></p></div>
+    <h2>Qué está funcionando</h2><div class="tarjeta">${A.reporte?`<pre style="max-height:none">${esc(A.reporte)}</pre>`:"<p class='vacio'>Registra al menos 2 publicaciones por formato y toca \"Actualizar aprendizaje\".</p>"}</div>`
+  },
+  async configuracion(){
+    const C=await api("/api/configuracion");
+    return `<h1>Configuración</h1><p class="sub">Las claves viven en el archivo .env de tu computadora. Aquí solo se ve si existen, nunca su valor.</p>
+    <div class="tarjeta" style="max-width:620px"><table>${Object.entries(C.claves).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v?"<span class='ok'>configurada</span>":"<span class='av'>falta</span>"}</td></tr>`).join("")}</table>
+    <p class="sub" style="margin-top:12px">Carpeta: ${esc(C.carpeta)} · Python ${esc(C.python)}</p></div>`
+  },
+};
+function detalle(p){
+  const f=p.ficha;
+  return `<p><a href="#anuncios" id="volver">← Todos los anuncios</a></p><h1>${esc(f?f.perfume.map(x=>x.nombre).join(" · "):p.nombre)}</h1>
+  <div class="etapas" aria-label="Etapa ${ETAPAS[p.indice]}">${ETAPAS.map((e,i)=>`<i class="${i<=p.indice?"si":""}" title="${e}"></i>`).join("")}</div>
+  <p class="sub">${ETAPAS[p.indice]} · ${p.duracion?p.duracion+" s":"sin video"}</p>
+  <div class="detalle"><div>${p.video?`<video controls preload="metadata" src="${arch(p.video)}" ${p.portada?`poster="${arch(p.portada)}"`:""}></video>`:`<div class="tarjeta vacio">Sin video todavía</div>`}</div>
+  <div class="tarjeta">${f?`<table>
+    ${[["Objetivo",f.objetivo],["Público",f.publico],["Concepto",f.concepto],["Emoción",f.emocion],["Gancho",`${f.gancho.texto} (${f.gancho.tipo})`],["Otras opciones de gancho",f.ganchos_alternativos.map(g=>g.texto).join(" · ")],["Narrativa",f.narrativa],["Estilo visual",f.estilo_visual],["Música",f.musica],["Voz",`${f.voz.perfil}: ${f.voz.tono}`],["Duración",f.duracion_objetivo.join("-")+" s"],["CTA",f.cta],["Fuentes",(f.fuentes||[]).join(" · ")]].map(([a,b])=>`<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join("")}</table>`:`<p>Anuncio de familia hecho con <code>producir.py</code>.</p>`}
+    <p style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px">
+      <button class="boton claro" data-acc="producir" data-c="${esc(p.id)}" data-prueba="1">Producir prueba (gratis)</button>
+      <button class="boton" data-acc="producir" data-c="${esc(p.id)}">Producir con voz</button>
+      <button class="boton claro" data-acc="qc" data-c="${esc(p.id)}">Revisar calidad</button>
+      <button class="boton claro" data-acc="versiones" data-c="${esc(p.id)}">Hacer versiones</button>
+      <button class="boton ambar" data-acc="aprobar" data-c="${esc(p.id)}" ${p.qc&&p.qc.aprobado_qc?"":"disabled title='Primero debe pasar el control de calidad'"}>Aprobar</button></p>
+    ${p.errores.length?`<p class="mal">Último error: ${esc(p.errores[p.errores.length-1].error)}</p>`:""}</div></div>`
+}
+async function cargar(){[P,B]=await Promise.all([api("/api/producciones"),B?Promise.resolve(B):api("/api/biblioteca")])}
+async function ir(){
+  const m=(location.hash.slice(1)||"tablero").split("/")[0];
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.m===m));
+  await cargar();
+  $("#app").innerHTML=await (vistas[m]||vistas.tablero)();
+  if(m!=="anuncios")actual=null;
+}
+document.addEventListener("click",async e=>{
+  const n=e.target.closest("nav button");if(n){location.hash=n.dataset.m;return}
+  const fr=e.target.closest(".frasco");if(fr){actual=fr.dataset.id;location.hash="anuncios";ir();return}
+  if(e.target.id==="volver"){actual=null}
+  const c=e.target.closest("[data-copiar]");if(c){await navigator.clipboard.writeText(c.dataset.copiar);aviso("Texto copiado.");return}
+  const a=e.target.closest("[data-acc]");if(a&&!a.disabled){
+    if(a.dataset.acc==="producir"&&!a.dataset.prueba&&!confirm("Esto usa créditos de ElevenLabs solo en frases nuevas. ¿Producir con voz?"))return;
+    await accion({accion:a.dataset.acc,carpeta:a.dataset.c,prueba:!!a.dataset.prueba,plataforma:a.dataset.plat});ir();return}
+  if(e.target.id==="planear"){
+    const per=[...$("#per").selectedOptions].map(o=>+o.value);
+    const r=await accion({accion:"planear",perfumes:per,objetivo:$("#obj").value,formato:$("#fmt").value,guionista:$("#gui").value});
+    if(r.ok)location.hash="produccion";return}
+  if(e.target.id==="registrar"){
+    const metricas={};document.querySelectorAll("[id^=m_]").forEach(i=>metricas[i.id.slice(2)]=i.value);
+    await accion({accion:"registrar",carpeta:$("#ra").value,plataforma:$("#rp").value,metricas});return}
+});
+addEventListener("hashchange",ir);
+setInterval(()=>{if(location.hash==="#produccion")ir()},4000);
+ir();
+</script>
+</body>
+</html>
