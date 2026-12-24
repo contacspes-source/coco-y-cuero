@@ -122,6 +122,52 @@ function otraVez(pedidos: PedidoPropio[], perfil: Perfil): HTMLElement | null {
   );
 }
 
+/** Lo que ve quien acaba de crear su cuenta: qué tiene, cómo se juntan y qué se gana. */
+export function pasosDePresentacion(t: MiTarjeta, nombre: string): { titulo: string; cuerpo: HTMLElement[] }[] {
+  const regalo = regalosDisponibles(t)[0];
+  const llenos = regalo ? t.meta : t.sellos;
+  const muestra = (n: number, lista?: TarjetaSellos["lista"]) => h("div", { clase: "enlace-sellos" }, circulos(n, t.meta, lista));
+  const forma = (titulo: string, texto: string) => h("li", null, h("strong", null, titulo), h("span", null, texto));
+  return [
+    {
+      titulo: `${nombre}, esta es tu tarjeta`,
+      cuerpo: [
+        muestra(llenos, regalo ? [] : t.lista),
+        h(
+          "p",
+          { clase: "cta-texto" },
+          regalo
+            ? `¡Ya la llenaste! Tienes un decant gratis de hasta ${pesos.format(regalo.valor)}.`
+            : t.sellos
+              ? `Empiezas con ${t.sellos} de ${t.meta} sellos. Al juntar ${t.meta} te llevas un decant gratis.`
+              : `Junta ${t.meta} sellos y te llevas un decant gratis.`,
+        ),
+        h("p", { clase: "cta-texto" }, "Vive en tu cuenta: no hay nada que cargar ni que enseñar."),
+      ],
+    },
+    {
+      titulo: "Así juntas sellos",
+      cuerpo: [
+        h(
+          "ul",
+          { clase: "intro-formas" },
+          forma("Compra un decant", "Un sello por cada uno que pagas. Las botellas completas no suman."),
+          forma("Invita a un amigo", "Un sello cuando compra su primer decant. Tu enlace está en tu cuenta."),
+          forma("Crea tu cuenta", "Un sello, y ese ya lo hiciste."),
+        ),
+      ],
+    },
+    {
+      titulo: `Con ${t.meta}, tu decant es gratis`,
+      cuerpo: [
+        muestra(t.meta),
+        h("p", { clase: "cta-texto" }, "Vale el promedio de lo que pagaste por tus decants. Si eliges uno que cuesta más, solo pagas la diferencia."),
+        h("p", { clase: "cta-nota" }, "Los sellos se guardan 6 meses desde el último y el regalo, 60 días. ", h("a", { href: "/terminos.html#sellos", target: "_blank", rel: "noopener" }, "Ver las bases"), "."),
+      ],
+    },
+  ];
+}
+
 export function inicioDeCuenta(t: MiTarjeta, pedidos: PedidoPropio[], perfil: Perfil): HTMLElement[] {
   return [tarjeta(t, perfil), invitar(t), otraVez(pedidos, perfil)].filter((x): x is HTMLElement => x !== null);
 }

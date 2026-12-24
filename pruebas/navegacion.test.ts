@@ -60,6 +60,8 @@ describe("nombres de pantalla", () => {
     ["#/pedidos/41", "Pedido #41"],
     ["#/pedidos", "Pedidos"],
     ["#/rifas/3", "Rifa"],
+    ["#/rifas/participantes", "Participantes"],
+    ["#/rifas/participantes/c12", "Participante"],
     ["#/rifas", "Rifas"],
     ["#/compras/gastos", "Gastos"],
     ["#/compras/mercancia", "Recepción de productos"],

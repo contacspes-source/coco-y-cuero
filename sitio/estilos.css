@@ -1180,6 +1180,18 @@ html.con-hoja{overflow:hidden}
 .enlace-sellos{padding:16px;border-radius:22px;background:var(--ebano)}
 .enlace-sellos .casilla{border-color:rgba(248,241,232,.4);color:var(--caramelo)}
 .enlace-sellos .casilla.lleno{color:var(--ebano)}
+/* presentación de los sellos al crear la cuenta */
+.intro-avance{margin:0 0 6px;font-size:13.5px;color:var(--tinta-suave)}
+.hoja-cuerpo .cta-titulo:focus{outline:none}
+.intro-avance~.enlace-sellos{margin-top:16px}
+.enlace-sellos+.cta-texto{margin-top:18px}
+.intro-avance~.cta-nota{margin-bottom:22px}
+.intro-formas{margin:0 0 22px;padding:0;list-style:none}
+.intro-formas li{display:flex;flex-direction:column;gap:2px;padding:14px 0;border-top:1px solid var(--linea)}
+.intro-formas li:first-child{border-top:0}
+.intro-formas strong{font-family:var(--display);font-size:21px;font-weight:500}
+.intro-formas span{font-size:14.5px;color:var(--tinta-suave)}
+.intro-otros{display:flex;justify-content:space-between;margin-top:14px}
 .cta-bloque{padding:18px;border:1px solid var(--linea);border-radius:22px;background:var(--papel)}
 .cta-bloque h3{margin:0 0 4px;font-family:var(--display);font-size:23px;font-weight:500}
 .cta-bloque-texto{margin:0 0 14px;font-size:14.5px;color:var(--tinta-suave)}

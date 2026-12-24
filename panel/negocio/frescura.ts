@@ -76,7 +76,7 @@ export function crearFrescura(ahora: () => number = Date.now, vigencia = VIGENCI
  * Nombres de operaciones que solo LEEN. Todo lo demás se trata como un
  * cambio (ante la duda se recarga de más, nunca de menos).
  */
-const SOLO_LEE = /^(listar|ventas$|cargar|obtener|buscar|resumen|canales|proveedores|pedido$|notaDe|pedidosPendientes|haySesion|adminActual|alCambiar|fotosParaAjustar|movimientos|historial|disponible|conectada|logosDeMarca|hoyISO|rango$|validar|imprimir|conectar|desconectar)/;
+const SOLO_LEE = /^(listar|ventas$|cargar|obtener|buscar|resumen|comprasDe|ventasSinBoleto$|acta$|canales|proveedores|pedido$|notaDe|pedidosPendientes|haySesion|adminActual|alCambiar|fotosParaAjustar|movimientos|historial|disponible|conectada|logosDeMarca|hoyISO|rango$|validar|imprimir|conectar|desconectar)/;
 
 export const esLectura = (nombre: string): boolean => SOLO_LEE.test(nombre);
 

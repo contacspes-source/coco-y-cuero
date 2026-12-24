@@ -74,7 +74,7 @@ export function pantallaControl({ datos, compras, faltantes, nueva, abrir }: Opc
     "header",
     { clase: "vista-cabecera" },
     h("div", null, h("h1", null, "Rifas"), h("p", { clase: "vista-sub" }, "Lo que falta hacer, tus rifas y sus cuentas.")),
-    h("div", { clase: "vista-acciones" }, botonNueva("＋ Nueva rifa")),
+    h("div", { clase: "vista-acciones" }, datos.boletos.length ? h("a", { clase: "boton boton-fantasma", href: "#/rifas/participantes" }, "Participantes") : null, botonNueva("＋ Nueva rifa")),
   );
   if (!datos.rifas.length) {
     return [

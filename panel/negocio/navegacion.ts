@@ -86,6 +86,8 @@ export function tituloDeRuta(ruta: string): string {
   if (r === "#/vitrina/transferencia") return "Transferencia";
   if (r === "#/vitrina") return "Vitrina";
   if (r === "#/rifas/nueva") return "Nueva rifa";
+  if (r === "#/rifas/participantes") return "Participantes";
+  if (r.startsWith("#/rifas/participantes/")) return "Participante";
   if (/^#\/rifas\/\d+$/.test(r)) return "Rifa";
   if (r.startsWith("#/rifas")) return "Rifas";
   if (r.startsWith("#/preventa/nueva")) return "Nueva cotización";

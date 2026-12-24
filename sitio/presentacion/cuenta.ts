@@ -17,6 +17,7 @@ import {
   requiereDetalleDeCanal,
   etapasDe,
   esActivo,
+  tocaPresentarSellos,
   pedidosActivos,
   precioConBienvenida,
   primerNombre,
@@ -40,7 +41,7 @@ import {
 import { cuenta, enlaceAlAbrir, pideMiCuenta, vinoDeQr, vinoInvitadoCon } from "../negocio/servicio";
 import { CIUDADES, DESCUENTO_BIENVENIDA, OTRA_CIUDAD } from "../negocio/tienda";
 import { linkWhatsApp } from "./config";
-import { circulos, inicioDeCuenta } from "./sellos";
+import { circulos, inicioDeCuenta, pasosDePresentacion } from "./sellos";
 import { medirApartado } from "./medicion";
 import { abrirHoja, cerrarHoja, guardaDeCierre, type Hoja } from "./hoja";
 
@@ -230,7 +231,7 @@ async function prepararSesion() {
       abrirEntrar(undefined, "Ese enlace ya venció o ya se usó. Entra con tu correo y contraseña.");
     } else if (sesion) {
       avisar(`¡Cuenta confirmada! Bienvenido, ${nombreCorto()}.`, "exito");
-      void abrirMiCuenta();
+      void abrirMiCuenta("inicio", true);
     } else {
       // el enlace se abrió en otro navegador o dispositivo: la cuenta ya
       // quedó confirmada, pero la sesión no se pudo crear aquí
@@ -430,7 +431,7 @@ function pintarRegistroCorto(hoja: Hoja, codigo: string, r: EnlaceRevisado, hola
               }
               await refrescarSesion();
               avisar("¡Listo! Tu tarjeta quedó guardada.", "exito");
-              void abrirMiCuenta();
+              void abrirMiCuenta("inicio", true);
             },
             (e) =>
               esDe(e, "duplicado")
@@ -964,7 +965,7 @@ export async function abrirRegistro(continuar?: () => void, invitadoPor?: string
               await refrescarSesion();
               avisar(r.conEnlace ? "¡Bienvenido! Tu cuenta quedó unida a tus compras de la tienda." : "¡Bienvenido a Coco & Cuero!", "exito");
               if (continuar) continuar();
-              else abrirMiCuenta();
+              else void abrirMiCuenta("inicio", true);
             }
           }, (e) => {
             // ya tiene cuenta: llevarlo a entrar o a recuperar su contraseña
@@ -1229,7 +1230,8 @@ function formularioDatos(perfil: Perfil, canales: { id: number; nombre: string }
 
 type Pestana = "inicio" | "pedidos" | "datos";
 
-export async function abrirMiCuenta(pestana: Pestana = "inicio") {
+/** `recienCreada`: antes de su cuenta ve cómo funciona la tarjeta de sellos. */
+export async function abrirMiCuenta(pestana: Pestana = "inicio", recienCreada = false) {
   const hoja = abrirHoja({ etiqueta: "Mi cuenta", clase: "hoja-angosta" });
   hoja.pintar(h("p", { clase: "cta-texto" }, "Cargando tu cuenta…"));
   await prepararSesion();
@@ -1255,7 +1257,55 @@ export async function abrirMiCuenta(pestana: Pestana = "inicio") {
     abrirEntrar();
     return;
   }
-  pintarCuenta(hoja, perfil, pedidos, canales, tarjeta, tarjeta ? pestana : pestana === "inicio" ? "pedidos" : pestana);
+  const dueno = perfil;
+  const verCuenta = () => pintarCuenta(hoja, dueno, pedidos, canales, tarjeta, tarjeta ? pestana : pestana === "inicio" ? "pedidos" : pestana);
+  if (tarjeta && dueno.activo && pestana === "inicio" && !yaVioSellos(dueno.numeroCliente) && (recienCreada || tocaPresentarSellos(tarjeta, new Date()))) {
+    recordarQueVioSellos(dueno.numeroCliente);
+    presentarSellos(hoja, tarjeta, dueno, verCuenta);
+  } else verCuenta();
+}
+
+// ------------------------------------------------------------ presentación de los sellos
+/** Se ve una vez por cliente en cada aparato. */
+const claveSellosVistos = (numeroCliente: number) => `sellos-vistos-${numeroCliente}`;
+let sellosVistos: number | null = null;
+function yaVioSellos(numeroCliente: number): boolean {
+  if (sellosVistos === numeroCliente) return true;
+  try {
+    return localStorage.getItem(claveSellosVistos(numeroCliente)) === "1";
+  } catch {
+    return false;
+  }
+}
+function recordarQueVioSellos(numeroCliente: number): void {
+  sellosVistos = numeroCliente;
+  try {
+    localStorage.setItem(claveSellosVistos(numeroCliente), "1");
+  } catch {
+    /* sin almacenamiento: al menos no se repite en esta visita */
+  }
+}
+
+function presentarSellos(hoja: Hoja, tarjeta: MiTarjeta, perfil: Perfil, terminar: () => void): void {
+  const pasos = pasosDePresentacion(tarjeta, primerNombre(perfil.nombre));
+  const pintar = (i: number) => {
+    const ultimo = i === pasos.length - 1;
+    const titulo = h("h2", { clase: "cta-titulo", tabindex: -1 }, pasos[i]!.titulo);
+    hoja.pintar(
+      h("p", { clase: "intro-avance" }, `${i + 1} de ${pasos.length}`),
+      titulo,
+      ...pasos[i]!.cuerpo,
+      h("button", { type: "button", clase: "boton boton-oscuro boton-ancho", al: { click: () => (ultimo ? terminar() : pintar(i + 1)) } }, ultimo ? "Ver mi tarjeta" : "Siguiente"),
+      h(
+        "div",
+        { clase: "intro-otros" },
+        i ? h("button", { type: "button", clase: "enlace", al: { click: () => pintar(i - 1) } }, "Atrás") : h("span"),
+        ultimo ? h("span") : h("button", { type: "button", clase: "enlace", al: { click: terminar } }, "Saltar"),
+      ),
+    );
+    titulo.focus();
+  };
+  pintar(0);
 }
 
 function pintarCuenta(hoja: Hoja, perfil: Perfil, pedidos: PedidoPropio[], canales: { id: number; nombre: string }[], tarjeta: MiTarjeta | null, pestana: Pestana) {

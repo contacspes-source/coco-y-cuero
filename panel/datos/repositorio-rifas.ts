@@ -68,6 +68,7 @@ export function aBoleto(x: Record<string, unknown>): BoletoRifa {
     apartadoEn: String(x.apartado_en),
     pagadoEn: texto(x.pagado_en),
     pedidoId: x.pedido_id === null || x.pedido_id === undefined ? null : num(x.pedido_id),
+    clienteId: x.cliente_id === null || x.cliente_id === undefined ? null : num(x.cliente_id),
   };
 }
 

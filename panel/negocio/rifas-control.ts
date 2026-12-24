@@ -116,7 +116,7 @@ export function textoEncontrados(r: Rifa, boletos: BoletoRifa[], maximo = 4): st
  * sirve para contar: no une a nadie en la base.
  */
 function personas(boletos: BoletoRifa[], compras: Compras): Map<string, Set<string>> {
-  const clienteDe = (b: BoletoRifa) => (b.pedidoId === null ? null : (compras?.get(b.pedidoId)?.clienteId ?? null));
+  const clienteDe = (b: BoletoRifa) => (b.pedidoId === null ? b.clienteId : (compras?.get(b.pedidoId)?.clienteId ?? null));
   const porTelefono = new Map<string, number>();
   for (const b of boletos) {
     const c = clienteDe(b);
