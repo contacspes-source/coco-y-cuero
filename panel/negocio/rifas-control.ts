@@ -5,7 +5,7 @@
  */
 import type { BoletoRifa, CompraDeBoleto, DatosRifas, Rifa } from "../../compartido/tipos";
 import { sinAcentos } from "../../compartido/texto";
-import { boletosDe, fmtFechaSorteo, fmtNumero, repartirParticipacion, resumenRifa, textoVentasSinBoleto } from "./rifas";
+import { boletosDe, filaDeRifas, fmtFechaSorteo, fmtNumero, repartirParticipacion, resumenRifa, textoVentasSinBoleto } from "./rifas";
 
 type Compras = ReadonlyMap<number, CompraDeBoleto> | null;
 
@@ -62,6 +62,12 @@ export function pendientesDeRifas(datos: DatosRifas, compras: Compras, faltantes
       agregar(reparto.participa.length ? `${porque}: ya la puedes sortear.` : `${porque}, pero todavía no participa ningún boleto.`, "sorteo", true);
     } else if (situacion === "proxima") {
       agregar(dias === 1 ? "Se sortea mañana." : `Se sortea en ${dias} días.`, "sorteo");
+    }
+    // sin una siguiente lista, al llenarse las ventas se quedan sin boleto
+    if (r.automatica && filaDeRifas(datos, r.automatica).length === 1) {
+      const libres = r.boletos - boletos.length;
+      if (libres <= 0) agregar("Prepara la siguiente: las ventas nuevas se quedan sin boleto.", "boletos", true);
+      else if (libres <= Math.max(3, Math.ceil(r.boletos * 0.1))) agregar(`${libres === 1 ? "Queda 1 boleto" : `Quedan ${libres} boletos`}: prepara la siguiente para no parar.`, "boletos", true);
     }
     // antes de eso es normal que falte entregar: no hace falta avisarlo
     if (situacion !== "abierta" && reparto.sin_entregar.length) {

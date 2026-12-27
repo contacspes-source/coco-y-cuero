@@ -126,6 +126,12 @@ En Rifas → Nueva rifa, «Automática: cada body mist vendido» da un boleto po
 
 Requiere aplicar una vez `supabase/migrations/20261224000000_043_rifa_de_body_mist.sql` en el SQL Editor (después de la 040; no depende de la 041 ni de la 042). Sin ella todo sigue igual y, al crear esa rifa, el panel avisa que falta la 043.
 
+## Dejar lista la siguiente rifa (Panel → Rifas)
+
+En una rifa automática abierta, «Preparar la siguiente» crea la que sigue. Las ventas llenan primero la actual y, cuando ya no hay lugar, entran solas a la siguiente, aunque se llene a la mitad de una venta. Puede haber dos abiertas por tipo (decants, botellas, body mist): para preparar otra, primero sortea la actual. El sorteo siempre lo haces tú. «Por hacer» avisa cuando quedan pocos boletos y no hay siguiente.
+
+Requiere aplicar una vez `supabase/migrations/20261227120000_051_siguiente_rifa.sql` en el SQL Editor, después de la 050. Sin ella, el panel avisa que ya hay una rifa abierta.
+
 ## Quién participa en una rifa (Panel → Rifas)
 
 - Participan los boletos pagados. Si el boleto viene de una compra, participa cuando la entregas, aunque la deban. Una compra sin entregar guarda su número.

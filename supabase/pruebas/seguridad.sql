@@ -1150,11 +1150,13 @@ begin
 
   perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
   set local role authenticated;
-  -- rifa de decants de 2 boletos, gratis con la compra; no se puede otra abierta
+  -- rifa de decants de 2 boletos, gratis con la compra; se puede la siguiente, no una tercera
   rf := public.guardar_rifa(null, 'Rifa decants', 'Decant 10 ml', null, 0, 0, 2, null, null, 'decant');
+  perform public.guardar_rifa(null, 'Decants siguiente', 'Decant', null, 0, 0, 50, null, null, 'decant');
   begin perform public.guardar_rifa(null, 'Otra decants', 'Decant', null, 0, 0, 50, null, null, 'decant'); r := 'CREO';
   exception when raise_exception then r := 'bloqueado'; end;
   r179 := r;
+  delete from public.rifa where nombre = 'Decants siguiente';
   -- una rifa normal sigue sin poder costar $0
   begin perform public.guardar_rifa(null, 'Rifa normal', 'Perfume', null, 0, 0, 10); r := 'CREO';
   exception when raise_exception then r := 'bloqueado'; end;
@@ -1174,7 +1176,7 @@ begin
   reset role;
 
   insert into _p values (178,'cliente pide boleto por venta','bloqueado',r178);
-  insert into _p values (179,'dos rifas automáticas de decants abiertas','bloqueado',r179);
+  insert into _p values (179,'tres rifas automáticas de decants abiertas','bloqueado',r179);
   insert into _p values (180,'rifa normal con boleto de $0','bloqueado',r180);
   insert into _p values (181,'venta de decant da un boleto pagado, una vez','boleto 1 1 ya_tenia 1',
     r181 || (select case when count(*) = 1 and bool_and(pagado) and bool_and(nombre = (select nombre from public.cliente where id = beto)) then '' else ' MAL' end
@@ -2025,10 +2027,12 @@ begin
 
   set local role authenticated;
   rm := public.guardar_rifa(null, 'Rifa mist', 'Body mist', null, 0, 0, 2, null, null, 'body_mist');
+  perform public.guardar_rifa(null, 'Mist siguiente', 'Body mist', null, 0, 0, 50, null, null, 'body_mist');
   begin perform public.guardar_rifa(null, 'Otra mist', 'Body mist', null, 0, 0, 50, null, null, 'body_mist'); r := 'CREO';
   exception when raise_exception then r := 'bloqueado'; end;
+  delete from public.rifa where nombre = 'Mist siguiente';
   reset role;
-  insert into _p values (401,'dos rifas de body mist abiertas','bloqueado',r);
+  insert into _p values (401,'tres rifas de body mist abiertas','bloqueado',r);
 
   set local role authenticated;
   j := public.boleto_por_venta(vm2);
@@ -3231,6 +3235,62 @@ begin
   begin perform public.seguimiento_pendiente(); r := r || ' VIO'; exception when insufficient_privilege then r := r || ' no'; end;
   reset role;
   insert into _p values (511,'un cliente o un anónimo no ven ni preparan seguimiento','no no no no', r);
+end $$;
+
+-- ------------------------------------------------------------- 051 siguiente rifa automática
+do $$
+declare beto bigint; pf bigint; r1 bigint; r2 bigint; v bigint[] := '{}'; x bigint; r text; j jsonb; i integer; antes integer;
+        c_admin text := '{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}';
+begin
+  reset role;
+  update public.rifa set estado = 'cancelada', cancelacion_motivo = 'prueba' where automatica is not null and estado = 'abierta';
+  select id into beto from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  select pr.id into pf from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id where pe.tipo <> 'Body mist' order by pr.id limit 1;
+  perform set_config('request.jwt.claims', c_admin, true);
+  select public.guardar_rifa(null, 'Actual', 'Khamrah', null, 0, 0, 2, null, null, 'decant') into r1;
+  select public.guardar_rifa(null, 'Siguiente', 'Asad', null, 0, 0, 3, null, null, 'decant') into r2;
+  begin perform public.guardar_rifa(null, 'Tercera', 'Otro', null, 0, 0, 3, null, null, 'decant'); r := 'CREO'; exception when raise_exception then r := 'no'; end;
+  -- editar cualquiera de las dos sigue funcionando, y otro tipo no estorba
+  perform public.guardar_rifa(r1, 'Actual', 'Khamrah 100', null, 0, 0, 2, null, null, 'decant');
+  perform public.guardar_rifa(r2, 'Siguiente', 'Asad 100', null, 0, 0, 3, null, null, 'decant');
+  perform public.guardar_rifa(null, 'Botellas 051', 'Otro', null, 0, 0, 3, null, null, 'frasco');
+  insert into _p values (520,'se puede dejar lista la siguiente, pero no una tercera','no 2', r || ' ' || (select count(*) from public.rifa where automatica = 'decant' and estado = 'abierta'));
+
+  -- las que ya había en esta prueba no son parte del caso
+  select coalesce(sum(ventas), 0) into antes from public.ventas_sin_boleto() s where s.rifa_id in (r1, r2);
+  for i in 1..7 loop
+    insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (beto, pf, 'entregado', 60, 5) returning id into x;
+    v := v || x;
+  end loop;
+  insert into _p values (521,'las ventas sin boleto se cuentan una sola vez, en la actual','7',
+    (select string_agg((ventas - antes)::text, ',') from public.ventas_sin_boleto() s where s.rifa_id in (r1, r2)));
+  r := '';
+  for i in 1..3 loop
+    j := public.boleto_por_venta(v[i]);
+    r := r || (j->>'rifa') || ' ' || (j->>'numero') || ' ' || coalesce(j->>'siguiente', '-') || ' ';
+  end loop;
+  insert into _p values (522,'primero se llena la actual y la venta que sigue entra a la siguiente','Actual 1 Siguiente Actual 2 Siguiente Siguiente 1 - ', r);
+  j := public.boleto_por_venta(v[1]); r := (j->>'motivo') || ' ' || (j->>'rifa') || ' ' || (j->>'numero');
+  j := public.boleto_por_venta(v[3]); r := r || ' ' || (j->>'motivo') || ' ' || (j->>'rifa') || ' ' || (j->>'numero');
+  insert into _p values (523,'repetir una venta no da otro boleto en ninguna de las dos','ya_tenia Actual 1 ya_tenia Siguiente 1 3', r || ' ' || (select count(*) from public.rifa_boleto where rifa_id in (r1, r2)));
+  insert into _p values (524,'con la actual llena, las que faltan salen en la siguiente','4',
+    (select string_agg((ventas - antes)::text, ',') from public.ventas_sin_boleto() s where s.rifa_id = r2) || coalesce((select ' ' || ventas from public.ventas_sin_boleto() s where s.rifa_id = r1), ''));
+
+  -- se libera uno de la actual: ese número lo toma la próxima venta
+  perform public.liberar_boletos(r1, array[2], 'Prueba');
+  j := public.boleto_por_venta(v[4]); r := (j->>'rifa') || ' ' || (j->>'numero');
+  insert into _p values (525,'un número que se libera en la actual se vuelve a dar antes de seguir','Actual 2', r);
+
+  -- sortear la actual no mueve la siguiente, y ya se puede preparar otra
+  perform public.sortear_rifa(r1);
+  j := public.boleto_por_venta(v[5]); r := (j->>'rifa') || ' ' || (j->>'numero');
+  j := public.boleto_por_venta(v[1]); r := r || ' ' || (j->>'motivo');
+  perform public.guardar_rifa(null, 'Tercera', 'Otro', null, 0, 0, 2, null, null, 'decant');
+  insert into _p values (526,'sorteada la actual, la siguiente sigue llenándose y se puede preparar otra','Siguiente 2 ya_participo', r);
+  perform public.boleto_por_venta(v[6]);
+  update public.rifa set estado = 'cancelada', cancelacion_motivo = 'prueba' where nombre = 'Tercera' and estado = 'abierta';
+  j := public.boleto_por_venta(v[7]);
+  insert into _p values (527,'sin lugar en ninguna, avisa que está llena','llena Siguiente', (j->>'motivo') || ' ' || (j->>'rifa'));
 end $$;
 
 select n, prueba, esperado, obtenido,

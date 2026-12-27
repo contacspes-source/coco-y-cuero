@@ -29,7 +29,7 @@ export function avisoRifa(a: RifaAbierta): HTMLElement {
     { clase: `rifa-aviso${a.libres === 0 ? " alerta" : ""}` },
     a.libres === 0
       ? `🎟️ La ${a.rifa.nombre} ya está llena: sortéala en Rifas y abre la siguiente.`
-      : `🎟️ ${a.rifa.nombre} abierta (${a.rifa.premio}): pon el nombre y WhatsApp del cliente y entra solo con su boleto. Quedan ${a.libres} de ${a.rifa.boletos}. Cuenta ${tipo.cada}.`,
+      : `🎟️ ${a.rifa.nombre} abierta (${a.rifa.premio}): pon el nombre y WhatsApp del cliente y entra solo con su boleto. Quedan ${a.libres} de ${a.rifa.boletos}${a.siguiente ? ` y después sigue la ${a.siguiente.nombre}` : ""}. Cuenta ${tipo.cada}.`,
   );
 }
 

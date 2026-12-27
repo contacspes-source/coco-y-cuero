@@ -26,6 +26,8 @@ import {
   rifaAutomaticaNueva,
   rifaNueva,
   rifaSiguiente,
+  siguienteDe,
+  esperaA,
   textoBoletoDeVenta,
   textoBoletosDeVentas,
   textoCompra,
@@ -373,7 +375,7 @@ describe("rifa de body mist", () => {
 
   test("el body mist entra en su rifa; sin ella, en la de botellas", () => {
     const todas = rifasAbiertas({ rifas: [frasco, mist, decant], boletos: [boleto(1, { rifaId: 3 })] });
-    expect(rifaQueToca(todas, MIST)).toEqual({ rifa: mist, libres: 49 });
+    expect(rifaQueToca(todas, MIST)).toEqual({ rifa: mist, libres: 49, libresEnTotal: 49, siguiente: null });
     expect(rifaQueToca(todas, BOTELLA)?.rifa.id).toBe(2);
     expect(rifaQueToca(todas, DECANT)?.rifa.id).toBe(4);
     expect(rifaQueToca(rifasAbiertas({ rifas: [frasco], boletos: [] }), MIST)?.rifa.id).toBe(2);
@@ -506,15 +508,15 @@ describe("clientes que ya compraron antes de la rifa automática", () => {
       return this.respuestas.shift() ?? null;
     }
   }
-  const dado: BoletoDeVenta = { motivo: "boleto", rifaId: 1, rifa: "Rifa de decants", premio: "x", numero: 1, boletos: 50, libres: 49 };
+  const dado: BoletoDeVenta = { motivo: "boleto", rifaId: 1, rifa: "Rifa de decants", premio: "x", numero: 1, boletos: 50, libres: 49, siguiente: null };
 
   test("da un boleto por venta en orden y para si se llena", async () => {
     const repo = new RepoConVentas([dado, { ...dado, motivo: "ya_tenia" }, dado, { motivo: "llena", rifaId: 1, rifa: "Rifa de decants" }]);
     const x = await new ServicioRifas(repo).boletosPorVentasAnteriores([10, 11, 12, 13, 14]);
-    expect(x).toEqual({ dados: 2, sinLugar: 2 });
+    expect(x).toEqual({ dados: 2, sinLugar: 2, rifas: ["Rifa de decants"] });
     expect(repo.llamadas.map((l) => l.args[0])).toEqual([10, 11, 12, 13]);
-    expect(textoVentasAnteriores(auto, x)).toEqual({ texto: "2 clientes entraron a la Rifa navideña. Se llenó: 2 ya no alcanzaron. Sortéala y abre la siguiente.", alerta: true });
-    expect(textoVentasAnteriores(auto, { dados: 1, sinLugar: 0 }).texto).toBe("1 cliente entró a la Rifa navideña.");
+    expect(textoVentasAnteriores(auto, x)).toEqual({ texto: "2 clientes entraron a la Rifa de decants. Se llenó: 2 ya no alcanzaron. Sortéala y abre la siguiente.", alerta: true });
+    expect(textoVentasAnteriores(auto, { dados: 1, sinLugar: 0, rifas: [] }).texto).toBe("1 cliente entró a la Rifa navideña.");
   });
 
   test("al entregar un pedido: da su boleto solo si esa venta no tenía ya uno, en ninguna rifa", async () => {
@@ -699,5 +701,32 @@ describe("acta del sorteo", () => {
     expect(textoEvento({ ...e, tipo: "sorteada", motivo: null }, 20)).toBe("Se sorteó: ganó el 07");
     expect(textoEvento({ ...e, tipo: "cancelada", numero: null }, 20)).toBe("Se canceló: ya no quiso");
     expect([textoVentasSinBoleto(0), textoVentasSinBoleto(1)]).toEqual([null, "1 venta entregada se quedó sin su boleto."]);
+  });
+});
+
+describe("la siguiente rifa ya lista", () => {
+  const actual = rifa({ id: 2, nombre: "Actual", automatica: "decant", boletos: 2 });
+  const sigue = rifa({ id: 5, nombre: "Siguiente", automatica: "decant", boletos: 3 });
+  const con = (...boletos: ReturnType<typeof boleto>[]) => ({ rifas: [sigue, actual], boletos });
+
+  test("primero se llena la más vieja; llena, las ventas van a la siguiente", () => {
+    const mitad = con(boleto(1, { rifaId: 2 }));
+    expect(rifasAbiertas(mitad).decant).toEqual({ rifa: actual, libres: 1, libresEnTotal: 4, siguiente: sigue });
+    expect([siguienteDe(mitad, actual)?.id, siguienteDe(mitad, sigue), esperaA(mitad, sigue)?.id, esperaA(mitad, actual)]).toEqual([5, null, 2, null]);
+    const llena = con(boleto(1, { rifaId: 2 }), boleto(2, { rifaId: 2 }));
+    expect(rifasAbiertas(llena).decant).toMatchObject({ rifa: sigue, libres: 3, siguiente: null });
+    expect(esperaA(llena, sigue)).toBeNull();
+    // las dos llenas: avisa con la última
+    const dos = con(...[1, 2].map((n) => boleto(n, { rifaId: 2 })), ...[1, 2, 3].map((n) => boleto(n, { rifaId: 5 })));
+    expect(rifasAbiertas(dos).decant).toMatchObject({ rifa: sigue, libres: 0, libresEnTotal: 0 });
+  });
+
+  test("una venta que cruza de una a otra dice qué números le tocaron en cada una", () => {
+    const b = (rifa_id: number, rifa: string, numero: number, libres: number, siguiente: string | null = null) => aBoletoDeVenta({ motivo: "boleto", rifa_id, rifa, premio: "x", numero, boletos: 100, libres, siguiente });
+    expect(textoBoletosDeVentas([b(2, "Actual", 100, 0, "Siguiente"), b(5, "Siguiente", 1, 99), b(5, "Siguiente", 2, 98)])).toEqual({
+      texto: "🎟️ Entró a la Actual con 1 boleto: 100; y a la Siguiente con 2 boletos: 001, 002. ¡Ya se llenó la Actual! Sortéala en Rifas.",
+      alerta: true,
+    });
+    expect(textoBoletoDeVenta(b(2, "Actual", 100, 0, "Siguiente"))?.texto).toContain("las próximas ventas entran a la Siguiente");
   });
 });

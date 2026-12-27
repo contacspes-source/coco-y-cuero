@@ -44,6 +44,7 @@ describe("por hacer", () => {
     const boletos = [boleto(1, { pedidoId: 5 }), boleto(2, { pedidoId: 6 })];
     expect(textos({ rifas: [rifa({ boletos: 2 })], boletos }, new Map([compra(5), compra(6, { estado: "comprado" })]))).toEqual([
       "Ya se llenó: ya la puedes sortear.",
+      "Prepara la siguiente: las ventas nuevas se quedan sin boleto.",
       "1 boleto espera a que entregues su compra para participar.",
     ]);
   });
@@ -116,4 +117,12 @@ describe("cuentas", () => {
     const compras = new Map([compra(5), compra(6, { creadoEn: "2026-12-12T18:00:00Z" }), compra(7, { clienteId: 2 }), compra(8, { clienteId: 2, estado: "cancelado" })]);
     expect(cuentasDeRifas({ rifas: [rifa()], boletos }, compras).gratuitas).toMatchObject({ boletos: 6, participantes: 3, repiten: 1, vendido: 3000 });
   });
+});
+
+test("pocos boletos sin siguiente: avisa que la prepares; con la siguiente lista ya no", () => {
+  const actual = rifa({ id: 1, boletos: 100 });
+  const boletos = Array.from({ length: 99 }, (_, i) => boleto(i + 1));
+  const avisa = (rifas: Rifa[]) => pendientesDeRifas({ rifas, boletos }, null, new Map(), "2026-12-27").filter((p) => p.texto.includes("prepara la siguiente")).map((p) => p.texto);
+  expect(avisa([actual])).toEqual(["Queda 1 boleto: prepara la siguiente para no parar."]);
+  expect(avisa([actual, rifa({ id: 2, boletos: 50 })])).toEqual([]);
 });

@@ -559,7 +559,7 @@ export type TipoRifaAutomatica = "decant" | "frasco" | "body_mist";
 
 /** Qué pasó al pedir el boleto de una venta. */
 export type BoletoDeVenta =
-  | { motivo: "boleto" | "ya_tenia"; rifaId: number; rifa: string; premio: string; numero: number; boletos: number; libres: number }
+  | { motivo: "boleto" | "ya_tenia"; rifaId: number; rifa: string; premio: string; numero: number; boletos: number; libres: number; /** la rifa que recibe las ventas cuando esta se llena */ siguiente: string | null }
   | { motivo: "llena"; rifaId: number; rifa: string }
   /** no_participa: el cliente no quiso. ya_participo: esa venta ya dio su boleto en otra rifa. regalo: decant de la tarjeta de sellos. */
   | { motivo: "sin_rifa" | "mostrador" | "cancelada" | "no_participa" | "ya_participo" | "regalo" };
