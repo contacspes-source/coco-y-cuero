@@ -4,8 +4,9 @@
  * Una sola pantalla, sin bajar:
  *   - Arriba buscas (marca o nombre). Sin escribir nada salen tus frascos
  *     abiertos; con los chips ves lo que tienes en existencia o todo.
- *   - En cada perfume tocas "Aa Solo nombre": se suma 1 a la lista (nada
- *     más el nombre). Tocar otra vez suma otra. "＄ Precios" es la etiqueta con el precio
+ *   - En cada perfume tocas "Aa Solo nombre": se suma 1 a la lista
+ *     (nombre, marca, logo de la tienda y sitio; sin ml, fecha ni precio).
+ *     Tocar otra vez suma otra. "＄ Precios" es la etiqueta con el precio
  *     de cada tamaño de decant; "Precios de cada uno" pone una de
  *     cada perfume que estás viendo. "🏷 Botella" es la de la botella
  *     sellada (precio del frasco); "Botellas en existencia" pone una por
@@ -103,7 +104,7 @@ function tamanosDecant(): number[] {
 function datosDe(r: { presentacionId: number; ml: number }): DatosDeEtiqueta | null {
   const x = buscar(r.presentacionId);
   if (!x) return null;
-  if (r.ml === ML_NOMBRE) return { nombre: nombreDeEtiqueta(x.p.id, x.p.nombre), ml: x.ml, soloNombre: true };
+  if (r.ml === ML_NOMBRE) return { nombre: nombreDeEtiqueta(x.p.id, x.p.nombre), marca: x.p.marca, ml: x.ml, logoMarca: logoDeMarca(x.p.marca), soloNombre: true };
   if (r.ml === ML_BOTELLA) {
     // botella sellada: el precio del frasco completo
     return {
@@ -407,7 +408,7 @@ export function seccionEtiquetasLote(): HTMLElement {
     );
   }
 
-  /** En la tarjeta: la etiqueta con nada más el nombre. */
+  /** En la tarjeta: la etiqueta con el diseño de la tienda, sin ml, fecha ni precio. */
   function botonNombre(o: Opcion): HTMLElement {
     const ya = lote.find((r) => r.presentacionId === o.presentacionId && r.ml === ML_NOMBRE)?.cantidad ?? 0;
     return h(
@@ -415,7 +416,7 @@ export function seccionEtiquetasLote(): HTMLElement {
       {
         type: "button",
         clase: `rapida-tam etq-tam etq-tam-precios etq-tam-nombre${ya ? " elegida" : ""}`,
-        title: "Etiqueta con solo el nombre del perfume",
+        title: "Nombre, marca, logo de Coco & Cuero y tu sitio; sin ml, fecha ni precio",
         "aria-label": `Agregar etiqueta con solo el nombre de ${o.p.nombre}`,
         al: { click: () => agregar({ presentacionId: o.presentacionId, ml: ML_NOMBRE, cantidad: 1 }) },
       },
@@ -759,7 +760,7 @@ export function seccionEtiquetasLote(): HTMLElement {
     chipsCampos,
     campoFecha,
     cajaLogos,
-    h("p", { clase: "campo-ayuda" }, "Lo que elijas aquí sale en las de precios y botella, y en la etiqueta al vender un decant. La de solo nombre no cambia."),
+    h("p", { clase: "campo-ayuda" }, "Lo que elijas aquí sale en las de precios y botella, y en la etiqueta al vender un decant. La de solo nombre siempre lleva nombre, marca, tu logo y tu sitio, sin ml, fecha ni precio."),
   );
 
   // ================================================== armar

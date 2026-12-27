@@ -141,7 +141,7 @@ export interface DatosDeEtiqueta {
   logoMarca?: string | null;
   /** si viene, es etiqueta de precios (un precio por tamaño de decant) y no lleva ml ni fecha */
   precios?: PrecioEnEtiqueta[];
-  /** nada más el nombre: ni marca, ni ml, ni fecha, ni precio, ni logo */
+  /** el diseño de la tienda con nada más el nombre: sin ml, fecha, precio ni concentración (ver camposSoloNombre) */
   soloNombre?: boolean;
 }
 
@@ -162,8 +162,18 @@ export const ML_PRECIOS = 0;
  */
 export const ML_BOTELLA = -1;
 
-/** Y con este, la que lleva SOLO el nombre del perfume, sin importar los campos elegidos. */
+/** Y con este, la de "Solo nombre": el diseño de Coco & Cuero sin ml, fecha ni precio. */
 export const ML_NOMBRE = -2;
+
+/**
+ * Qué lleva la de "Solo nombre" (Jorge, 2026-12-24): nombre, marca, el
+ * monograma y "Coco & Cuero · cocoycuero.com", siempre, sin importar los
+ * campos elegidos. Lo único que se respeta es cómo sale la marca: con su
+ * logo, o en letras si elegiste "Marca" y no "Logo de la marca".
+ */
+export function camposSoloNombre(c: CamposEtiqueta): CamposEtiqueta {
+  return { marca: true, logoMarca: c.logoMarca || !c.marca, concentracion: false, ml: false, fecha: false, precio: false, logo: true, tienda: true, sitio: true };
+}
 
 /** El precio de la botella como una sola columna: "100 ml · EDP" / "$950". Si es tester, lo dice ahí mismo. */
 export function precioDeBotella(ml: number, precio: number, tipo?: string | null, tester = false): PrecioEnEtiqueta[] {
@@ -183,9 +193,9 @@ export function preciosParaEtiqueta(decants: { ml: number; precio: number }[]): 
 const pesos = (n: number) => "$" + n.toLocaleString("es-MX", { maximumFractionDigits: 2 });
 
 /** Arma la etiqueta con los campos elegidos. `fecha` como Date o "AAAA-MM-DD". */
-export function armarEtiqueta(d: DatosDeEtiqueta, c: CamposEtiqueta, fecha: Date | string = new Date()): TextoEtiqueta {
+export function armarEtiqueta(d: DatosDeEtiqueta, elegidos: CamposEtiqueta, fecha: Date | string = new Date()): TextoEtiqueta {
+  const c = d.soloNombre ? camposSoloNombre(elegidos) : elegidos;
   const limpio = (t: string) => t.trim().replace(/\s+/g, " ");
-  if (d.soloNombre) return { nombre: limpio(d.nombre), detalle: "" };
   const nombre = limpio(`${d.nombre}${c.concentracion && d.tipo ? ` ${d.tipo}` : ""}`);
   const detalle = d.precios?.length ? "" : [
     c.ml ? fmtMl(d.ml) : null,
