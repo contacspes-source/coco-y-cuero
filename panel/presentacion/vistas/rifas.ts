@@ -31,6 +31,9 @@ import {
   NOMBRE_TIPO_AUTOMATICA,
   presentacionesBodyMist,
   rifaSiguiente,
+  esperaA,
+  siguienteDe,
+  filaDeRifas,
   textoNoParticipan,
   textoVentasAnteriores,
   participacion,
@@ -62,6 +65,8 @@ let pestana: Pestana = "boletos";
 let ultimaAbierta: number | null = null;
 // el boleto que buscaste en el centro de control: se abre ya elegido
 let porVer: number | null = null;
+/** «Preparar la siguiente»: los datos con que se abre el formulario */
+let porPreparar: RifaEditable | null = null;
 
 const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
 
@@ -290,6 +295,7 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           const id = await servicios.rifas.guardar(r, apartados);
           avisar(base.id === null ? "Rifa creada." : "Rifa guardada.", "exito");
           alGuardar(id);
+          if (base.id === null) window.scrollTo({ top: 0 }); // en teléfono quedaba a media rejilla
         } catch (err) {
           if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
           else fallo(err);
@@ -300,12 +306,15 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   }
 
   function pintarNueva() {
+    // «Preparar la siguiente» la deja llena con los datos de la actual
+    const base = porPreparar;
+    porPreparar = null;
     vaciar(
       raiz,
       enlaceVolver("#/rifas"),
-      h("header", { clase: "vista-cabecera" }, h("div", null, h("h1", null, "Nueva rifa"), h("p", { clase: "vista-sub" }, "Después puedes cambiar todo mientras no la sortees."))),
+      h("header", { clase: "vista-cabecera" }, h("div", null, h("h1", null, base ? "Preparar la siguiente rifa" : "Nueva rifa"), h("p", { clase: "vista-sub" }, base ? "Cambia el premio si es otro. Empieza a llenarse sola cuando se acabe la actual." : "Después puedes cambiar todo mientras no la sortees."))),
       // ya creada: se muestra en lugar de "Nueva rifa" (atrás no regresa al formulario)
-      formularioRifa(rifaNueva(), [], (id) => navegar(`#/rifas/${id}`)),
+      formularioRifa(base ?? rifaNueva(), [], (id) => navegar(`#/rifas/${id}`)),
     );
   }
 
@@ -359,9 +368,23 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
           h("p", { clase: "vista-sub" }, [r.premio, comoEntran(r), r.estado === "sorteada" ? "ya sorteada" : r.estado === "cancelada" ? "cancelada" : fecha ? `sorteo el ${fecha}` : null].filter(Boolean).join(" · ")),
         ),
       ),
+      avisoSiguiente(r),
       pestanas,
       cuerpo,
     );
+  }
+
+  /** La fila de las automáticas: qué sigue cuando esta se llene, o a cuál espera. */
+  function avisoSiguiente(r: Rifa): HTMLElement | null {
+    if (!r.automatica || r.estado !== "abierta") return null;
+    const ir = (x: Rifa) => h("a", { clase: "enlace", href: `#/rifas/${x.id}` }, x.nombre);
+    const antes = esperaA(datos, r);
+    if (antes) return h("p", { clase: "rifa-aviso" }, "Ya está lista. Empieza a llenarse sola cuando se llene la ", ir(antes), ".");
+    const sigue = siguienteDe(datos, r);
+    if (sigue) return h("p", { clase: "rifa-aviso" }, "Cuando se llene, las ventas entran solas a la ", ir(sigue), ".");
+    if (filaDeRifas(datos, r.automatica).length > 1) return null; // la anterior ya se llenó y falta sortearla
+    const boton = h("button", { type: "button", clase: "boton boton-primario boton-chico", al: { click: () => { porPreparar = rifaSiguiente(r); abrir("nueva"); } } }, "Preparar la siguiente");
+    return h("div", { clase: "rifa-aviso rifa-preparar" }, h("span", null, `Deja lista la siguiente y, al llenarse esta, las ventas de ${NOMBRE_TIPO_AUTOMATICA[r.automatica].plural} pasan solas a ella.`), boton);
   }
 
   function kpis(r: Rifa, b: BoletoRifa[]): HTMLElement {
@@ -700,6 +723,9 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
   function seccionVentasAnteriores(r: Rifa, b: BoletoRifa[]): HTMLElement {
     const tipo = NOMBRE_TIPO_AUTOMATICA[r.automatica!];
     const libres = resumenRifa(r, b).libres;
+    const espera = esperaA(datos, r);
+    const sigue = siguienteDe(datos, r);
+    const enTotal = libres + (sigue ? resumenRifa(sigue, boletosDe(datos, sigue.id)).libres : 0);
     const faltan = textoVentasSinBoleto(faltantes.get(r.id) ?? 0);
     const cuerpo = h("div", { clase: "rifa-anteriores-cuerpo" });
     const abrirLista = h("button", { type: "button", clase: "boton boton-fantasma" }, "Ver clientes que ya me compraron");
@@ -716,8 +742,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
       cuerpo,
     );
     vaciar(cuerpo, abrirLista);
-    if (libres === 0) {
-      vaciar(cuerpo, h("p", { clase: "panel-ayuda" }, "La rifa ya está llena: sortéala y abre la siguiente."));
+    if (espera || libres === 0) {
+      vaciar(cuerpo, h("p", { clase: "panel-ayuda" }, espera ? `Primero se llena la ${espera.nombre}: hazlo desde ahí.` : sigue ? `La rifa ya está llena: hazlo desde la ${sigue.nombre}.` : "La rifa ya está llena: prepara la siguiente y hazlo desde ahí."));
       return caja;
     }
 
@@ -783,8 +809,8 @@ export function vistaRifas(abierta: number | "nueva" | null, navegar: (ruta: str
 
       const pintarResumen = () => {
         const n = elegidas.size;
-        vaciar(resumen, h("span", null, `${n} de ${ventas.length} elegidas · quedan ${libres} boletos libres`));
-        if (n > libres) resumen.append(h("span", { clase: "campo-error", role: "alert" }, ` · solo alcanzan ${libres}; entran los primeros`));
+        vaciar(resumen, h("span", null, `${n} de ${ventas.length} elegidas · quedan ${enTotal} boletos libres`));
+        if (n > enTotal) resumen.append(h("span", { clase: "campo-error", role: "alert" }, ` · solo alcanzan ${enTotal}; entran los primeros`));
         boton.textContent = n === 0 ? "Elige a quién darle boleto" : n === 1 ? "Darle su boleto" : `Darles boleto a ${n}`;
         boton.disabled = n === 0;
         todas.checked = n === ventas.length;

@@ -120,7 +120,7 @@ export function aBoletoDeVenta(x: Record<string, unknown>): BoletoDeVenta {
   switch (x.motivo) {
     case "boleto":
     case "ya_tenia":
-      return { motivo: x.motivo, rifaId: num(x.rifa_id), rifa: String(x.rifa), premio: String(x.premio), numero: num(x.numero), boletos: num(x.boletos), libres: num(x.libres) };
+      return { motivo: x.motivo, rifaId: num(x.rifa_id), rifa: String(x.rifa), premio: String(x.premio), numero: num(x.numero), boletos: num(x.boletos), libres: num(x.libres), siguiente: texto(x.siguiente) };
     case "llena":
       return { motivo: "llena", rifaId: num(x.rifa_id), rifa: String(x.rifa) };
     case "mostrador":

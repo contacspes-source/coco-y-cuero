@@ -652,16 +652,16 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
     const deCompra = rifas ? boletosDeCompra(rifas, c.pedidos) : { boletos: [], sinBoleto: [] as number[] };
     const sinRifa = casillaSinRifa(() => {});
     const boletosTexto = (n: number) => (n === 1 ? "1 boleto" : `${n} boletos`);
-    const avisosRifaEntrega = () => rifasDeLaCompra.map(({ rifa: rifaAbierta, libres }) => {
+    const avisosRifaEntrega = () => rifasDeLaCompra.map(({ rifa: rifaAbierta, libres, libresEnTotal, siguiente }) => {
       if (libres === 0) return h("p", { clase: "rifa-aviso alerta" }, `🎟️ La ${rifaAbierta.nombre} ya está llena: sortéala en Rifas y abre la siguiente.`);
       const n = piezas.filter((p) => rifaQueToca(abiertas, p)?.rifa === rifaAbierta).length;
       return h(
         "p",
-        { clase: `rifa-aviso${n > libres ? " alerta" : ""}` },
+        { clase: `rifa-aviso${n > libresEnTotal ? " alerta" : ""}` },
         `🎟️ ${rifaAbierta.nombre} abierta (${rifaAbierta.premio}): al entregar, ${nombre} entra con ${boletosTexto(n)}` +
           (n > 1 ? ` (uno por ${rifaAbierta.automatica === "body_mist" ? "body mist" : "perfume"})` : "") +
           `. Quedan ${libres} de ${rifaAbierta.boletos}.` +
-          (n > libres ? ` Solo alcanzan ${libres}: sortéala y abre la siguiente para darle los demás.` : "") +
+          (n > libresEnTotal ? ` Solo alcanzan ${libresEnTotal}: sortéala y abre la siguiente para darle los demás.` : n > libres && siguiente ? ` Los demás entran a la ${siguiente.nombre}.` : "") +
           (cliente && !cliente.telefono ? " No tiene WhatsApp guardado: agrégalo en Clientes para avisarle si gana." : ""),
       );
     });
@@ -677,7 +677,7 @@ export function vistaPreventa(pantalla: PantallaPreventa, navegar: (ruta: string
         for (const ids of ventasPorRifa(abiertas, ventas)) {
           const rifa = rifaQueToca(abiertas, ventas.find((v) => v.pedidoId === ids[0])!)!.rifa;
           const r = await servicios.rifas.boletosPorVentasAnteriores(ids);
-          if (r.dados > 0) avisar(`🎟️ ${nombre} entró a la ${rifa.nombre} con ${boletosTexto(r.dados)}.`, "exito");
+          if (r.dados > 0) avisar(`🎟️ ${nombre} entró a la ${r.rifas.join(" y a la ")} con ${boletosTexto(r.dados)}.`, "exito");
           if (r.sinLugar > 0) avisar(`La ${rifa.nombre} se llenó: ${r.sinLugar === 1 ? "faltó 1 boleto" : `faltaron ${r.sinLugar} boletos`}. Sortéala, abre la siguiente y dáselos desde aquí.`, "error");
         }
       } catch (e) {

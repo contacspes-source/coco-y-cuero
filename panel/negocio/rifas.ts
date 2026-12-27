@@ -29,24 +29,53 @@ export function rifaAutomaticaNueva(tipo: TipoRifaAutomatica): RifaEditable {
   return { ...rifaNueva(), nombre: `Rifa de ${NOMBRE_TIPO_AUTOMATICA[tipo].plural}`, precioBoleto: 0, boletos: 50, automatica: tipo };
 }
 
-/** La rifa automática abierta de ese tipo (solo puede haber una). */
+/** Las automáticas abiertas de ese tipo, en el orden en que se llenan: la actual y, si ya la preparaste, la siguiente. */
+export function filaDeRifas(datos: DatosRifas, tipo: TipoRifaAutomatica): Rifa[] {
+  return datos.rifas.filter((r) => r.automatica === tipo && r.estado === "abierta").sort((a, b) => a.id - b.id);
+}
+
+const libresDe = (datos: DatosRifas, r: Rifa): number => resumenRifa(r, boletosDe(datos, r.id)).libres;
+
+/** A la que entra hoy una venta de ese tipo: la más vieja con lugar (la misma regla que la base). Sin lugar en ninguna, la última. */
 export function rifaAutomaticaAbierta(datos: DatosRifas, tipo: TipoRifaAutomatica): Rifa | null {
-  return datos.rifas.find((r) => r.automatica === tipo && r.estado === "abierta") ?? null;
+  const fila = filaDeRifas(datos, tipo);
+  return fila.find((r) => libresDe(datos, r) > 0) ?? fila.at(-1) ?? null;
+}
+
+/** La que ya dejaste lista para cuando esta se llene. */
+export function siguienteDe(datos: DatosRifas, r: Rifa): Rifa | null {
+  if (!r.automatica || r.estado !== "abierta") return null;
+  return filaDeRifas(datos, r.automatica).find((x) => x.id > r.id) ?? null;
+}
+
+/** La que se tiene que llenar antes de que esta empiece. null = no espera a nadie. */
+export function esperaA(datos: DatosRifas, r: Rifa): Rifa | null {
+  if (!r.automatica || r.estado !== "abierta") return null;
+  return filaDeRifas(datos, r.automatica).find((x) => x.id < r.id && libresDe(datos, x) > 0) ?? null;
 }
 
 export interface RifaAbierta {
   rifa: Rifa;
   libres: number;
+  /** los de esta más los de la siguiente, si ya está lista */
+  libresEnTotal: number;
+  siguiente: Rifa | null;
 }
 export type RifasAbiertas = Record<TipoRifaAutomatica, RifaAbierta | null>;
 
 export const SIN_RIFAS_ABIERTAS: RifasAbiertas = { decant: null, frasco: null, body_mist: null };
 
-/** Las rifas automáticas abiertas, con los números que les quedan. */
+/** Las rifas automáticas a las que entran las ventas de hoy, con los números que les quedan. */
 export function rifasAbiertas(datos: DatosRifas): RifasAbiertas {
   const de = (tipo: TipoRifaAutomatica): RifaAbierta | null => {
     const rifa = rifaAutomaticaAbierta(datos, tipo);
-    return rifa ? { rifa, libres: resumenRifa(rifa, boletosDe(datos, rifa.id)).libres } : null;
+    if (!rifa) return null;
+    return {
+      rifa,
+      libres: libresDe(datos, rifa),
+      libresEnTotal: filaDeRifas(datos, tipo).reduce((n, r) => n + libresDe(datos, r), 0),
+      siguiente: siguienteDe(datos, rifa),
+    };
   };
   return { decant: de("decant"), frasco: de("frasco"), body_mist: de("body_mist") };
 }
@@ -88,7 +117,7 @@ export function nombreSiguiente(nombre: string): string {
   return m ? `${m[1]} #${Number(m[2]) + 1}` : `${nombre.trim()} #2`;
 }
 
-/** La siguiente igual, ya sorteada esta: mismo premio, boletos y tipo. */
+/** La siguiente igual: mismo premio, boletos y tipo. */
 export function rifaSiguiente(r: Rifa): RifaEditable {
   return { ...aEditable(r), id: null, nombre: nombreSiguiente(r.nombre).slice(0, 80), fechaSorteo: null };
 }
@@ -107,16 +136,21 @@ export function problemasPorRifa(abierta: Rifa | null, c: ClienteDeVenta): Probl
   return [];
 }
 
+type BoletoDado = Extract<BoletoDeVenta, { motivo: "boleto" | "ya_tenia" }>;
+
+/** "Quedan 43 de 50." o que se llenó y qué sigue. */
+function comoQuedo(b: BoletoDado): string {
+  if (b.libres > 0) return `Quedan ${b.libres} de ${b.boletos}.`;
+  return b.siguiente ? `¡Ya se llenó! Sortéala en Rifas; las próximas ventas entran a la ${b.siguiente}.` : "¡Ya se llenó! Sortéala en Rifas.";
+}
+
 /** Lo que se le dice a Jorge después de registrar la venta (null = nada que decir). */
 export function textoBoletoDeVenta(b: BoletoDeVenta | null): { texto: string; alerta: boolean } | null {
   if (!b) return null;
   switch (b.motivo) {
     case "boleto":
     case "ya_tenia":
-      return {
-        texto: `🎟️ Entró a la ${b.rifa} con el boleto ${fmtNumero(b.numero, b.boletos)}. ${b.libres === 0 ? "¡Ya se llenó! Sortéala en Rifas." : `Quedan ${b.libres} de ${b.boletos}.`}`,
-        alerta: b.libres === 0,
-      };
+      return { texto: `🎟️ Entró a la ${b.rifa} con el boleto ${fmtNumero(b.numero, b.boletos)}. ${comoQuedo(b)}`, alerta: b.libres === 0 };
     case "llena":
       return { texto: `La ${b.rifa} ya está llena: este cliente no entró. Sortéala en Rifas y abre la siguiente.`, alerta: true };
     default:
@@ -127,23 +161,25 @@ export function textoBoletoDeVenta(b: BoletoDeVenta | null): { texto: string; al
 /**
  * Lo que se le dice a Jorge cuando una venta de varios (decants o
  * perfumes) da un boleto por cada uno. Con uno solo es igual que
- * textoBoletoDeVenta.
+ * textoBoletoDeVenta. Si la rifa se llenó a la mitad de la venta, dice
+ * cuáles quedaron en cada una.
  */
 export function textoBoletosDeVentas(res: (BoletoDeVenta | null)[]): { texto: string; alerta: boolean } | null {
-  const dados = res.filter((b): b is Extract<BoletoDeVenta, { motivo: "boleto" | "ya_tenia" }> => b?.motivo === "boleto" || b?.motivo === "ya_tenia");
+  const dados = res.filter((b): b is BoletoDado => b?.motivo === "boleto" || b?.motivo === "ya_tenia");
   const llena = res.find((b): b is Extract<BoletoDeVenta, { motivo: "llena" }> => b?.motivo === "llena");
-  if (dados.length <= 1 && !(dados.length === 1 && llena)) return textoBoletoDeVenta(dados[0] ?? llena ?? null);
   if (dados.length === 0) return textoBoletoDeVenta(llena ?? null);
-  const ultimo = dados[dados.length - 1]!;
-  const numeros = dados.map((b) => fmtNumero(b.numero, b.boletos)).join(", ");
+  if (dados.length === 1 && !llena) return textoBoletoDeVenta(dados[0]!);
+  const porRifa = new Map<number, BoletoDado[]>();
+  for (const b of dados) porRifa.set(b.rifaId, [...(porRifa.get(b.rifaId) ?? []), b]);
+  const grupos = [...porRifa.values()];
+  const entro = `🎟️ Entró ${grupos.map((g) => `a la ${g[0]!.rifa} con ${g.length === 1 ? "1 boleto" : `${g.length} boletos`}: ${g.map((b) => fmtNumero(b.numero, b.boletos)).join(", ")}`).join("; y ")}.`;
   const faltaron = res.filter((b) => b?.motivo === "llena").length;
-  if (faltaron > 0) {
-    return { texto: `🎟️ Entró a la ${ultimo.rifa} con ${dados.length} boletos: ${numeros}. Se llenó: ${faltaron === 1 ? "faltó 1" : `faltaron ${faltaron}`}. Sortéala y abre la siguiente.`, alerta: true };
-  }
-  return {
-    texto: `🎟️ Entró a la ${ultimo.rifa} con ${dados.length} boletos: ${numeros}. ${ultimo.libres === 0 ? "¡Ya se llenó! Sortéala en Rifas." : `Quedan ${ultimo.libres} de ${ultimo.boletos}.`}`,
-    alerta: ultimo.libres === 0,
-  };
+  if (faltaron > 0) return { texto: `${entro} Se llenó: ${faltaron === 1 ? "faltó 1" : `faltaron ${faltaron}`}. Sortéala y abre la siguiente.`, alerta: true };
+  // el que dejó menos libres es el último que se dio
+  const ultimos = grupos.map((g) => g.reduce((u, b) => (b.libres < u.libres ? b : u)));
+  if (ultimos.length === 1) return { texto: `${entro} ${comoQuedo(ultimos[0]!)}`, alerta: ultimos[0]!.libres === 0 };
+  const llenas = ultimos.filter((b) => b.libres === 0);
+  return { texto: `${entro}${llenas.length ? ` ¡Ya se llenó la ${llenas.map((b) => b.rifa).join(" y la ")}! Sortéala en Rifas.` : ""}`, alerta: llenas.length > 0 };
 }
 
 export function aEditable(r: Rifa): RifaEditable {
@@ -513,12 +549,15 @@ export interface ResultadoVentasAnteriores {
   dados: number;
   /** ventas que se quedaron sin boleto porque la rifa se llenó */
   sinLugar: number;
+  /** a cuáles entraron, en orden (dos si una se llenó a la mitad) */
+  rifas: string[];
 }
 
 export function textoVentasAnteriores(r: Rifa, x: ResultadoVentasAnteriores): { texto: string; alerta: boolean } {
   const dados = x.dados === 1 ? "1 cliente entró" : `${x.dados} clientes entraron`;
-  if (x.sinLugar > 0) return { texto: `${dados} a la ${r.nombre}. Se llenó: ${x.sinLugar} ya no alcanzaron. Sortéala y abre la siguiente.`, alerta: true };
-  return { texto: `${dados} a la ${r.nombre}.`, alerta: false };
+  const donde = `a la ${x.rifas.length ? x.rifas.join(" y a la ") : r.nombre}`;
+  if (x.sinLugar > 0) return { texto: `${dados} ${donde}. Se llenó: ${x.sinLugar} ya no alcanzaron. Sortéala y abre la siguiente.`, alerta: true };
+  return { texto: `${dados} ${donde}.`, alerta: false };
 }
 
 export class ServicioRifas {
@@ -625,13 +664,17 @@ export class ServicioRifas {
   async boletosPorVentasAnteriores(pedidoIds: number[]): Promise<ResultadoVentasAnteriores> {
     if (pedidoIds.length === 0) throw new ErrorDeValidacion([{ campo: "ventas", mensaje: "Elige al menos un cliente." }]);
     let dados = 0;
+    const rifas = new Set<string>();
     for (let i = 0; i < pedidoIds.length; i++) {
       const b = await this.repo.boletoPorVenta(pedidoIds[i]!);
       if (!b) throw new ErrorDeValidacion([{ campo: "ventas", mensaje: "Falta aplicar en Supabase la migración 026 (rifas automáticas)." }]);
-      if (b.motivo === "llena") return { dados, sinLugar: pedidoIds.length - i };
-      if (b.motivo === "boleto") dados++;
+      if (b.motivo === "llena") return { dados, sinLugar: pedidoIds.length - i, rifas: [...rifas] };
+      if (b.motivo === "boleto") {
+        dados++;
+        rifas.add(b.rifa);
+      }
     }
-    return { dados, sinLugar: 0 };
+    return { dados, sinLugar: 0, rifas: [...rifas] };
   }
 
   /** numero null = al azar entre los que participan. Con número, `evidencia` dice de dónde salió. */

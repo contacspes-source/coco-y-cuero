@@ -4,7 +4,7 @@
  * pinta: las reglas viven en negocio/rifas-control.ts.
  */
 import type { CompraDeBoleto, DatosRifas, Rifa } from "../../../compartido/tipos";
-import { boletosDe, fmtFechaSorteo, fmtNumero, NOMBRE_TIPO_AUTOMATICA, repartirRifas, resumenRifa } from "../../negocio/rifas";
+import { boletosDe, esperaA, fmtFechaSorteo, fmtNumero, NOMBRE_TIPO_AUTOMATICA, repartirRifas, resumenRifa } from "../../negocio/rifas";
 import { buscarEnRifas, cuentasDeRifas, hoyEnMexico, pendientesDeRifas, situacionDe, textoEncontrados, type Encontrada, type Pendiente, type Situacion } from "../../negocio/rifas-control";
 import { estado } from "../estado";
 import { fmtPesos, h, vaciar } from "../ui";
@@ -125,6 +125,7 @@ export function pantallaControl({ datos, compras, faltantes, nueva, abrir }: Opc
     const fecha = fmtFechaSorteo(r.fechaSorteo);
     const ganador = r.ganador !== null ? b.find((x) => x.numero === r.ganador) : undefined;
     const sit = situacion.get(r.id)!;
+    const espera = esperaA(datos, r);
     const uno = hallados.length === 1 ? hallados[0]!.numero : undefined;
     return h(
       "button",
@@ -133,7 +134,7 @@ export function pantallaControl({ datos, compras, faltantes, nueva, abrir }: Opc
       h(
         "div",
         { clase: "rifa-tarjeta-texto" },
-        h("p", { clase: `renglon-marca${sit === "lista" ? " rifa-lista-ya" : ""}` }, r.estado === "cancelada" ? "Cancelada" : ROTULO[sit], fecha && r.estado === "abierta" ? ` · ${fecha}` : ""),
+        h("p", { clase: `renglon-marca${sit === "lista" ? " rifa-lista-ya" : ""}` }, r.estado === "cancelada" ? "Cancelada" : espera ? `Sigue de la ${espera.nombre}` : ROTULO[sit], fecha && r.estado === "abierta" ? ` · ${fecha}` : ""),
         h("p", { clase: "renglon-titulo" }, r.nombre),
         h(
           "p",

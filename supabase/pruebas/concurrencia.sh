@@ -88,5 +88,16 @@ nueva; R=$(rifa 0 "'frasco'")
 for k in 1 2; do panel "select public.boleto_por_venta($(venta 0));" >/dev/null & done; wait
 revisa "la misma venta dos veces da un boleto" "1" "$(sql -c "select count(*) from public.rifa_boleto where rifa_id = $R")"
 
+# 8 · dos ventas por el último lugar de la rifa actual, con la siguiente lista
+nueva; panel "select public.guardar_rifa(null, 'Actual', 'Premio', null, 0, 0, 2, null, null, 'frasco'); select public.guardar_rifa(null, 'Siguiente', 'Premio', null, 0, 0, 9, null, null, 'frasco');" >/dev/null
+panel "select public.boleto_por_venta($(venta 0));" >/dev/null
+for k in 1 2; do panel "select public.boleto_por_venta($(venta $k));" >/dev/null & done; wait
+revisa "dos ventas por el último boleto: una lo toma y la otra pasa a la siguiente" "Actual 1,Actual 2,Siguiente 1" "$(sql -c "select string_agg(r.nombre || ' ' || b.numero, ',' order by r.id, b.numero) from public.rifa_boleto b join public.rifa r on r.id = b.rifa_id")"
+
+# 9 · preparar la siguiente desde dos pestañas
+nueva; rifa 0 "'frasco'" >/dev/null
+for k in 1 2; do rifa 0 "'frasco'" >/dev/null & done; wait
+revisa "dos pestañas preparando la siguiente: solo queda una" "2" "$(sql -c "select count(*) from public.rifa where estado = 'abierta'")"
+
 psql -X -q -d postgres -c "drop database if exists $COPIA"
 [ $FALLAS -eq 0 ] && echo "Concurrencia: todo bien." || { echo "Concurrencia: $FALLAS fallas."; exit 1; }
