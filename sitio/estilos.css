@@ -208,6 +208,9 @@ svg{
   padding:0;border:0;background:none;cursor:pointer;color:var(--crema);font-size:13px;
   text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;
 }
+/* la letra no cambia: solo crece lo que se puede tocar */
+.promo-boton,.promo-enlace{position:relative}
+.promo-boton::before,.promo-enlace::before{content:"";position:absolute;inset:-13px -8px}
 .promo-boton{font-weight:500;text-decoration-color:var(--caramelo)}
 .promo-enlace{opacity:.8}
 .promo-boton:hover,.promo-enlace:hover{opacity:1;text-decoration-color:currentColor}
@@ -1342,7 +1345,7 @@ html.transicion-foto .ficha-foto img{transition:none;transform:none}
   .barra-filtros{display:inline-flex}
   .catalogo-cuerpo{grid-template-columns:minmax(0,1fr);padding-top:20px}
   .filtros-lado{display:none}
-  .atajos{display:flex}
+  .atajos{display:flex;flex-wrap:wrap}
 
   .seccion{padding:88px 0}
   .pasos{grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 32px}

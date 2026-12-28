@@ -1,3 +1,5 @@
+import { entradaParaAtras } from "./atras";
+
 /**
  * Menú del teléfono: una hoja que entra por la izquierda con las
  * secciones, la cuenta y el contacto. Es un <dialog>: el navegador
@@ -23,7 +25,10 @@ export function iniciarMenu(opciones: { abrir: HTMLButtonElement; menu: HTMLDial
   }
 
   abrir.addEventListener("click", () => {
-    if (!menu.open) menu.showModal();
+    if (!menu.open) {
+      entradaParaAtras();
+      menu.showModal();
+    }
     abrir.setAttribute("aria-expanded", "true");
   });
   cerrar.addEventListener("click", cerrarMenu);

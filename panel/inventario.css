@@ -162,7 +162,7 @@
   .inv-pestanas .pestana { flex: 1 1 0; min-width: 0; padding: 8px 4px; text-align: center; font-size: 13.5px; white-space: nowrap; }
   .inv-pestana-largo { display: none; }
   .inv-pestana-corto { display: inline; }
-  .inv-filtros { display: flex; overflow-x: auto; gap: 8px; margin: 0 -16px 14px; padding: 3px 16px 6px; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .inv-filtros { display: flex; overflow-x: auto; gap: 8px; margin: 0 -14px 14px; padding: 3px 14px 6px; scrollbar-width: none; scroll-snap-type: x proximity; }
   .inv-filtros::-webkit-scrollbar { display: none; }
   .inv-filtro { flex: none; min-width: 132px; padding: 10px 12px; scroll-snap-align: start; }
   .inv-filtro-valor { font-size: 24px; }

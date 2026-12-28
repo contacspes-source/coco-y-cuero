@@ -5,6 +5,7 @@
  */
 import { ErrorDeDatos, faltaPorMigrar, traducirError } from "../../compartido/errores";
 import { aTarjeta, type TarjetaSellos } from "../../compartido/lealtad";
+import { sinRepetir } from "../../compartido/sin-repetir";
 import { enlacePendiente, invitacionPendiente, olvidarEnlace, olvidarInvitacion, supabase } from "./supabase";
 
 export interface DatosDeRegistro {
@@ -404,13 +405,16 @@ export class RepositorioCuenta {
 
   async solicitar(presentacionId: number, ciudad: string | null, notas: string | null, direccion: string | null): Promise<number> {
     const db = await supabase();
-    const r = await db.rpc("solicitar_pedido", {
-      p_presentacion_id: presentacionId,
-      p_ciudad_entrega: ciudad,
-      p_notas: notas,
-      p_direccion: direccion,
+    const datos = { p_presentacion_id: presentacionId, p_ciudad_entrega: ciudad, p_notas: notas, p_direccion: direccion };
+    const { data } = await db.auth.getSession();
+    return sinRepetir({
+      huella: `solicitar_pedido ${data.session?.user.id ?? ""} ${JSON.stringify(datos)}`,
+      guardar: async () => Number(revisar(await db.rpc("solicitar_pedido", datos))),
+      buscar: async (desde) => {
+        const r = await db.from("pedido").select("id").eq("presentacion_id", presentacionId).eq("estado", "consultado").gte("creado_en", desde).order("id", { ascending: false });
+        return (revisar(r) as { id: number }[]).map((x) => Number(x.id));
+      },
     });
-    return Number(revisar(r));
   }
 
   async cancelar(pedidoId: number): Promise<void> {

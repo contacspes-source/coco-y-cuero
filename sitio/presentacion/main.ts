@@ -58,6 +58,7 @@ import { iniciarFiltros, type GrupoFiltro } from "./filtros";
 import { iniciarMenu } from "./menu";
 import { conPiso } from "./piso";
 import { iniciarPortada } from "./portada";
+import { entradaParaAtras } from "./atras";
 import { abrirHoja, cerrarHoja, hojaAbierta } from "./hoja";
 import { medirClicsFacebook, medirClicsInstagram, medirClicsSpes, medirClicsWhatsApp, medirVerPerfume } from "./medicion";
 
@@ -131,6 +132,7 @@ function abrirDetalle(p: PerfumePublico, empujar = true) {
   const hoja = abrirHoja({
     etiqueta: `${p.marca} ${p.nombre}`,
     clase: "hoja-detalle",
+    conDireccion: true,
     // la foto regresa volando a su tarjeta (si está a la vista)
     cerrarCon: (cerrarYa) => cerrarConFoto(tarjetasPorId.get(p.id)?.querySelector<HTMLElement>(".ficha-foto img") ?? null, cerrarYa),
     alCerrar: () => {
@@ -158,8 +160,16 @@ const TITULO = document.title;
 // atrás/adelante del navegador abre o cierra el detalle
 window.addEventListener("popstate", () => {
   const p = perfumeEnLaDireccion();
-  if (p) abrirDetalle(p, false);
-  else if (hojaAbierta()) cerrarHoja();
+  if (p) {
+    abrirDetalle(p, false);
+    return;
+  }
+  // un registro a medias que decidió no perder: la hoja sigue y Atrás también
+  if (hojaAbierta() && !cerrarHoja()) entradaParaAtras();
+  panel.cerrar();
+  menu.cerrar();
+  // la entrada anterior tiene los filtros de antes de abrir la hoja
+  if (location.pathname === "/") history.replaceState(history.state, "", `/${escribirFiltros(filtros)}${location.hash}`);
 });
 
 // ------------------------------------------------------------ tarjeta
@@ -289,7 +299,7 @@ let mostrar = POR_PAGINA;
 function cambiar(parcial: Partial<Filtros>) {
   filtros = { ...filtros, ...parcial };
   mostrar = POR_PAGINA;
-  history.replaceState(null, "", `${location.pathname}${escribirFiltros(filtros)}${location.hash}`);
+  history.replaceState(history.state, "", `${location.pathname}${escribirFiltros(filtros)}${location.hash}`);
   if (cargado) pintar();
 }
 
@@ -775,7 +785,7 @@ const cuentaBoton = $<HTMLButtonElement>("cuenta-boton");
 const cuentaCrear = document.getElementById("cuenta-crear") as HTMLButtonElement | null;
 const menuEntrar = $<HTMLButtonElement>("menu-entrar");
 const menuCrear = $<HTMLButtonElement>("menu-crear");
-iniciarMenu({ abrir: $<HTMLButtonElement>("menu-abrir"), menu: $<HTMLDialogElement>("menu"), cerrar: $<HTMLButtonElement>("menu-cerrar") });
+const menu = iniciarMenu({ abrir: $<HTMLButtonElement>("menu-abrir"), menu: $<HTMLDialogElement>("menu"), cerrar: $<HTMLButtonElement>("menu-cerrar") });
 // los botones del menú hacen lo mismo que los del encabezado
 menuEntrar.addEventListener("click", () => setTimeout(() => cuentaBoton.click(), 220));
 menuCrear.addEventListener("click", () => setTimeout(() => cuentaCrear?.click(), 220));

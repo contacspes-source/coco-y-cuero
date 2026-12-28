@@ -3293,6 +3293,34 @@ begin
   insert into _p values (527,'sin lugar en ninguna, avisa que está llena','llena Siguiente', (j->>'motivo') || ' ' || (j->>'rifa'));
 end $$;
 
+-- 052: entregar un pedido descuenta la pieza (y nunca dos veces)
+do $$
+declare cli bigint; pf bigint; a bigint; b bigint; c bigint; d bigint; r text;
+begin
+  perform set_config('request.jwt.claims','{"sub":"cccccccc-0000-0000-0000-000000000003","role":"authenticated"}', true);
+  select id into cli from public.cliente where auth_user_id = 'bbbbbbbb-0000-0000-0000-000000000002';
+  select id into pf from public.presentacion order by id limit 1;
+  insert into public.existencia (presentacion_id, piezas) values (pf, 2) on conflict (presentacion_id) do update set piezas = 2;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (cli, pf, 'comprado', 100) returning id into a;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado, decant_ml) values (cli, pf, 'comprado', 60, 5) returning id into b;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (cli, pf, 'comprado', 100) returning id into c;
+  insert into public.pedido (cliente_id, presentacion_id, estado, precio_pactado) values (cli, pf, 'comprado', 100) returning id into d;
+
+  update public.pedido set estado = 'entregado' where id = a;
+  select piezas || ' ' || (select count(*) from public.existencia_movimiento where pedido_id = a and motivo = 'venta' and cambio = -1) into r
+    from public.existencia where presentacion_id = pf;
+  insert into _p values (528,'entregar un pedido descuenta una pieza con su movimiento','1 1', r);
+  update public.pedido set estado = 'entregado' where id = b;
+  insert into _p values (529,'entregar un decant no descuenta frascos','1', (select piezas::text from public.existencia where presentacion_id = pf));
+  insert into public.existencia_movimiento (presentacion_id, cambio, queda, motivo, pedido_id) values (pf, -1, 1, 'venta', c);
+  update public.pedido set estado = 'entregado' where id = c;
+  insert into _p values (530,'si ya tenía su movimiento de venta, no se repite','1', (select piezas::text from public.existencia where presentacion_id = pf));
+  update public.existencia set piezas = 0 where presentacion_id = pf;
+  update public.pedido set estado = 'entregado' where id = d;
+  insert into _p values (531,'sin piezas (sobre pedido) se entrega y no queda en negativo','entregado 0 0',
+    (select estado from public.pedido where id = d) || ' ' || (select piezas from public.existencia where presentacion_id = pf) || ' ' || (select count(*) from public.existencia_movimiento where pedido_id = d));
+end $$;
+
 select n, prueba, esperado, obtenido,
        case when obtenido = esperado then 'OK' else 'FALLA' end as estado
 from _p order by n;

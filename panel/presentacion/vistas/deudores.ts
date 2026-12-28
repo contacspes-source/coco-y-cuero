@@ -74,8 +74,12 @@ export function vistaDeudores(alSesionVencida: () => void): HTMLElement {
               avisar(m >= d.debe ? `${d.nombre} quedó al corriente.` : `Abono de ${fmtPesos(m)} registrado${saldados ? ` (${saldados} ${saldados === 1 ? "perfume saldado" : "perfumes saldados"})` : ""}.`, "exito");
               abierto = null;
             } catch (err) {
-              if (err instanceof ErrorDeValidacion) marcarErrores(form, err.problemas);
-              else avisar(mensajeDe(err), "error");
+              if (err instanceof ErrorDeValidacion) {
+                // no se guardó nada: se queda lo escrito para corregirlo
+                marcarErrores(form, err.problemas);
+                return;
+              }
+              avisar(mensajeDe(err), "error");
               if (esDeSesion(err)) alSesionVencida();
             }
             // aunque falle a medias (varios pagos), se recarga para ver lo que sí quedó

@@ -3,6 +3,7 @@ import type { CambiosDePedido, ClienteAdmin, ClienteEditable, NuevoPedido, Pedid
 import type { RepositorioVentas } from "../panel/datos/contratos";
 import { ErrorDeValidacion } from "../panel/negocio/errores";
 import {
+  clienteConTelefono,
   duplicadosPorTelefono,
   ServicioVentas,
   advertenciaAlAvanzar,
@@ -425,6 +426,21 @@ describe("descuento y pagos", () => {
 
   test("descuento negativo", () =>
     expect(validarCambios({ precioPactado: 1000, anticipo: 0 }, { descuento: -5 }).map((x) => x.campo)).toEqual(["descuento"]));
+});
+
+describe("alta de un cliente con un WhatsApp que ya existe", () => {
+  const clientes = [
+    { id: 1, telefono: "3312345678", activo: false },
+    { id: 2, telefono: "+52 1 33 1234 5678", activo: true },
+    { id: 3, telefono: null, activo: true },
+  ];
+  test("lo encuentra aunque esté escrito de otra forma, sin contar bajas", () => {
+    expect(clienteConTelefono(clientes, "33 1234 5678")?.id).toBe(2);
+  });
+  test("sin teléfono o con uno nuevo no avisa", () => {
+    expect(clienteConTelefono(clientes, "")).toBeUndefined();
+    expect(clienteConTelefono(clientes, "3399998888")).toBeUndefined();
+  });
 });
 
 describe("duplicados por WhatsApp", () => {
