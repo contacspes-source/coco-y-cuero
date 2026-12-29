@@ -150,7 +150,7 @@ function graficaMeses(r: Reporte): HTMLElement {
   const dentro = (mes: string) => mes >= mesDesde && mes <= mesHasta;
 
   function dibujar() {
-    const ancho = Math.max(300, Math.round(caja.clientWidth));
+    const ancho = Math.max(240, Math.round(caja.clientWidth));
     const alto = 230;
     const izq = 46;
     const der = 8;

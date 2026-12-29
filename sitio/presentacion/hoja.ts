@@ -4,6 +4,7 @@
  * Esc y bloquear el fondo, que es lo accesible.
  */
 import { h, vaciar } from "../../compartido/dom";
+import { entradaParaAtras } from "./atras";
 import { icono } from "./iconos";
 
 let dialogo: HTMLDialogElement | null = null;
@@ -38,13 +39,14 @@ function cerrarSuave(d: HTMLDialogElement) {
   }, SALIDA_MS);
 }
 
-/** Cerrar respetando la guarda (Esc, fondo, ×, botón Atrás). */
-function intentarCerrar() {
-  if (!dialogo?.open) return;
-  if (antesDeCerrarActual && !antesDeCerrarActual()) return;
+/** Cerrar respetando la guarda (Esc, fondo, ×, botón Atrás). Devuelve false si la guarda no dejó. */
+function intentarCerrar(): boolean {
+  if (!dialogo?.open) return true;
+  if (antesDeCerrarActual && !antesDeCerrarActual()) return false;
   const d = dialogo;
-  if (cerrarConActual && !d.classList.contains("cerrando") && cerrarConActual(() => d.close())) return;
+  if (cerrarConActual && !d.classList.contains("cerrando") && cerrarConActual(() => d.close())) return true;
   cerrarSuave(d);
+  return true;
 }
 
 export interface Hoja {
@@ -62,6 +64,8 @@ export function abrirHoja(opciones: {
   antesDeCerrar?: () => boolean;
   /** cierre especial (ver cerrarConActual); false = cierre normal */
   cerrarCon?: (cerrarYa: () => void) => boolean;
+  /** la pantalla ya puso su propia dirección en el historial (un perfume) */
+  conDireccion?: boolean;
 }): Hoja {
   if (!dialogo) {
     const nuevo = h("dialog", { clase: "hoja" });
@@ -120,6 +124,7 @@ export function abrirHoja(opciones: {
   antesDeCerrarActual = opciones.antesDeCerrar ?? null;
   cerrarConActual = opciones.cerrarCon ?? null;
   if (!d.open) {
+    if (!opciones.conDireccion) entradaParaAtras();
     d.showModal();
     document.documentElement.classList.add("con-hoja");
   }
@@ -141,9 +146,9 @@ export function abrirHoja(opciones: {
   return { cuerpo, cerrar, pintar };
 }
 
-/** Cierra la hoja abierta; si tiene guarda (registro a medias), pregunta antes. */
-export function cerrarHoja(): void {
-  intentarCerrar();
+/** Cierra la hoja abierta; si tiene guarda (registro a medias), pregunta antes. Devuelve false si se quedó abierta. */
+export function cerrarHoja(): boolean {
+  return intentarCerrar();
 }
 
 /** Pone (o quita, con null) la guarda de la hoja abierta. */

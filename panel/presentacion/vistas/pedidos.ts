@@ -726,8 +726,9 @@ function panelPagos(p: PedidoAdmin, alCambiar: () => Promise<void>, alSesionVenc
                 "aria-label": `Borrar pago de ${fmtPesos(x.monto)}`,
                 al: {
                   click: async (e) => {
+                    const boton = e.currentTarget as HTMLButtonElement; // después del await ya es null
                     if (!(await confirmar({ titulo: "¿Borrar este pago?", texto: `${fmtPesos(x.monto)} en ${FORMAS_PAGO[x.forma]?.toLowerCase() ?? x.forma}. El saldo del pedido vuelve a subir.`, aceptar: "Borrar", peligro: true }))) return;
-                    await ejecutar(e.currentTarget as HTMLButtonElement, () => servicios.ventas.eliminarPago(x.id), "Pago borrado.");
+                    await ejecutar(boton, () => servicios.ventas.eliminarPago(x.id), "Pago borrado.");
                   },
                 },
               },

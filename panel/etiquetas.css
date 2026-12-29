@@ -95,7 +95,7 @@
 }
 @media (max-width: 680px) {
   .vista-decants > .vista-cabecera { display: none; }
-  .etq-rejilla { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .etq-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .etq-tarjeta { padding: 8px; gap: 6px; }
   .etq-foto { width: 36px; height: 36px; }
   .etq-tam { min-height: 42px; }
@@ -139,7 +139,7 @@
 .etq-precios-todos { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--tinta-suave); padding: 6px 10px; border-radius: var(--radio-chico); background: var(--crema); }
 .etq-tam-precios .rapida-tam-ml { font-size: 13px; white-space: nowrap; }
 /* Solo nombre a todo lo ancho y abajo Precios · Botella */
-.etq-tams:has(.etq-tam-precios) { grid-template-columns: repeat(2, 1fr); }
+.etq-tams:has(.etq-tam-precios) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .etq-tam-nombre { grid-column: 1 / -1; }
 
 /* ---------------------------------------------------------- módulo Etiquetas (#/etiquetas) */
@@ -161,3 +161,8 @@
 
 /* ---------------------------------------------------------- normales y tester */
 .etq-clases { margin: 0 0 8px; }
+
+/* teléfono chico: Precios y Botella no caben lado a lado */
+@media (max-width: 360px) {
+  .etq-tams:has(.etq-tam-precios) { grid-template-columns: minmax(0, 1fr); }
+}

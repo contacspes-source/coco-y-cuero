@@ -12,6 +12,7 @@
  */
 import { h, vaciar } from "../../compartido/dom";
 import { sinAcentos } from "../../compartido/texto";
+import { entradaParaAtras } from "./atras";
 import { icono } from "./iconos";
 
 export interface OpcionFiltro {
@@ -73,6 +74,7 @@ export function iniciarFiltros(opciones: {
   function abrirHoja() {
     if (lateral.matches || hoja.open) return;
     hoja.append(panel);
+    entradaParaAtras();
     hoja.showModal();
     document.documentElement.classList.add("con-filtros");
     abrir.setAttribute("aria-expanded", "true");
