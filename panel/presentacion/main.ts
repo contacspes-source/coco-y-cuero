@@ -23,6 +23,7 @@ import { vistaDeudores } from "./vistas/deudores";
 import { vistaReportes } from "./vistas/reportes";
 import { vistaCompras } from "./vistas/compras";
 import { vistaInventario } from "./vistas/inventario";
+import { vistaSurtir } from "./vistas/surtir";
 import { MENU, MENU_MOVIL, estaEnBarraMovil, rutaAjuste, rutaDeInventario, type EnlaceDeMenu } from "../negocio/navegacion";
 import { vistaDecants } from "./vistas/decants";
 import { pestanaDeEtiquetas, vistaEtiquetas } from "./vistas/etiquetas";
@@ -255,7 +256,7 @@ function loQueNecesita(ruta: string): (() => Promise<void>) | null {
   if (ruta === "#/deudores") return cargarFiados;
   if (/^#\/(clientes|venta|pedidos\/nuevo|preventa)/.test(ruta)) return asegurarClientes;
   // estas sí recorren el historial completo (ventas por perfume, por día…)
-  if (/^#\/(decants|inventario)/.test(ruta)) return asegurarVentas;
+  if (/^#\/(decants|inventario|surtir)/.test(ruta)) return asegurarVentas;
   return null;
 }
 
@@ -284,6 +285,8 @@ function pintarRuta(ruta: string, nueva: boolean, scroll: number) {
     vista = vistaPrecios(sesionVencida);
   } else if (inventario) {
     vista = vistaInventario(inventario.pestana, inventario.modo, inventario.presentacionId, sesionVencida);
+  } else if (ruta === "#/surtir") {
+    vista = vistaSurtir(sesionVencida);
   } else if (ruta === "#/decants") {
     vista = vistaDecants(sesionVencida);
   } else if (etiquetas) {

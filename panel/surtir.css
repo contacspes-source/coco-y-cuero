@@ -1,0 +1,71 @@
+/* Qué surtir (presentacion/vistas/surtir.ts) */
+.vista-surtir .vista-cabecera { align-items: flex-start; }
+.surtir-panel { padding: 20px; margin-bottom: 28px; background: var(--papel); border: 1px solid var(--linea); border-radius: 18px; }
+.surtir-controles { display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: flex-end; }
+.surtir-opciones { display: flex; flex-wrap: wrap; gap: 18px 32px; }
+.surtir-opcion { display: flex; flex-direction: column; gap: 6px; }
+.surtir-etiqueta { font-size: 13px; color: var(--tinta-suave); }
+.surtir-pesos { display: flex; align-items: center; gap: 6px; padding: 0 16px; min-height: 48px; width: 220px; border: 1px solid var(--linea-fuerte); border-radius: 999px; background: #fff; }
+.surtir-pesos:focus-within { border-color: var(--cuero); box-shadow: 0 0 0 2px var(--arena); }
+.surtir-pesos span { color: var(--tinta-suave); font-size: 18px; }
+.surtir-pesos input#surtir-presupuesto, .surtir-pesos input#surtir-presupuesto:focus { flex: 1; min-width: 0; width: 100%; border: 0; padding: 0; min-height: 0; background: none; box-shadow: none; outline: none; font-size: 20px; font-variant-numeric: lining-nums tabular-nums; }
+.surtir-chips { display: flex; gap: 6px; }
+.surtir-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--linea-fuerte); border-radius: 999px; background: var(--papel); color: var(--tinta-suave); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.surtir-chip:hover { border-color: var(--cuero); }
+.surtir-chip.activo { background: var(--cuero); border-color: var(--cuero); color: var(--crema); }
+
+.surtir-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0 16px; padding-top: 18px; border-top: 1px solid var(--linea); }
+.surtir-dato { display: flex; flex-direction: column; min-width: 0; }
+.surtir-dato strong { font-family: var(--display); font-size: 32px; font-weight: 500; line-height: 1.15; font-variant-numeric: lining-nums; }
+.surtir-nota { font-size: 13px; color: var(--tinta-suave); }
+.surtir-dato.pasado strong, .surtir-dato.pasado .surtir-nota { color: var(--bajo); }
+.surtir-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.surtir-acciones .boton { text-decoration: none; }
+.surtir-reiniciar { min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--cuero); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.surtir-grupo { margin-bottom: 32px; }
+.surtir-grupo > header { margin-bottom: 12px; }
+.surtir-grupo h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+.surtir-grupo header p { margin: 2px 0 0; font-size: 14px; color: var(--tinta-suave); }
+.surtir-cuantos { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--arena); color: var(--cuero-oscuro); font-family: "Jost", system-ui, sans-serif; font-size: 13px; font-weight: 500; }
+.surtir-lista { display: flex; flex-direction: column; gap: 8px; }
+.surtir-renglon { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 18px; padding: 12px 18px 12px 8px; background: transparent; border: 1px solid var(--linea); border-radius: 16px; }
+.surtir-renglon.elegido { background: var(--papel); border-color: var(--caramelo); }
+.surtir-casilla { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.surtir-casilla input { width: 22px; height: 22px; margin: 0; accent-color: var(--cuero); cursor: pointer; }
+.surtir-foto { width: 64px; height: 64px; }
+.surtir-texto { min-width: 0; }
+.surtir-texto p { margin: 0; }
+.surtir-nombre { font-size: 17px; font-weight: 500; color: var(--tinta); text-decoration: none; overflow-wrap: anywhere; }
+.surtir-nombre:hover { color: var(--cuero); text-decoration: underline; text-underline-offset: 3px; }
+.surtir-motivo { font-size: 14px; color: var(--tinta-suave); }
+.surtir-texto .surtir-pedidos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.surtir-pedidos a { max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+.surtir-pedidos a:hover { text-decoration: underline; }
+.surtir-fuera { font-size: 13px; color: var(--justo); }
+.surtir-dinero { text-align: right; }
+.surtir-dinero p { margin: 0; white-space: nowrap; font-variant-numeric: lining-nums; }
+.surtir-costo { font-size: 16px; font-weight: 500; }
+.surtir-ganas { font-size: 13px; color: var(--sano); }
+.surtir-piezas { display: flex; align-items: center; gap: 4px; }
+.surtir-piezas strong { min-width: 28px; text-align: center; font-size: 18px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.surtir-mas { width: 44px; height: 44px; border: 1px solid var(--linea-fuerte); border-radius: 50%; background: var(--papel); color: var(--cuero); font-size: 20px; line-height: 1; cursor: pointer; }
+.surtir-mas:hover:not(:disabled) { border-color: var(--cuero); }
+.surtir-mas:disabled { opacity: .35; cursor: default; }
+
+@media (max-width: 680px) {
+  .surtir-panel { padding: 16px; }
+  .surtir-pesos { width: 100%; }
+  .surtir-controles > .surtir-opcion { width: 100%; }
+  .surtir-resumen { gap: 10px; }
+  .surtir-dato strong { font-size: 22px; }
+  .surtir-nota { font-size: 12px; }
+  .surtir-acciones .boton { flex: 1 1 auto; }
+  .surtir-acciones .boton-primario { flex-basis: 100%; }
+  .surtir-renglon { grid-template-columns: 36px 52px minmax(0, 1fr) auto; grid-template-areas: "casilla foto texto texto" ". dinero dinero piezas"; gap: 8px 10px; padding: 12px 12px 12px 4px; align-items: start; }
+  .surtir-casilla { grid-area: casilla; width: 36px; }
+  .surtir-foto { grid-area: foto; width: 52px; height: 52px; }
+  .surtir-texto { grid-area: texto; }
+  .surtir-dinero { grid-area: dinero; text-align: left; align-self: center; }
+  .surtir-piezas { grid-area: piezas; }
+}
