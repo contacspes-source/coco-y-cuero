@@ -13,8 +13,11 @@
   X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://hsdthxlymeldxcoolmar.supabase.co; connect-src 'self' https://hsdthxlymeldxcoolmar.supabase.co wss://hsdthxlymeldxcoolmar.supabase.co; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
 
-# el HTML del panel siempre se pide fresco; los archivos compilados
-# llevan huella en el nombre y pueden guardarse un año
+# El panel siempre se pide fresco. Los archivos compilados se guardan,
+# pero se pregunta si siguen vigentes (respuesta 304, sin volver a bajarlos).
+# No usar "immutable" aquí: Cloudflare pone este encabezado también en los
+# 404, y quien abre el panel a media publicación se quedaba con el error
+# guardado un año y la pantalla en blanco (29-dic-2026).
 /panel/
   Cache-Control: no-cache
 
@@ -22,7 +25,7 @@
   Cache-Control: no-cache
 
 /panel/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: no-cache
 
 # fotos restauradas del catálogo: un día en el aparato y luego se revisa
 # si cambiaron mientras se muestra la guardada
