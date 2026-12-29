@@ -56,7 +56,7 @@ export function rutaAnterior(h: Historial): string | null {
 
 /** La sección a la que pertenece una ruta (la que se marca en el menú). */
 export function seccionDe(ruta: string): string {
-  const s = /^#\/(inicio|pedidos|clientes|precios|compras|reportes|venta|deudores|decants|etiquetas|rifas|inventario|vitrina|preventa)/.exec(ruta)?.[0] ?? "#/";
+  const s = /^#\/(inicio|pedidos|clientes|precios|compras|reportes|venta|deudores|decants|etiquetas|rifas|inventario|vitrina|preventa|surtir)/.exec(ruta)?.[0] ?? "#/";
   // Precios ya no tiene botón propio: es parte de Precios e inventario
   return s === "#/precios" ? "#/inventario" : s;
 }
@@ -77,6 +77,7 @@ export function tituloDeRuta(ruta: string): string {
   if (r.startsWith("#/inventario/ajustes/existencia") || r.startsWith("#/inventario/baja") || r.startsWith("#/inventario/cambio")) return "Ajustar existencia";
   if (r.startsWith("#/inventario/ajustes") || r.startsWith("#/inventario/alta") || r === "#/compras/mercancia") return "Recepción de productos";
   if (r.startsWith("#/inventario")) return "Inventario";
+  if (r === "#/surtir") return "Qué surtir";
   if (r === "#/decants") return "Decants";
   if (r === "#/etiquetas/ajustes") return "Ajustes de impresora";
   if (r === "#/etiquetas") return "Etiquetas";
@@ -177,6 +178,7 @@ export const MENU: GrupoDeMenu[] = [
     enlaces: [
       { ruta: "#/", texto: "Productos", icono: "catalogo" },
       { ruta: "#/inventario", texto: "Inventario", icono: "inventario" },
+      { ruta: "#/surtir", texto: "Qué surtir", icono: "surtir" },
       { ruta: "#/etiquetas", texto: "Etiquetas", icono: "etiquetas" },
     ],
   },

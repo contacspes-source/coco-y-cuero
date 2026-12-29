@@ -195,6 +195,10 @@ Requiere aplicar una vez `supabase/migrations/20261224070000_050_seguimiento_a_c
 
 Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas de Compras, frascos abiertos de Decants y pedidos); no guarda nada nuevo ni necesita migración. Pestañas: **Para surtir** (se acabó y se vendió, quedan menos piezas de las vendidas, o frasco de decants con menos del 20 %), **Lo que tengo**, **Abiertos** y **Lo que se vende** (30, 60 o 90 días). La lista para surtir se copia o se manda por WhatsApp. Reglas y pruebas en `panel/negocio/inventario.ts` y `pruebas/inventario.test.ts`.
 
+## Qué surtir (Panel → Qué surtir)
+
+Sugiere qué comprar, cuántas piezas y por qué, en cuatro grupos: **Ya te los pidieron** (pedidos solicitados o apartados y cotizaciones aceptadas o con anticipo que no cubres con lo que tienes), **Se venden y se acaban**, **Conviene tener** y **Para probar algo nuevo** (notas parecidas a lo que más vendes). Con un presupuesto, primero entra lo pedido y luego una pieza de cada sugerencia hasta donde alcance. La lista para el proveedor sale sin costos ni clientes, y «Ya llegó: recibirla» la deja como borrador en Recepción de productos. No necesita migración. Reglas en `panel/negocio/surtir.ts`, pruebas en `pruebas/surtir.test.ts`.
+
 ## Decants: perfumes de tu colección y etiquetas
 
 - **De mi colección**: en Vender, si buscas un perfume que no está en el catálogo aparece "Agregar «…» de mi colección". Se da de alta oculto en la página (no sale en cocoycuero.com) con su botella y precio, y queda listo para abrir el frasco.
