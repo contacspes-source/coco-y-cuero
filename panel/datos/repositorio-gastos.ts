@@ -4,6 +4,7 @@
  * los gastos van directo a su tabla (la RLS deja solo al admin).
  */
 import type { CategoriaGasto, Compra, FormaPago, Gasto, NuevaCompra, NuevoGasto, ResumenGastos } from "../../compartido/tipos";
+import { sinRepetir } from "../../compartido/sin-repetir";
 import type { RepositorioGastos } from "./contratos";
 import { traducirError } from "./errores";
 import { supabase } from "./supabase";
@@ -76,14 +77,25 @@ export class RepositorioGastosSupabase implements RepositorioGastos {
 
   async registrarCompra(c: NuevaCompra): Promise<number> {
     try {
-      const r = await supabase().rpc("registrar_compra", {
+      const datos = {
         p_renglones: c.renglones.map((x) => ({ presentacion_id: x.presentacionId, piezas: x.piezas, costo: x.costo })),
         p_proveedor: c.proveedor.trim() || null,
         p_fecha: c.fecha || null,
         p_notas: c.notas.trim() || null,
         p_actualizar_costo: c.actualizarCosto,
+      };
+      const firma = (r: { id: number; piezas: number }[]) => r.map((x) => `${x.id}x${x.piezas}`).sort().join();
+      const esta = firma(c.renglones.map((x) => ({ id: x.presentacionId, piezas: x.piezas })));
+      return await sinRepetir({
+        huella: `registrar_compra ${JSON.stringify(datos)}`,
+        guardar: async () => Number(revisar(await supabase().rpc("registrar_compra", datos))),
+        buscar: async (desde) => {
+          const r = await supabase().from("compra").select("id, compra_renglon(presentacion_id, piezas)").gte("creado_en", desde).order("id", { ascending: false });
+          return (revisar(r) as unknown as Crudo[])
+            .filter((x) => firma((x.compra_renglon as Crudo[]).map((y) => ({ id: n(y.presentacion_id), piezas: n(y.piezas) }))) === esta)
+            .map((x) => n(x.id));
+        },
       });
-      return Number(revisar(r));
     } catch (e) {
       throw traducirError(e);
     }
@@ -130,12 +142,15 @@ export class RepositorioGastosSupabase implements RepositorioGastos {
 
   async registrarGasto(g: NuevoGasto): Promise<number> {
     try {
-      const r = await supabase()
-        .from("gasto")
-        .insert({ fecha: g.fecha, categoria: g.categoria, concepto: g.concepto.trim(), monto: g.monto, forma: g.forma })
-        .select("id")
-        .single();
-      return n((revisar(r) as Crudo).id);
+      const datos = { fecha: g.fecha, categoria: g.categoria, concepto: g.concepto.trim(), monto: g.monto, forma: g.forma };
+      return await sinRepetir({
+        huella: `gasto ${JSON.stringify(datos)}`,
+        guardar: async () => n((revisar(await supabase().from("gasto").insert(datos).select("id").single()) as Crudo).id),
+        buscar: async (desde) => {
+          const r = await supabase().from("gasto").select("id").eq("fecha", datos.fecha).eq("concepto", datos.concepto).eq("monto", datos.monto).gte("creado_en", desde).order("id", { ascending: false });
+          return (revisar(r) as Crudo[]).map((x) => n(x.id));
+        },
+      });
     } catch (e) {
       throw traducirError(e);
     }

@@ -16,3 +16,9 @@ main.legal{padding-top:56px;padding-bottom:84px}
   main.legal{padding-top:36px}
   .legal-indice ol{columns:1}
 }
+/* teléfono chico: el enlace de regreso cabe junto al nombre */
+@media (max-width:380px){
+  .cabecera-simple{gap:12px}
+  .cabecera-simple .marca-texto{letter-spacing:.12em}
+  .cabecera-simple .legal-volver{font-size:11px;letter-spacing:.06em;white-space:normal;text-align:right;line-height:1.35}
+}

@@ -1,0 +1,8 @@
+{
+  "name": "coco-y-cuero-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas de punta a punta. Van aparte para que la compilación de Cloudflare no instale Playwright.",
+  "scripts": { "entorno": "entorno/levantar.sh", "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.63.0" }
+}

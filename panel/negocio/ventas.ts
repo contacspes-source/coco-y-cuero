@@ -182,6 +182,12 @@ export function normalizarTelefono(t: string): string | null {
   return /^[2-9]\d{9}$/.test(d) ? d : null;
 }
 
+/** El cliente activo que ya usa ese WhatsApp, escrito como sea (+52, espacios…). */
+export function clienteConTelefono<C extends Pick<ClienteAdmin, "telefono" | "activo">>(clientes: C[], telefono: string | null | undefined): C | undefined {
+  const t = normalizarTelefono(telefono ?? "");
+  return t ? clientes.find((c) => c.activo && c.telefono && normalizarTelefono(c.telefono) === t) : undefined;
+}
+
 /**
  * Clientes que comparten WhatsApp con otro (p. ej. lo diste de alta tú
  * y luego creó su cuenta en la página). No se unen solos: cualquiera

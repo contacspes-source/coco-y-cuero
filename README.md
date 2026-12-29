@@ -50,7 +50,7 @@ Requiere Node.js 22 o más nuevo.
 npm install          # una sola vez
 npm run dev          # sitio en http://localhost:5174/
 npm run dev:panel    # panel en http://localhost:5173/panel/
-npm test             # 773 pruebas
+npm test             # 1,137 pruebas
 npm run build        # revisa tipos, corre pruebas, compila y arma dist/
 ```
 
@@ -61,7 +61,7 @@ Fusiona un PR a `main` (con la regla de GitHub activa ya no se puede hacer `git 
 ## Calidad
 
 - **TypeScript estricto**: errores de tipos frenan la compilación.
-- **773 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
+- **1,137 pruebas automáticas**: motor de precios, validación, filtros (incluidos estuches, precio, concentración y marca), ajuste masivo, catálogo con la base caída, estados de pedido, registro de clientes, detalle del perfume, periodos y CSV de reportes, casos de uso con repositorios falsos y regla de capas.
 - **74 pruebas de seguridad en la base** (`supabase/pruebas/seguridad.sql`).
 - **GitHub Actions** corre todo en cada push; si algo falla, el commit sale en rojo.
 
@@ -152,6 +152,14 @@ Requiere aplicar una vez `supabase/migrations/20261224010000_044_boletos_correct
 Requiere aplicar una vez `supabase/migrations/20261224020000_045_sorteo_con_acta.sql` en el SQL Editor, después de la 044 y **antes** de publicar esta versión del panel.
 
 **Probar la base en tu computadora:** con un PostgreSQL 16 local vacío, `PGHOST=localhost PGUSER=postgres supabase/pruebas/correr.sh` aplica todas las migraciones, corre `seguridad.sql` y prueba dos conexiones a la vez (`concurrencia.sh`). GitHub lo corre en cada PR.
+
+**Probar la tienda y el panel completos (navegador):** con Docker, PostgreSQL 16 y Node 22. Levanta una copia local con su propia base, así que nunca toca la real, y se puede repetir.
+
+```bash
+cd e2e && npm ci
+./entorno/levantar.sh      # deja la copia corriendo
+npx playwright test        # en otra terminal: 107 pruebas
+```
 
 ## Centro de control de Rifas (Panel → Rifas)
 

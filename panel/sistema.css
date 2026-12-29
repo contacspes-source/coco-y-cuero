@@ -57,6 +57,9 @@ h2 { font-size: 21px; }
 .boton-icono { border-radius: var(--radio-chico); width: 34px; height: 34px; }
 .pestanas { border-radius: var(--radio-boton); padding: 3px; background: #efe3d4; }
 .pestana { border-radius: calc(var(--radio-boton) - 3px); }
+/* la barra ya es clara: sus letras claras no se leían (Reportes: Todo · Frascos · Decants) */
+.pestanas-tipo .pestana:not(.activa) { color: var(--tinta-suave); }
+.pestanas-tipo .pestana:not(.activa):hover { color: var(--ebano); }
 .dialogo { border-radius: var(--radio); box-shadow: var(--sombra-flota); }
 .aviso { border-radius: var(--radio-chico); box-shadow: var(--sombra-flota); }
 .tarjeta-resumen, .kpi { box-shadow: none; }
@@ -528,4 +531,21 @@ a.producto-nombre:hover { color: var(--cuero); }
   .deudor-pedidos li > a { flex: 1 0 100%; }
   .deudor-pedidos li > span { flex: 1; }
   .deudor-acciones .boton { flex: 1 1 auto; }
+}
+
+/* ------------------------------------------------------------ teléfono y tableta: nada se sale de la pantalla */
+@media (max-width: 1100px) {
+  :has(> .tabla-compacta), :has(> .tabla-reporte) { min-width: 0; overflow-x: auto; }
+}
+@media (max-width: 760px) {
+  /* si sus opciones no caben, se recorren con el dedo dentro de su caja */
+  .segmento { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .segmento::-webkit-scrollbar { display: none; }
+  .segmento button { flex: none; }
+  .filtro-rango { min-width: 0; }
+  .filtro-fecha { min-width: 0; }
+  .formulario-principal, .formulario-lateral { min-width: 0; }
+  .tabla-compacta th + th, .tabla-compacta td + td { padding-left: 8px; }
+  .tabla-compacta .producto-nombre { white-space: normal; overflow-wrap: anywhere; }
+  .tabla-compacta .celda-producto > div { min-width: 90px; }
 }

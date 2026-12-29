@@ -1,7 +1,7 @@
 /** Clientes: lista con búsqueda, ficha con sus pedidos, alta manual. */
 import type { ClienteAdmin, ClienteEditable } from "../../../compartido/tipos";
 import { ErrorDeValidacion, esDeSesion, mensajeDe } from "../../negocio/errores";
-import { duplicadosPorTelefono, enlaceWhatsApp, esActivo, filtrarClientes } from "../../negocio/ventas";
+import { clienteConTelefono, duplicadosPorTelefono, enlaceWhatsApp, esActivo, filtrarClientes } from "../../negocio/ventas";
 import {
   CLIENTES_POR_PAGINA,
   GRUPOS_DE_CLIENTES,
@@ -271,6 +271,17 @@ export function vistaCliente(idTexto: string, navegar: (r: string) => void, alSe
             direccion: direccion.value,
             canalId,
           };
+          // mismo WhatsApp que otro cliente: casi siempre es la misma persona
+          const mismo = esNuevo ? clienteConTelefono(estado.clientes, datos.telefono) : undefined;
+          if (
+            mismo &&
+            !(await confirmar({
+              titulo: "Ese WhatsApp ya lo tiene otro cliente",
+              texto: `Es de ${mismo.nombre} (#${mismo.numeroCliente}). Si es la misma persona, cancela y usa su ficha para no tenerla dos veces.`,
+              aceptar: "Dar de alta de todos modos",
+            }))
+          )
+            return;
           try {
             const id = await conBotonOcupado(boton, "Guardando…", async () => {
               const id = await servicios.ventas.guardarCliente(datos);

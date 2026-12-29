@@ -20,6 +20,7 @@ import type { RepositorioVentas } from "./contratos";
 import { diaSiguiente, faltaEnEsquema, inicioDelDia, revisar, todasLasFilas } from "./consulta";
 import { ErrorDeDatos, traducirError } from "./errores";
 import { supabase } from "./supabase";
+import { sinRepetir } from "../../compartido/sin-repetir";
 import { unaVez } from "./una-vez";
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -145,8 +146,17 @@ export class RepositorioVentasSupabase implements RepositorioVentas {
       canal_id: c.canalId,
     };
     const db = supabase().from("cliente");
-    const r = c.id ? await db.update(datos).eq("id", c.id).select("id").single() : await db.insert(datos).select("id").single();
-    return num((revisar(r) as { id: number }).id);
+    const idDe = (r: Parameters<typeof revisar>[0]) => num((revisar(r) as { id: number }).id);
+    if (c.id) return idDe(await db.update(datos).eq("id", c.id).select("id").single());
+    return sinRepetir({
+      huella: `cliente ${JSON.stringify(datos)}`,
+      guardar: async () => idDe(await supabase().from("cliente").insert(datos).select("id").single()),
+      buscar: async (desde) => {
+        const iguales = supabase().from("cliente").select("id").eq("nombre", datos.nombre).gte("creado_en", desde);
+        const r = await (datos.telefono ? iguales.eq("telefono", datos.telefono) : iguales.is("telefono", null)).order("id", { ascending: false });
+        return (revisar(r) as { id: number }[]).map((x) => num(x.id));
+      },
+    });
   }
 
   async canales(): Promise<{ id: number; nombre: string }[]> {
