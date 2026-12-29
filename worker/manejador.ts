@@ -42,10 +42,26 @@ const FOTOS_UPSTREAM = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_FOTOS}
 /** Solo nombres de archivo simples: nada de "../" ni subcarpetas. */
 const NOMBRE_DE_FOTO = /^[a-z0-9][a-z0-9._-]{0,180}\.(webp|jpe?g|png)$/i;
 
+/**
+ * Los mismos encabezados que _headers pone a los archivos: ese archivo no
+ * aplica a lo que responde este código. Si cambias uno, cambia el otro
+ * (pruebas/worker.test.ts lo vigila).
+ */
+export const ENCABEZADOS_DE_SEGURIDAD = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Frame-Options": "SAMEORIGIN",
+};
+
+const texto = (cuerpo: string, estado: number) =>
+  new Response(cuerpo, { status: estado, headers: { "Content-Type": "text/plain; charset=utf-8", ...ENCABEZADOS_DE_SEGURIDAD } });
+
 const json = (cuerpo: unknown, estado: number, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(cuerpo), {
     status: estado,
-    headers: { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff", ...extra },
+    headers: { "Content-Type": "application/json; charset=utf-8", ...ENCABEZADOS_DE_SEGURIDAD, ...extra },
   });
 
 /** Partes que se pueden reemplazar en las pruebas. */
@@ -64,8 +80,8 @@ export async function manejar(peticion: Request, entorno: Entorno, ctx: Contexto
   }
   if (url.pathname.startsWith("/fotos/")) {
     if (!esLectura) return json({ error: "Método no permitido" }, 405, { Allow: "GET, HEAD" });
-    const nombre = decodeURIComponent(url.pathname.slice("/fotos/".length));
-    if (!NOMBRE_DE_FOTO.test(nombre)) return json({ error: "Foto no válida" }, 400);
+    const nombre = nombreDeFoto(url.pathname);
+    if (!nombre) return json({ error: "Foto no válida" }, 400);
     return foto(peticion, nombre, ctx, dep);
   }
   if (url.pathname.startsWith("/p/")) {
@@ -80,6 +96,16 @@ export async function manejar(peticion: Request, entorno: Entorno, ctx: Contexto
   return entorno.ASSETS.fetch(peticion);
 }
 
+/** El archivo que pide /fotos/<archivo>, o null si no es un nombre válido. */
+function nombreDeFoto(ruta: string): string | null {
+  try {
+    const nombre = decodeURIComponent(ruta.slice("/fotos/".length));
+    return NOMBRE_DE_FOTO.test(nombre) ? nombre : null;
+  } catch {
+    return null; // "%" mal escritos: decodeURIComponent lanza error
+  }
+}
+
 export const RUTA_CSV_WHATSAPP = "/catalogo-whatsapp.csv";
 
 // ------------------------------------------------- /catalogo-whatsapp.csv
@@ -91,9 +117,9 @@ async function csvWhatsApp(peticion: Request, ctx: Contexto, dep: Dependencias):
       headers: { apikey: SUPABASE_LLAVE_PUBLICABLE, Accept: "application/json" },
       signal: AbortSignal.timeout(8000),
     });
-    if (!r.ok) return new Response(`Supabase respondió ${r.status}`, { status: 502 });
+    if (!r.ok) return texto(`Supabase respondió ${r.status}`, 502);
     const filas = (await r.json()) as FilaPublica[];
-    if (!Array.isArray(filas) || filas.length === 0) return new Response("Catálogo vacío", { status: 502 });
+    if (!Array.isArray(filas) || filas.length === 0) return texto("Catálogo vacío", 502);
     const { csv, productos } = armarCsvWhatsApp(filas, new URL(peticion.url).origin);
     const respuesta = new Response(csv, {
       status: 200,
@@ -102,13 +128,13 @@ async function csvWhatsApp(peticion: Request, ctx: Contexto, dep: Dependencias):
         "Content-Disposition": 'inline; filename="catalogo-whatsapp.csv"',
         "Cache-Control": "public, max-age=300, s-maxage=600",
         "X-Productos": String(productos),
-        "X-Content-Type-Options": "nosniff",
+        ...ENCABEZADOS_DE_SEGURIDAD,
       },
     });
     guardar(peticion, respuesta, ctx, dep);
     return respuesta;
   } catch (e) {
-    return new Response(e instanceof Error ? e.message : "Sin conexión con la base", { status: 502 });
+    return texto(e instanceof Error ? e.message : "Sin conexión con la base", 502);
   }
 }
 
@@ -170,12 +196,8 @@ async function paginaDePerfume(peticion: Request, entorno: Entorno, ctx: Context
   let ficha: FichaPublica | undefined;
   let ruta = url.pathname;
   try {
-    const r = await dep.pedir(
-      `${SUPABASE_URL}/rest/v1/catalogo_publico?select=id,marca,nombre,tipo,imagen_url,presentaciones&order=id`,
-      { headers: { apikey: SUPABASE_LLAVE_PUBLICABLE, Accept: "application/json" }, signal: AbortSignal.timeout(5000) },
-    );
-    if (r.ok) {
-      const lista = (await r.json()) as FichaPublica[];
+    const lista = await listaDeFichas(url.origin, ctx, dep);
+    if (lista) {
       const nombres = nombresDeEnlace(lista);
       const id = perfumeDeRuta(url.pathname, nombres);
       ficha = lista.find((x) => x.id === id);
@@ -193,16 +215,44 @@ async function paginaDePerfume(peticion: Request, entorno: Entorno, ctx: Context
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=60, s-maxage=300",
-      "X-Content-Type-Options": "nosniff",
+      ...ENCABEZADOS_DE_SEGURIDAD,
     },
   });
   guardar(peticion, respuesta, ctx, dep);
   return respuesta;
 }
 
+/**
+ * La lista de perfumes que usan todas las páginas /p/. Se guarda una sola
+ * vez: así un enlace inventado no baja el catálogo entero cada vez.
+ */
+async function listaDeFichas(origen: string, ctx: Contexto, dep: Dependencias): Promise<FichaPublica[] | null> {
+  const clave = new Request(`${origen}/_interno/fichas`);
+  const guardada = await desdeCache(clave, dep);
+  if (guardada) return (await guardada.json()) as FichaPublica[];
+  const r = await dep.pedir(
+    `${SUPABASE_URL}/rest/v1/catalogo_publico?select=id,marca,nombre,tipo,imagen_url,presentaciones&order=id`,
+    { headers: { apikey: SUPABASE_LLAVE_PUBLICABLE, Accept: "application/json" }, signal: AbortSignal.timeout(5000) },
+  );
+  if (!r.ok) return null;
+  const lista: unknown = await r.json();
+  if (!Array.isArray(lista)) return null;
+  guardar(clave, json(lista, 200, { "Cache-Control": "public, s-maxage=60" }), ctx, dep);
+  return lista as FichaPublica[];
+}
+
+/**
+ * La caché se busca por dirección SIN lo que va después de "?": ninguna de
+ * estas rutas lo usa, y con él cada "?x=1", "?x=2" era una consulta nueva.
+ */
+const claveDeCache = (peticion: Request) => {
+  const u = new URL(peticion.url);
+  return new Request(u.origin + u.pathname);
+};
+
 async function desdeCache(peticion: Request, dep: Dependencias) {
   try {
-    return (await dep.cache?.match(new Request(peticion.url))) ?? null;
+    return (await dep.cache?.match(claveDeCache(peticion))) ?? null;
   } catch {
     return null;
   }
@@ -210,7 +260,7 @@ async function desdeCache(peticion: Request, dep: Dependencias) {
 
 function guardar(peticion: Request, respuesta: Response, ctx: Contexto, dep: Dependencias) {
   if (!dep.cache) return;
-  ctx.waitUntil(dep.cache.put(new Request(peticion.url), respuesta.clone()).catch(() => {}));
+  ctx.waitUntil(dep.cache.put(claveDeCache(peticion), respuesta.clone()).catch(() => {}));
 }
 
 async function catalogo(peticion: Request, ctx: Contexto, dep: Dependencias): Promise<Response> {
@@ -239,15 +289,15 @@ async function foto(peticion: Request, nombre: string, ctx: Contexto, dep: Depen
   try {
     const r = await dep.pedir(FOTOS_UPSTREAM + encodeURIComponent(nombre), { signal: AbortSignal.timeout(10000) });
     const tipo = r.headers.get("Content-Type") ?? "";
-    if (!r.ok || !tipo.startsWith("image/")) return new Response("Foto no encontrada", { status: 404 });
+    if (!r.ok || !tipo.startsWith("image/")) return texto("Foto no encontrada", 404);
     // cada foto tiene nombre único: se puede guardar un año
     const respuesta = new Response(r.body, {
       status: 200,
-      headers: { "Content-Type": tipo, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" },
+      headers: { "Content-Type": tipo, "Cache-Control": "public, max-age=31536000, immutable", ...ENCABEZADOS_DE_SEGURIDAD },
     });
     guardar(peticion, respuesta, ctx, dep);
     return respuesta;
   } catch {
-    return new Response("Foto no disponible", { status: 502 });
+    return texto("Foto no disponible", 502);
   }
 }

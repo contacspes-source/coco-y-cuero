@@ -99,5 +99,18 @@ nueva; rifa 0 "'frasco'" >/dev/null
 for k in 1 2; do rifa 0 "'frasco'" >/dev/null & done; wait
 revisa "dos pestañas preparando la siguiente: solo queda una" "2" "$(sql -c "select count(*) from public.rifa where estado = 'abierta'")"
 
+# 10 · un cliente manda 12 solicitudes en el mismo instante
+nueva; CLIENTE=dddddddd-0000-0000-0000-000000000004
+sql -c "insert into auth.users (id, email, raw_user_meta_data) values ('$CLIENTE', 'cliente@prueba.mx', '{\"nombre\":\"Cliente Nuevo\"}')"
+P=$(sql -c "select min(pr.id) from public.presentacion pr join public.perfume pe on pe.id = pr.perfume_id where pe.publicado")
+for k in $(seq 12); do
+  psql -X -q -At -d "$COPIA" >/dev/null 2>&1 <<SQL &
+select set_config('request.jwt.claims','{"sub":"$CLIENTE","role":"authenticated"}',false);
+set role authenticated;
+begin; select public.solicitar_pedido($P); select pg_sleep(0.2); commit;
+SQL
+done; wait
+revisa "12 solicitudes a la vez: entran 5 y solo una con descuento" "5|1" "$(sql -c "select count(*), count(*) filter (where p.descuento > 0) from public.pedido p join public.cliente c on c.id = p.cliente_id where c.auth_user_id = '$CLIENTE'")"
+
 psql -X -q -d postgres -c "drop database if exists $COPIA"
 [ $FALLAS -eq 0 ] && echo "Concurrencia: todo bien." || { echo "Concurrencia: $FALLAS fallas."; exit 1; }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { CATALOGO_UPSTREAM, conVistaPrevia, escaparHtml, fotoAbsoluta, manejar, type Dependencias, type Entorno } from "../worker/manejador";
+import { readFileSync } from "node:fs";
+import { CATALOGO_UPSTREAM, conVistaPrevia, ENCABEZADOS_DE_SEGURIDAD, escaparHtml, fotoAbsoluta, manejar, type Dependencias, type Entorno } from "../worker/manejador";
 import { nombresDeEnlace, perfumeDeRuta, rutaDePerfume } from "../compartido/texto";
 
 const assets: Entorno = { ASSETS: { fetch: async (r: Request) => new Response(`archivo ${new URL(r.url).pathname}`) } };
@@ -77,6 +78,52 @@ describe("worker: fotos por nuestro dominio", () => {
   test("si lo que llega no es imagen, 404", async () => {
     const r = await manejar(pedir("/fotos/x.webp"), assets, ctx, dep(async () => new Response("<html>", { headers: { "Content-Type": "text/html" } })));
     expect(r.status).toBe(404);
+  });
+});
+
+describe("worker: caché, encabezados y direcciones raras", () => {
+  const filas = () => new Response(JSON.stringify([{ id: 1, marca: "Lattafa", nombre: "Asad", tipo: "EDP", imagen_url: null, presentaciones: [{ ml: 100, precio: 870 }] }]));
+  const tienda: Entorno = { ASSETS: { fetch: async () => new Response("<html><head><title>x</title></head></html>") } };
+  const contar = () => {
+    const c = { n: 0, d: null as unknown as Dependencias };
+    c.d = dep(async () => (c.n++, filas()));
+    return c;
+  };
+
+  test("lo que va después de ? no provoca otra consulta", async () => {
+    const c = contar();
+    for (const ruta of ["/api/catalogo", "/api/catalogo?x=1", "/api/catalogo?x=2"]) {
+      const r = await manejar(pedir(ruta), assets, ctx, c.d);
+      expect(((await r.json()) as unknown[]).length).toBe(1);
+      await Promise.all(ctx.esperas);
+    }
+    expect(c.n).toBe(1);
+  });
+
+  test("varias páginas /p/, existan o no, comparten una sola consulta", async () => {
+    const c = contar();
+    for (const ruta of ["/p/no-existe-1", "/p/no-existe-2", "/p/lattafa-asad?fbclid=abc"]) {
+      const r = await manejar(pedir(ruta), tienda, ctx, c.d);
+      expect(r.status).toBe(200);
+      await Promise.all(ctx.esperas);
+    }
+    expect(c.n).toBe(1);
+    const r = await manejar(pedir("/p/lattafa-asad"), tienda, ctx, c.d);
+    expect(await r.text()).toContain("Asad · Lattafa");
+  });
+
+  test("una foto con % mal escritos da 400, no un error del servidor", async () => {
+    const r = await manejar(pedir("/fotos/%E0%A4%A"), assets, ctx, contar().d);
+    expect(r.status).toBe(400);
+  });
+
+  test("todas las respuestas del Worker llevan los encabezados de _headers", async () => {
+    const archivo = readFileSync("_headers", "utf8");
+    for (const [k, v] of Object.entries(ENCABEZADOS_DE_SEGURIDAD)) expect(archivo).toContain(`  ${k}: ${v}`);
+    for (const ruta of ["/api/catalogo", "/p/lattafa-asad", "/catalogo-whatsapp.csv", "/fotos/x.webp", "/fotos/mal"]) {
+      const r = await manejar(pedir(ruta), tienda, ctx, contar().d);
+      for (const [k, v] of Object.entries(ENCABEZADOS_DE_SEGURIDAD)) expect(r.headers.get(k), `${ruta} ${k}`).toBe(v);
+    }
   });
 });
 
