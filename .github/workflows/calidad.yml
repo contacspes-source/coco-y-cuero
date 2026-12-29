@@ -8,6 +8,10 @@ on:
     branches: [main]
   pull_request:
 
+# solo necesita leer el código: si una acción se compromete, no puede escribir
+permissions:
+  contents: read
+
 jobs:
   verificar:
     runs-on: ubuntu-latest

@@ -160,6 +160,17 @@ export function problemaAlUnir(sobra: ParaUnir, queda: ParaUnir): string | null 
 }
 
 /**
+ * Aviso antes de unir a alguien con cuenta en la página. El teléfono y el
+ * nombre de una cuenta los escribe quien se registra y nadie los revisa:
+ * otra persona pudo poner los de tu cliente, y al unirlos vería sus
+ * pedidos y su dirección. Da igual cuál de los dos expedientes se queda.
+ */
+export function avisoAlUnir(sobra: Pick<ParaUnir, "conCuenta">, queda: Pick<ParaUnir, "conCuenta">): string | null {
+  if (!sobra.conCuenta && !queda.conCuenta) return null;
+  return "Uno de los dos tiene cuenta en la página, y su nombre y teléfono pueden no estar comprobados. Quien use esa cuenta verá todos los pedidos y la dirección. Antes de unir, confírmalo por WhatsApp con tu cliente, al número que ya tenías.";
+}
+
+/**
  * Cuál conviene conservar: el que tiene cuenta en la página; si no, el
  * que tiene más pedidos; si empatan, el más antiguo. Solo es la
  * sugerencia inicial: la pantalla deja cambiarlo.

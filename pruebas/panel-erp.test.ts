@@ -26,7 +26,7 @@ import {
   ventasPorProducto,
 } from "../panel/negocio/analisis";
 import { costosDeCatalogo } from "../panel/negocio/cobrado";
-import { cuentasPorGrupo, diasDesde, estaEnGrupo, ordenarClientes, posiblesDuplicados, problemaAlUnir, resumenDeCliente, sePuedeUnir, sugerirElQueQueda, ticketPromedio, traeDetalle } from "../panel/negocio/clientes";
+import { avisoAlUnir, cuentasPorGrupo, diasDesde, estaEnGrupo, ordenarClientes, posiblesDuplicados, problemaAlUnir, resumenDeCliente, sePuedeUnir, sugerirElQueQueda, ticketPromedio, traeDetalle } from "../panel/negocio/clientes";
 import { estaParado, filtrarInventario, resumirInventario, type FilaInventario } from "../panel/negocio/inventario";
 import { perfume } from "./fabrica";
 
@@ -348,6 +348,13 @@ describe("unir clientes duplicados", () => {
     expect(problemaAlUnir(c({ id: 1, conCuenta: true }), c({ id: 2, conCuenta: true }))).toMatch(/cuenta/);
     expect(sePuedeUnir(c({ id: 1 }))).toBe(true);
     expect(sePuedeUnir(c({ id: 1, rol: "admin" }))).toBe(false);
+  });
+
+  test("avisa si uno de los dos tiene cuenta, se quede quien se quede", () => {
+    const conCuenta = c({ id: 1, conCuenta: true });
+    expect(avisoAlUnir(conCuenta, c({ id: 2 }))).toMatch(/WhatsApp/);
+    expect(avisoAlUnir(c({ id: 2 }), conCuenta)).toMatch(/WhatsApp/);
+    expect(avisoAlUnir(c({ id: 2 }), c({ id: 3 }))).toBeNull();
   });
 
   test("pistas de duplicado: mismo nombre y apellido (sin acentos) o mismo WhatsApp", () => {

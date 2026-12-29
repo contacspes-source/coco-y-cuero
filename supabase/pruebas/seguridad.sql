@@ -58,8 +58,9 @@ begin
   begin perform privado.es_admin(); r := 'EJECUTO';
   exception when insufficient_privilege then r := 'bloqueado'; end;
   reset role; insert into _p values (5,'anon llama es_admin','bloqueado',r); set local role anon;
-  update public.presentacion set precio_venta = 1 where true; get diagnostics v = row_count;
-  reset role; insert into _p values (6,'anon cambia precios','0',v::text);
+  begin update public.presentacion set precio_venta = 1 where true; get diagnostics v = row_count; r := 'cambió ' || v;
+  exception when insufficient_privilege then r := 'bloqueado'; end;
+  reset role; insert into _p values (6,'anon cambia precios','bloqueado',r);
 
   -- ===== ANA, CLIENTE =====
   perform set_config('request.jwt.claims','{"sub":"aaaaaaaa-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -3319,6 +3320,25 @@ begin
   update public.pedido set estado = 'entregado' where id = d;
   insert into _p values (531,'sin piezas (sobre pedido) se entrega y no queda en negativo','entregado 0 0',
     (select estado from public.pedido where id = d) || ' ' || (select piezas from public.existencia where presentacion_id = pf) || ' ' || (select count(*) from public.existencia_movimiento where pedido_id = d));
+end $$;
+
+-- 053: permisos de visitante, correos temporales y funciones nuevas
+do $$
+declare r text;
+begin
+  insert into _p values (532,'anon no tiene permiso de escribir en ninguna tabla','0',
+    (select count(*)::text from information_schema.role_table_grants
+      where grantee = 'anon' and table_schema = 'public' and privilege_type in ('INSERT','UPDATE','DELETE')));
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'x@guerrillamailblock.com', '{"nombre":"Bot"}');
+    r := 'ENTRO';
+  exception when others then r := 'rechazado'; end;
+  insert into _p values (533,'otro dominio de correo temporal','rechazado', r);
+  create table public._nueva (id int);
+  insert into _p values (534,'una tabla nueva no nace con escritura para anon','false',
+    has_table_privilege('anon', 'public._nueva', 'insert, update, delete')::text);
+  insert into _p values (535,'anon sigue leyendo el catálogo','true',
+    has_table_privilege('anon', 'public.catalogo_publico', 'select')::text);
 end $$;
 
 select n, prueba, esperado, obtenido,

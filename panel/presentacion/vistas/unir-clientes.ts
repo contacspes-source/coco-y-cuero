@@ -8,7 +8,7 @@
 import type { ClienteAdmin } from "../../../compartido/tipos";
 import { sinAcentos } from "../../../compartido/texto";
 import type { OpcionDeBusqueda } from "../../negocio/busqueda";
-import { posiblesDuplicados, problemaAlUnir, sePuedeUnir, sugerirElQueQueda } from "../../negocio/clientes";
+import { avisoAlUnir, posiblesDuplicados, problemaAlUnir, sePuedeUnir, sugerirElQueQueda } from "../../negocio/clientes";
 import { esDeSesion, mensajeDe } from "../../negocio/errores";
 import { crearBuscador } from "../buscador";
 import { estado, recargarClientes, servicios } from "../estado";
@@ -105,9 +105,10 @@ export function vistaUnirClientes(idTexto: string, conTexto: string | undefined,
   async function unir(boton: HTMLButtonElement) {
     if (!b) return;
     const sobra = queda.id === a!.id ? b : a!;
+    const aviso = avisoAlUnir(sobra, queda);
     const ok = await confirmar({
       titulo: `¿Unir a ${sobra.nombre} con ${queda.nombre}?`,
-      texto: `Todo lo de #${sobra.numeroCliente} pasa a #${queda.numeroCliente} y el expediente #${sobra.numeroCliente} se borra. No se puede deshacer.`,
+      texto: `Todo lo de #${sobra.numeroCliente} pasa a #${queda.numeroCliente} y el expediente #${sobra.numeroCliente} se borra. No se puede deshacer.${aviso ? ` ${aviso}` : ""}`,
       aceptar: "Sí, unir",
       peligro: true,
     });
@@ -135,6 +136,7 @@ export function vistaUnirClientes(idTexto: string, conTexto: string | undefined,
     }
     const sobra = queda.id === a!.id ? b : a!;
     const problema = problemaAlUnir(sobra, queda);
+    const aviso = problema ? null : avisoAlUnir(sobra, queda);
     vaciar(
       pasoDos,
       h(
@@ -170,6 +172,7 @@ export function vistaUnirClientes(idTexto: string, conTexto: string | undefined,
               sobra.conCuenta ? h("li", null, `La cuenta de la página (${sobra.correo ?? "su correo"}) pasa a ${queda.nombre}: la persona entra igual que siempre y ve todas sus compras.`) : null,
               h("li", null, h("strong", null, `El expediente #${sobra.numeroCliente} (${sobra.nombre}) se borra.`), " No se puede deshacer."),
             ),
+        aviso ? h("p", { clase: "aviso-reporte" }, aviso) : null,
         h("div", { clase: "panel-pie" }, botonCancelar(regreso), boton),
       ),
     );
