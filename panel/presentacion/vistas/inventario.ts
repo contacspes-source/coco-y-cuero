@@ -325,6 +325,7 @@ function consulta(alSesionVencida: () => void): HTMLElement {
               },
               "Copiar lista",
             ),
+            h("a", { clase: "boton boton-primario boton-chico", href: "#/surtir" }, "Ver cuántas comprar"),
             h("a", { clase: "boton boton-fantasma boton-chico", href: `https://wa.me/?text=${encodeURIComponent(texto)}`, target: "_blank", rel: "noopener" }, "Mandármela por WhatsApp"),
           ]
         : []),
