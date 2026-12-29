@@ -16,6 +16,9 @@
  *
  * Piezas = lo pedido + lo que se vendería en el tiempo a cubrir (al ritmo
  * del periodo) + 1 si hace falta frasco para decants − lo que tienes.
+ *
+ * La lista de compra se arma sola (planear) hasta tu primer cambio: desde
+ * ahí es tuya (ListaPropia), se guarda en el aparato y ya no se mueve.
  * Pruebas en pruebas/surtir.test.ts.
  */
 import type { Cotizacion, EstadoCotizacion } from "../../compartido/preventa";
@@ -51,7 +54,8 @@ export interface PedidoPorSurtir {
   conAnticipo: boolean;
 }
 
-export interface Sugerencia {
+/** Lo que puede ir en la lista de compra: una sugerencia o cualquier perfume del catálogo. */
+export interface Articulo {
   presentacionId: number;
   perfumeId: number;
   marca: string;
@@ -59,17 +63,20 @@ export interface Sugerencia {
   tipo: string;
   ml: number;
   imagenUrl: string | null;
-  nivel: NivelSurtir;
-  /** cuántas conviene comprar */
-  piezas: number;
-  /** de esas, cuántas ya están pedidas */
-  pedidas: number;
   /** null = sobre pedido */
   tienes: number | null;
   costo: number | null;
   precio: number;
   motivos: string[];
   pedidos: PedidoPorSurtir[];
+}
+
+export interface Sugerencia extends Articulo {
+  nivel: NivelSurtir;
+  /** cuántas conviene comprar */
+  piezas: number;
+  /** de esas, cuántas ya están pedidas */
+  pedidas: number;
   /** se marca sola; las demás se ven, pero tú decides */
   marcada: boolean;
 }
@@ -316,25 +323,19 @@ export function sugerirSurtido(datos: DatosSurtir, o: OpcionesSurtir): Sugerenci
 }
 
 /**
- * Cuántas piezas de cada una entran en la lista (presentación → piezas).
- * `manual` es lo que cambiaste a mano y siempre se respeta (0 = quitada).
+ * Cuántas piezas de cada sugerencia entran en la lista (presentación → piezas).
  * Con presupuesto: primero todo lo pedido, luego una pieza de cada
  * sugerencia por vuelta, en orden, hasta donde alcance. Lo que no tiene
  * costo no se puede sumar, así que solo entra si no hay presupuesto o a mano.
  */
-export function planear(sugerencias: Sugerencia[], presupuesto: number | null, manual: ReadonlyMap<number, number> = new Map()): Map<number, number> {
-  const plan = new Map<number, number>();
-  let queda = presupuesto ?? Infinity;
-  for (const s of sugerencias) {
-    const m = manual.get(s.presentacionId);
-    plan.set(s.presentacionId, m ?? 0);
-    if (m) queda -= m * (s.costo ?? 0);
-  }
-  const libres = sugerencias.filter((s) => s.marcada && !manual.has(s.presentacionId));
+export function planear(sugerencias: Sugerencia[], presupuesto: number | null): Map<number, number> {
+  const plan = new Map(sugerencias.map((s) => [s.presentacionId, 0]));
+  const libres = sugerencias.filter((s) => s.marcada);
   if (presupuesto === null) {
     for (const s of libres) plan.set(s.presentacionId, s.piezas);
     return plan;
   }
+  let queda = presupuesto;
   const vuelta = (tope: (s: Sugerencia) => number): boolean => {
     let entro = false;
     for (const s of libres) {
@@ -351,6 +352,50 @@ export function planear(sugerencias: Sugerencia[], presupuesto: number | null, m
   return plan;
 }
 
+// ------------------------------------------------------------------
+// Tu lista
+// ------------------------------------------------------------------
+export const MAX_PIEZAS = 99;
+
+/** Lo que se guarda: solo cuál y cuántas. Costos y precios salen siempre del catálogo. */
+export interface EnLista {
+  presentacionId: number;
+  piezas: number;
+}
+export interface ListaPropia {
+  renglones: EnLista[];
+  /** cuándo hiciste el primer cambio (ISO) */
+  desde: string;
+  /** ya se mandó a Recepción: probablemente toca empezar otra */
+  recibida: boolean;
+}
+export interface RenglonCompra {
+  articulo: Articulo;
+  piezas: number;
+}
+
+export const planALista = (sugerencias: Sugerencia[], plan: ReadonlyMap<number, number>): EnLista[] =>
+  sugerencias.map((s) => ({ presentacionId: s.presentacionId, piezas: plan.get(s.presentacionId) ?? 0 })).filter((r) => r.piezas > 0);
+
+/** Deja un perfume con esas piezas: 0 lo quita, y uno nuevo entra hasta arriba para que lo veas. */
+export function ponerEnLista(renglones: EnLista[], presentacionId: number, piezas: number): EnLista[] {
+  const n = Math.min(MAX_PIEZAS, Math.max(0, Math.trunc(piezas)));
+  if (n === 0) return renglones.filter((r) => r.presentacionId !== presentacionId);
+  if (!renglones.some((r) => r.presentacionId === presentacionId)) return [{ presentacionId, piezas: n }, ...renglones];
+  return renglones.map((r) => (r.presentacionId === presentacionId ? { presentacionId, piezas: n } : r));
+}
+
+/** Completa cada renglón con su sugerencia (el porqué) o con el catálogo. Lo que ya no existe no sale. */
+export function renglonesDeCompra(lista: EnLista[], sugerencias: Sugerencia[], perfumes: Perfume[]): RenglonCompra[] {
+  const articulos = new Map<number, Articulo>();
+  for (const p of perfumes) for (const pr of p.presentaciones) articulos.set(pr.id, { ...datosDe(p, pr), tienes: pr.existencia ?? null, motivos: [], pedidos: [] });
+  for (const s of sugerencias) articulos.set(s.presentacionId, s);
+  return lista.flatMap((r) => {
+    const articulo = articulos.get(r.presentacionId);
+    return articulo ? [{ articulo, piezas: r.piezas }] : [];
+  });
+}
+
 export interface ResumenSurtido {
   perfumes: number;
   piezas: number;
@@ -362,11 +407,9 @@ export interface ResumenSurtido {
   sinCosto: number;
 }
 
-export function resumirSurtido(sugerencias: Sugerencia[], plan: ReadonlyMap<number, number>): ResumenSurtido {
+export function resumirSurtido(renglones: RenglonCompra[]): ResumenSurtido {
   const r: ResumenSurtido = { perfumes: 0, piezas: 0, inversion: 0, venta: 0, ganancia: 0, sinCosto: 0 };
-  for (const s of sugerencias) {
-    const n = plan.get(s.presentacionId) ?? 0;
-    if (n <= 0) continue;
+  for (const { articulo: s, piezas: n } of renglones) {
     r.perfumes++;
     r.piezas += n;
     r.venta += n * s.precio;
@@ -381,29 +424,27 @@ export function resumirSurtido(sugerencias: Sugerencia[], plan: ReadonlyMap<numb
 }
 
 /** "Nautica Voyage 200ml" de Nautica, 200 ml → sin repetir la marca ni el tamaño. */
-function nombreCompleto(s: Pick<Sugerencia, "marca" | "nombre" | "ml">): string {
+function nombreCompleto(s: Pick<Articulo, "marca" | "nombre" | "ml">): string {
   const marca = s.nombre.toLowerCase().startsWith(s.marca.toLowerCase()) ? "" : `${s.marca} `;
   return `${marca}${s.nombre}${new RegExp(`\\b${s.ml}\\s?ml\\b`, "i").test(s.nombre) ? "" : ` ${s.ml} ml`}`;
 }
 
 /** Para el proveedor: sin costos, ganancias ni nombres de clientes. */
-export function textoParaProveedor(sugerencias: Sugerencia[], plan: ReadonlyMap<number, number>): string {
-  const lista = sugerencias.filter((s) => (plan.get(s.presentacionId) ?? 0) > 0);
-  if (!lista.length) return "";
-  const total = lista.reduce((n, s) => n + plan.get(s.presentacionId)!, 0);
-  return ["Lista para surtir · Coco & Cuero", ...lista.map((s) => `• ${plan.get(s.presentacionId)} × ${nombreCompleto(s)} ${s.tipo}`), `Total: ${cuantos(total, "pieza", "piezas")}`].join("\n");
+export function textoParaProveedor(renglones: RenglonCompra[]): string {
+  if (!renglones.length) return "";
+  const total = renglones.reduce((n, r) => n + r.piezas, 0);
+  return ["Lista para surtir · Coco & Cuero", ...renglones.map((r) => `• ${r.piezas} × ${nombreCompleto(r.articulo)} ${r.articulo.tipo}`), `Total: ${cuantos(total, "pieza", "piezas")}`].join("\n");
 }
 
 /**
  * La lista convertida en borrador de Recepción de productos. Conserva lo
  * que ya estuvieras capturando; si un perfume ya estaba, queda igual.
  */
-export function aBorrador(sugerencias: Sugerencia[], plan: ReadonlyMap<number, number>, previo: BorradorRecepcion | null): BorradorRecepcion {
+export function aBorrador(compra: RenglonCompra[], previo: BorradorRecepcion | null): BorradorRecepcion {
   const renglones = [...(previo?.renglones ?? [])];
   const ya = new Set(renglones.map((r) => r.presentacionId));
-  for (const s of sugerencias) {
-    const n = plan.get(s.presentacionId) ?? 0;
-    if (n > 0 && !ya.has(s.presentacionId))
+  for (const { articulo: s, piezas: n } of compra) {
+    if (!ya.has(s.presentacionId))
       renglones.push({ presentacionId: s.presentacionId, piezas: String(n), costo: s.costo === null ? "" : String(s.costo), precio: String(s.precio) });
   }
   return { renglones, proveedor: previo?.proveedor ?? "", notas: previo?.notas ?? "" };
@@ -430,5 +471,25 @@ export function leerPreferencias(almacen: Pick<Storage, "getItem"> | null): Pref
     };
   } catch {
     return { ...PREFERENCIAS_SURTIR };
+  }
+}
+
+export const CLAVE_LISTA = "cyc-surtir-lista";
+
+/** null = todavía no la modificas: se arma sola con las sugerencias. */
+export function leerLista(almacen: Pick<Storage, "getItem"> | null): ListaPropia | null {
+  try {
+    const o = JSON.parse(almacen?.getItem(CLAVE_LISTA) ?? "null") as Partial<ListaPropia> | null;
+    if (!o || !Array.isArray(o.renglones)) return null;
+    const vistos = new Set<number>();
+    const renglones = o.renglones.filter((r) => {
+      const bien = Number.isInteger(r?.presentacionId) && Number.isInteger(r.piezas) && r.piezas > 0 && r.piezas <= MAX_PIEZAS && !vistos.has(r.presentacionId);
+      if (bien) vistos.add(r.presentacionId);
+      return bien;
+    });
+    const desde = typeof o.desde === "string" && !Number.isNaN(Date.parse(o.desde)) ? o.desde : new Date().toISOString();
+    return { renglones, desde, recibida: o.recibida === true };
+  } catch {
+    return null;
   }
 }

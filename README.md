@@ -189,7 +189,7 @@ Para revisar antes de ir a surtir. Sale de lo que ya está en el panel (piezas d
 
 ## Qué surtir (Panel → Qué surtir)
 
-Sugiere qué comprar, cuántas piezas y por qué, en cuatro grupos: **Ya te los pidieron** (pedidos solicitados o apartados y cotizaciones aceptadas o con anticipo que no cubres con lo que tienes), **Se venden y se acaban**, **Conviene tener** y **Para probar algo nuevo** (notas parecidas a lo que más vendes). Con un presupuesto, primero entra lo pedido y luego una pieza de cada sugerencia hasta donde alcance. La lista para el proveedor sale sin costos ni clientes, y «Ya llegó: recibirla» la deja como borrador en Recepción de productos. No necesita migración. Reglas en `panel/negocio/surtir.ts`, pruebas en `pruebas/surtir.test.ts`.
+Sugiere qué comprar, cuántas piezas y por qué, en cuatro grupos: **Ya te los pidieron** (pedidos solicitados o apartados y cotizaciones aceptadas o con anticipo que no cubres con lo que tienes), **Se venden y se acaban**, **Conviene tener** y **Para probar algo nuevo** (notas parecidas a lo que más vendes). Con un presupuesto, primero entra lo pedido y luego una pieza de cada sugerencia hasta donde alcance. «Tu lista» se arma sola hasta tu primer cambio; desde ahí es tuya: cambias piezas, quitas, agregas cualquier perfume del catálogo con el buscador, y se guarda en ese aparato (localStorage `cyc-surtir-lista`) hasta que tocas «Volver a lo sugerido». La lista para el proveedor sale sin costos ni clientes, y «Ya llegó: recibirla» la deja como borrador en Recepción de productos. No necesita migración. Reglas en `panel/negocio/surtir.ts`, pruebas en `pruebas/surtir.test.ts`.
 
 ## Decants: perfumes de tu colección y etiquetas
 

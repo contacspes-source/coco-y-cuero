@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Cotizacion } from "../compartido/preventa";
 import type { FrascoDecant, PedidoAdmin, Perfume } from "../compartido/tipos";
 import { MENU, seccionDe, tituloDeRuta } from "../panel/negocio/navegacion";
-import { aBorrador, diasDeRitmo, leerPreferencias, planear, resumirSurtido, sugerirSurtido, textoParaProveedor, type DatosSurtir } from "../panel/negocio/surtir";
+import { aBorrador, diasDeRitmo, leerLista, leerPreferencias, planALista, planear, ponerEnLista, renglonesDeCompra, resumirSurtido, sugerirSurtido, textoParaProveedor, type DatosSurtir } from "../panel/negocio/surtir";
 
 const ahora = new Date("2026-12-29T18:00:00Z");
 const hace = (d: number) => new Date(ahora.getTime() - d * 86_400_000).toISOString();
@@ -118,32 +118,46 @@ describe("para probar", () => {
 
 describe("presupuesto y lista", () => {
   // P1 pedido 1; P2 vendió 3; P3 vendió 2 y no tiene costo
+  const perfumes = [perfume(1, null, 1000), perfume(2, 0, 400), perfume(3, 0, null), perfume(4, 5, 300)];
   const s = correr({
-    perfumes: [perfume(1, null, 1000), perfume(2, 0, 400), perfume(3, 0, null)],
+    perfumes,
     pedidos: [pedido(1, 1, { estado: "consultado" }), ...veces(3, () => pedido(2, 3)), ...veces(2, () => pedido(3, 3))],
   });
+  const compra = (presupuesto: number | null) => renglonesDeCompra(planALista(s, planear(s, presupuesto)), s, perfumes);
   test("sin presupuesto entra todo lo marcado", () => expect([...planear(s, null)]).toEqual([[10, 1], [20, 3], [30, 2]]));
   test("con presupuesto: lo pedido primero y nunca se pasa", () => {
     expect([...planear(s, 1900)]).toEqual([[10, 1], [20, 2], [30, 0]]);
     expect([...planear(s, 900)]).toEqual([[10, 0], [20, 2], [30, 0]]);
-    for (let p = 100; p < 3000; p += 130) expect(resumirSurtido(s, planear(s, p)).inversion).toBeLessThanOrEqual(p);
+    for (let p = 100; p < 3000; p += 130) expect(resumirSurtido(compra(p)).inversion).toBeLessThanOrEqual(p);
   });
-  test("lo que cambias a mano se respeta y gasta del presupuesto", () => expect([...planear(s, 1900, new Map([[20, 1], [10, 0]]))]).toEqual([[10, 0], [20, 1], [30, 0]]));
-  test("resumen", () => expect(resumirSurtido(s, planear(s, null))).toEqual({ perfumes: 3, piezas: 6, inversion: 2200, venta: 5400, ganancia: 1400, sinCosto: 2 }));
+  test("resumen", () => expect(resumirSurtido(compra(null))).toEqual({ perfumes: 3, piezas: 6, inversion: 2200, venta: 5400, ganancia: 1400, sinCosto: 2 }));
   test("la lista del proveedor no lleva costos ni clientes", () => {
-    const t = textoParaProveedor(s, planear(s, null));
+    const t = textoParaProveedor(compra(null));
     expect(t).toContain("• 3 × Lattafa P2 100 ml EDP");
     expect(t).toContain("Total: 6 piezas");
     expect(t).not.toMatch(/\$|Ana|400/);
-    expect(textoParaProveedor(s, new Map())).toBe("");
+    expect(textoParaProveedor([])).toBe("");
     const rep = { ...s[0]!, marca: "Nautica", nombre: "Nautica Voyage 100ML" };
-    expect(textoParaProveedor([rep], new Map([[10, 1]]))).toContain("• 1 × Nautica Voyage 100ML EDP");
+    expect(textoParaProveedor([{ articulo: rep, piezas: 1 }])).toContain("• 1 × Nautica Voyage 100ML EDP");
   });
   test("a Recepción: conserva lo que ya estaba capturado", () => {
-    const b = aBorrador(s, planear(s, null), { renglones: [{ presentacionId: 20, piezas: "9", costo: "1", precio: "2" }], proveedor: "Sublime", notas: "" });
+    const b = aBorrador(compra(null), { renglones: [{ presentacionId: 20, piezas: "9", costo: "1", precio: "2" }], proveedor: "Sublime", notas: "" });
     expect(b.renglones.map((r) => [r.presentacionId, r.piezas, r.costo])).toEqual([[20, "9", "1"], [10, "1", "1000"], [30, "2", ""]]);
     expect(b.proveedor).toBe("Sublime");
   });
+  test("tu lista: agregar cualquiera, cambiar piezas y quitar", () => {
+    let l = planALista(s, planear(s, 900)); // solo P2 × 2
+    l = ponerEnLista(l, 40, 1); // P4 no estaba sugerido
+    l = ponerEnLista(l, 20, 5);
+    expect(l).toEqual([{ presentacionId: 40, piezas: 1 }, { presentacionId: 20, piezas: 5 }]);
+    const r = renglonesDeCompra(l, s, perfumes);
+    expect(r[0]!.articulo).toMatchObject({ nombre: "P4", tienes: 5, costo: 300, motivos: [] });
+    expect(r[1]!.articulo.motivos[0]).toContain("Vendiste 3 frascos");
+    expect(resumirSurtido(r)).toMatchObject({ piezas: 6, inversion: 2300 });
+    expect(ponerEnLista(l, 20, 0)).toEqual([{ presentacionId: 40, piezas: 1 }]);
+    expect(ponerEnLista(l, 20, 500)[1]!.piezas).toBe(99);
+  });
+  test("un perfume que ya se borró del catálogo no rompe tu lista", () => expect(renglonesDeCompra([{ presentacionId: 777, piezas: 1 }], s, perfumes)).toEqual([]));
 });
 
 test("preferencias dañadas vuelven a lo normal", () => {
@@ -157,4 +171,15 @@ test("tiene su propio lugar en el menú", () => {
   expect(MENU.flatMap((g) => g.enlaces).some((e) => e.ruta === "#/surtir")).toBe(true);
   expect(seccionDe("#/surtir")).toBe("#/surtir");
   expect(tituloDeRuta("#/surtir")).toBe("Qué surtir");
+});
+
+test("tu lista guardada: vacía es tuya, dañada vuelve a lo sugerido", () => {
+  const de = (t: string | null) => leerLista({ getItem: () => t });
+  const desde = "2026-12-29T18:00:00.000Z";
+  expect(de(null)).toBeNull();
+  expect(de("{mal")).toBeNull();
+  expect(de('{"renglones":5}')).toBeNull();
+  expect(de(JSON.stringify({ renglones: [], desde }))).toEqual({ renglones: [], desde, recibida: false });
+  const renglones = [{ presentacionId: 10, piezas: 2 }, { presentacionId: 10, piezas: 3 }, { presentacionId: 20, piezas: -1 }, null];
+  expect(de(JSON.stringify({ renglones, desde, recibida: true }))).toEqual({ renglones: [{ presentacionId: 10, piezas: 2 }], desde, recibida: true });
 });
